@@ -3,13 +3,17 @@ import re
 
 import aiohttp
 from pydantic import ValidationError
-from app.schemas.lead import LeadCreate
+from app.schemas.lead import TEXT_MAX_LENGTH, LeadCreate
 
 logger = logging.getLogger(__name__)
 
 # The keyword is placed inside a quoted phrase of the GitHub search string,
 # so quotes and colons must never get through.
 KEYWORD_PATTERN = r"^[A-Za-z0-9.][A-Za-z0-9 +.#-]{0,49}$"
+
+def clip(value):
+    """Cut outside text to the column size: a long title is still a lead. Other types go to validation as they are."""
+    return value[:TEXT_MAX_LENGTH] if isinstance(value, str) else value
 
 class ProviderError(Exception):
     """The lead source could not be read."""
@@ -48,10 +52,10 @@ class GitHubProvider:
                     try:
                         leads.append(
                             LeadCreate(
-                                title=item["title"],
+                                title=clip(item["title"]),
                                 url=item["html_url"],
                                 source="GitHub",
-                                author=item.get("user", {}).get("login", "Unknown"),
+                                author=clip(item.get("user", {}).get("login", "Unknown")),
                                 tech_stack=[keyword],
                             )
                         )

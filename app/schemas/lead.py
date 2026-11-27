@@ -1,17 +1,26 @@
-from pydantic import BaseModel, ConfigDict, HttpUrl, field_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 from datetime import datetime
-from typing import Optional
+from typing import Annotated, Optional
 
-# Size of the `leads.url` column.
+# Sizes of the `leads.url` column and of the `title`, `source` and `author` columns.
 URL_MAX_LENGTH = 255
+TEXT_MAX_LENGTH = 255
+TAG_MAX_LENGTH = 50
+TAGS_MAX_COUNT = 20
+
+Text = Annotated[str, StringConstraints(min_length=1, max_length=TEXT_MAX_LENGTH)]
+Tag = Annotated[str, StringConstraints(min_length=1, max_length=TAG_MAX_LENGTH)]
 
 class LeadCreate(BaseModel):
-    title: str
+    # Lengths are checked after the outer spaces are removed.
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    title: Text
     url: HttpUrl
-    source: str
-    author: Optional[str] = None
-    tech_stack: list[str] = []
+    source: Text
+    author: Optional[str] = Field(default=None, max_length=TEXT_MAX_LENGTH)
+    tech_stack: list[Tag] = Field(default=[], max_length=TAGS_MAX_COUNT)
 
     @field_validator("url")
     @classmethod

@@ -1,6 +1,6 @@
 # LeadSense TODO checklist
 
-Last updated: 2026-11-27 (session 2, sixth pass: completeness check of the second tester's findings, nine more sub-points written into their items, no new item, no code change. Fifth pass, checkout `leadsense-next` at commit `016a7c1`: second independent test run, 12 findings re-run and recorded, new item S37, sub-points on S10, S11, S35, S36, B4; no code change, 62 tests pass, nothing committed. Fourth pass: S34 and B7 done, new item S36. Second pass: 1.3 done. First pass: `.venv` rebuilt, docs checked against the code and found to match, B11 got one sub-point. Before that, session 1, seventh pass: independent test run, findings merged in; S1, S14, S2, S3, S5, S6 done).
+Last updated: 2026-11-27 (session 3, eighth pass: S7 split into S7a to S7d; S7a done (size limits on lead text and tags), 85 tests pass, nothing committed yet. Sixth pass: recommendations written into their items (tagged **Recommendation**), new items Q16 and Q17, new open decision D6, table at the very end; no code change, 73 tests pass. Fourth pass: S8 done, `temp.py` removed, 73 tests pass, security tier 1 complete, nothing committed yet. Second pass: B1 and B2 done, `app/services/leads.py` and `tests/test_sync.py` added, 72 tests pass, nothing committed yet. First pass, checkout `leadsense-lab` at commit `dcd1be6`: `.venv` rebuilt, 62 tests pass, docs checked against the code and found to match, no code change. The work of session 2 described below as "nothing committed" is committed in `dcd1be6`. Before that, session 2, sixth pass: completeness check of the second tester's findings, nine more sub-points written into their items, no new item, no code change. Fifth pass, checkout `leadsense-next` at commit `016a7c1`: second independent test run, 12 findings re-run and recorded, new item S37, sub-points on S10, S11, S35, S36, B4; no code change, 62 tests pass, nothing committed. Fourth pass: S34 and B7 done, new item S36. Second pass: 1.3 done. First pass: `.venv` rebuilt, docs checked against the code and found to match, B11 got one sub-point. Before that, session 1, seventh pass: independent test run, findings merged in; S1, S14, S2, S3, S5, S6 done).
 
 Items marked **tester** were found or re-confirmed on 2026-11-27 by a separate agent that had not seen these docs, and were then checked again before being written here. A table at the end of this file maps each of its 25 findings to the item that holds it. Items marked **second tester** come from a second such agent, run later the same day on the code after 1.3, S34 and B7; its 12 findings have their own table at the very end.
 
@@ -21,12 +21,14 @@ Standing rules (from the owner)
 Commands
 ```bash
 export TMPDIR="$PWD/.venv/tmp" PIP_CONFIG_FILE=/dev/null PIP_NO_CACHE_DIR=1
-.venv/bin/python -m pytest          # 62 passed
+.venv/bin/python -m pytest          # 85 passed
 ```
 
-Counts: 14 done, 64 open (30 security, 1 harness, 12 bugs, 15 quality, 6 features). One of the open security items, S12, is on hold.
+Counts: 18 done, 65 open (31 security, 1 harness, 10 bugs, 17 quality, 6 features). One of the open security items, S12, is on hold.
 
-Next in order: B1 with B2 (the sync button), then S8 (remove `temp.py`), then tier 2 from S7. 1.3, S34 and B7 are done.
+Next in order: S7b, S7c, S7d (the rest of the old S7), then S37, then S16. Security tiers 0 and 1 are complete; 1.3, S34, B7, B1, B2, S8 and S7a are done.
+
+Recommended change of order (2026-11-27, recorded at the owner's request; the owner picks each item): after S7 and S37 do B5, Q6 and B10 so the score can rank leads, then Q5 (lead status), and pull S21 forward; defer S22, S25 and the lock-file part of Q11. Details are in each item and in the table at the very end.
 
 ---
 
@@ -36,8 +38,8 @@ The test harness that these items need (1.1 and 1.2 in the next phase) is in pla
 
 Recommended order
 0. Found by the independent test, critical: S34 (done).
-1. Reachable today from any web page, or leaking data: S1, S14, S2, S3, S5, S6, S8.
-2. Hardening of the API and the GitHub client: S7, S37, S16, S4, S15, S9, S10, S11, S17, S18, S36, S19, S20, S25.
+1. Reachable today from any web page, or leaking data: S1, S14, S2, S3, S5, S6, S8 (all done).
+2. Hardening of the API and the GitHub client: S7a (done), S7b, S7c, S7d, S37, S16, S4, S15, S9, S10, S11, S17, S18, S36, S19, S20, S25.
 3. Supply chain and dashboard: S21, S22, S13, S23, S24, S35.
 4. Process: S30, S31, S32, S29.
 5. Gates for future features (do with the feature): S26, S27, S28, S33.
@@ -100,15 +102,16 @@ Recommended order
   - Tests: default settings give `engine.echo is False`.
   - Done when: test passes.
 
-- [ ] S8 Remove `temp.py` (**read**)
+- [x] S8 Remove `temp.py` (**read**; done 2026-11-27: file deleted, `test_repo_root_holds_no_python_scripts` in `tests/test_security.py`)
   - Why: a scratch script at the repo root that calls the Hacker News API as soon as it is run or imported. Not part of the app, and a trap for any tool that imports every module.
   - Files: delete `temp.py`.
   - Tests: a test asserts that no tracked top-level `.py` file exists outside `app/`, `alembic/`, `tests/`.
   - Done when: file gone, test passes. Needs no harness.
+  - Result: the test was written first and failed with `['temp.py'] == []`; after `rm temp.py` the suite passes (73). The test looks at the folder (`ROOT.glob("*.py")`), not at Git's list, so it also catches a new scratch script before anyone commits it, and it needs no `git` call. Checked first that nothing imports or mentions `temp.py` (only the docs did). The deletion is in the working tree only; `git checkout -- temp.py` brings the file back until the change is committed, and the Git history keeps it after that.
 
 ### Tier 2: hardening the API and the GitHub client
 
-- [ ] S7 `LeadCreate` accepts unbounded and empty input (**confirmed**: a 2 MB title with 5,000 tags was stored; an empty title and `http://localhost/x` were accepted)
+- [x] S7a (was S7) `LeadCreate` accepts unbounded and empty input (**confirmed**: a 2 MB title with 5,000 tags was stored; an empty title and `http://localhost/x` were accepted; size limits done 2026-11-27: text fields 1 to 255 characters after trimming, at most 20 tags of 1 to 50 characters, GitHub text cut to fit; 4 tests (12 cases); 9 mutation checks. The other rules of the old S7 are S7b, S7c and S7d below)
   - Why: one request can store megabytes, and the columns are `String(255)` (SQLite does not enforce it, another database would fail). Already good: unknown fields such as `id` and `comfort_score` are ignored, and `javascript:` URLs are rejected.
   - Files: `app/schemas/lead.py`.
   - Also seen by the **tester**: an 8 MB title was stored and `GET /leads/` then returned 8.4 MB; a 10,000-character author and 50,000 tags were accepted; URLs with a user name and password inside (`https://user:secret@e.com/4`) were stored; a lone surrogate in a JSON title (`"\ud800"`) gives 500 (`UnicodeEncodeError`).
@@ -116,12 +119,40 @@ Recommended order
   - **Second tester** (confirmed): a 300-character title and a 5,000-character `source` were stored in `String(255)` columns; a 2 MB title with 50,000 tags was stored (the tester used 5 MB and 200,000). `POST /leads/` with `"source": "GitHub"` and `"url": "https://github.com@evil.example/a"` was accepted: the host is `evil.example`, `github.com` is only the user name, and the row then looks like a GitHub lead on the dashboard. Added step: a manual lead must not be able to claim a provider's name; set `source` to `manual` in the route (or refuse the names in use by providers). Add one test for it.
   - Tests: over-long title, empty title, 21 tags, a 300-char URL, a URL with credentials, a lone surrogate and an unknown field each give 422.
   - Done when: tests pass.
+  - Split 2026-11-27 (session 3) into four items, because the rules are independent and the owner wants one small step per turn: **S7a** size limits (this item, done), **S7b** URL rules, **S7c** provider names, **S7d** unknown fields. The lone surrogate is kept in S37 only. Where another item says "S7", read the part that fits.
+  - Result of S7a:
+    - `app/schemas/lead.py`: constants `TEXT_MAX_LENGTH = 255` (the size of the `title`, `source` and `author` columns), `TAG_MAX_LENGTH = 50`, `TAGS_MAX_COUNT = 20`; types `Text` and `Tag` (`StringConstraints`, 1 to the limit); `LeadCreate` has `str_strip_whitespace=True`, `title: Text`, `source: Text`, `author` at most 255, `tech_stack: list[Tag]` with at most 20 entries. Lengths are counted after the outer spaces are removed, and in characters (255 `é` pass).
+    - `app/services/github.py`: `clip(value)` cuts a GitHub title or login to 255 characters before validation. Outside text that is too long is shortened, not refused, so the lead is kept. Values that are not text go to validation unchanged and the item is skipped as before.
+    - Tests in `tests/test_security.py` (4 tests, 12 cases): nine empty or oversized values each give 422 and store nothing; values exactly at the limit are stored, without outer spaces; the constant equals the column sizes; a 300-character GitHub title and login are stored cut to 255. Written first: 11 cases red on their own assertions.
+    - Mutation checks, each seen red and restored (`.venv/tmp/mut/run_s7a.py`): no upper limit on title and source (2 cases fail), empty allowed (3), no stripping (2), no limit on author (1), no limit on tag count (1), no upper limit on a tag (1), empty tag allowed (1), constant differs from the column (5), provider does not cut (1).
+    - Probe after the change: a 2 MB title with 5,000 tags gives 422 and 0 rows (before: stored). The 422 answer itself is 2.0 MB, because it repeats the input: that is S36, and S16 caps the request. An empty or blank `author` is stored as `''`, not as "no author" (noted on B11).
+
+- [ ] S7b URL rules for leads: no user name or password, `https` only for manual input (split from S7; **tester** and **second tester**, **confirmed**)
+  - Why: `https://user:secret@e.com/4` is stored with the password in it and shown on the dashboard. `https://github.com@evil.example/a` is accepted: the host is `evil.example`, `github.com` is only the user name, so the link looks like GitHub and is not. `http://localhost/x` is accepted for a manual lead, so the dashboard can be made to show links to the owner's own machine or to plain-`http` pages.
+  - Files: `app/schemas/lead.py` (validator next to `url_fits_the_column`), `app/api/leads.py` if the `https` rule is applied in the route only.
+  - Steps: refuse a URL whose `username` or `password` is set (error type `url_has_credentials`), for every caller. For `POST /leads/` also require the `https` scheme; GitHub's `html_url` is always `https`, so the rule can live in `LeadCreate` for all callers unless a provider needs `http`. Decide when started whether hosts such as `localhost` and private addresses are refused too (they are only links, the server never fetches them).
+  - Tests: URL with user name, with user name and password, and `http://` each give 422 and store nothing; a plain `https` URL passes; the provider skips an item with credentials in its URL.
+  - Done when: tests pass and the mutation checks fail as expected.
+
+- [ ] S7c A manual lead cannot claim a provider's name (split from S7; **second tester**, **confirmed**)
+  - Why: `POST /leads/` with `"source": "GitHub"` is accepted, so a hand-made row looks like one fetched from GitHub on the dashboard (the source badge is the only sign of where a lead came from).
+  - Files: `app/api/leads.py`, `app/schemas/lead.py`, `frontend/index.html` only if the badge text changes.
+  - Steps: choose one when started: (a) the route sets `source` to `manual` and ignores what was sent, or (b) the route refuses names used by providers (`GitHub`, compared without case and spaces) with 422. (a) is simpler and cannot be bypassed with look-alike spellings; (b) keeps free-text sources.
+  - Tests: a manual lead sent with `source: "GitHub"` (and `"github "`) is not stored as a GitHub lead; a synced lead still has `source == "GitHub"`.
+  - Done when: tests pass.
+
+- [ ] S7d Unknown fields in a lead are refused (split from S7)
+  - Why: unknown fields such as `id` and `comfort_score` are ignored today, which is safe, but a caller gets 200 and never learns that part of the request was dropped. Refusing them makes mistakes visible and keeps a later new column from being settable by accident.
+  - Files: `app/schemas/lead.py` (`extra="forbid"` in `LeadCreate.model_config`).
+  - Steps: add the option; check the provider never passes extra keys (it builds `LeadCreate` by keyword). Trade-off: a client that sends extra keys today starts getting 422; the dashboard does not create leads, so nothing known breaks.
+  - Tests: `{..., "comfort_score": 5}` and `{..., "id": 7}` give 422 and store nothing.
+  - Done when: tests pass.
 
 - [ ] S37 Some JSON bodies crash the server instead of getting a 4xx (**second tester**, **confirmed** 2026-11-27)
   - Why: three kinds of body on `POST /leads/` raise an unhandled error, so the caller gets a bare 500 and the server log gets a traceback. Each needs only a few bytes to a few kilobytes, so the body size limit (S16) does not stop them.
     1. Deep nesting: `{"title": [[[...]]], ...}` with 5,000 opening and 5,000 closing brackets (10 KB) raises `RecursionError` in the JSON parser. 500 levels is fine (422). Unclosed brackets are fine (422).
     2. `NaN` or `Infinity`: `{"title": NaN, ...}` or `"tech_stack": [Infinity]` is refused by validation, but building the 422 answer then raises `ValueError: Out of range float values are not JSON compliant`, because the answer repeats the input (see S36).
-    3. Lone surrogate: `"title": "\ud800"` raises `UnicodeEncodeError` (already listed under S7; keep the test there or here, not both).
+    3. Lone surrogate: `"title": "\ud800"` raises `UnicodeEncodeError` (first listed under S7; since the split of S7 on 2026-11-27 it lives here only).
   - Files: `app/main.py` (handlers), `app/schemas/lead.py` (surrogate check, with S7).
   - Steps: handle `RecursionError` raised while reading the body and answer 400 with a fixed sentence; S36 (drop `input` from 422 answers) removes case 2, so do S36 first or together; case 3 is the UTF-8 check in S7.
   - Tests: each of the three bodies gets a 4xx with a fixed body, nothing is stored, and `GET /leads/` still answers 200 afterwards.
@@ -133,6 +164,7 @@ Recommended order
   - Steps: reject when `Content-Length` is above `MAX_BODY_BYTES` (default 65,536) with 413; reject bodies without a valid `Content-Length` on POST.
   - Tests: 70 KB body gives 413; normal body passes.
   - Done when: tests pass.
+  - Seen 2026-11-27 after S7a: the field limits refuse a 2 MB title only after the whole body was read and parsed, and the answer is as large as the request (S36). The body limit is still needed to stop the request early.
 
 - [ ] S4 GitHub client has no timeout, no headers, no rate-limit handling (**read**)
   - Why: `aiohttp.ClientSession()` with defaults can hang for 5 minutes; GitHub asks for a `User-Agent`; 403/429 rate limits are reported as a generic failure.
@@ -141,6 +173,7 @@ Recommended order
   - **Second tester**: confirmed that `ClientSession()` is called with no arguments and `get` only with `params`. By reading only: the size of GitHub's answer is not capped. Added step: refuse an answer whose `Content-Length` is above a fixed limit (for example 1 MB) and read at most that many bytes before parsing; one test with an oversized fake answer raising `ProviderError`.
   - Tests: the fake session records its kwargs (timeout, headers, no redirect); a timeout raises `ProviderError`; the token never appears in `repr(settings)` or in any raised message.
   - Done when: tests pass.
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): the optional `GITHUB_TOKEN` is worth having for the quota alone: search allows 10 requests a minute without a token and 30 with one. Use a fine-grained token with no repository permissions (public read needs none). Conditional requests are the new item Q16.
 
 - [ ] S15 Treat GitHub's answer as untrusted input (**tester**, **confirmed**)
   - Why: issue titles and logins are written by strangers. Confirmed: one good item plus one bad item saves 0 rows (`user: null`, a missing title, `items: null` and a list instead of an object all fail the whole batch); a 5,000-item answer and a 2 MB title were stored in full; `http://evil.example/phish?x=1` was stored as a "GitHub" lead. A single odd issue blocks all syncing until it leaves the first 10 results.
@@ -166,6 +199,7 @@ Recommended order
   - **Second tester** (confirmed): `POST /leads` with `Host: evil.example` answers 307 with `Location: http://evil.example/leads/`, so the redirect is built from the untrusted header; the host check closes it. Also, a write with no `Origin` header but with `Sec-Fetch-Site: cross-site` is accepted. Browsers send `Origin` on every cross-site `POST`, so this is not a hole today; as a cheap second line, the write check can also refuse `Sec-Fetch-Site: cross-site` (add one test case if done).
   - Tests: wrong `Host` gives 400; headers present on API and dashboard answers; `/dashboard/` returns the page. Tests then use `TestClient(app, base_url="http://127.0.0.1:8000")`.
   - Done when: tests pass. Do after S1.
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): make `/dashboard/` on the API's own port the documented way to open the page. Same origin means the browser needs no CORS for the dashboard, and `CORS_ORIGINS` can shrink to the API's own origins as a safety net. Port 5500 then stays only as a development option.
 
 - [ ] S11 Sync cooldown (**read**)
   - Why: anything that can reach the API can press sync in a loop and burn the GitHub quota.
@@ -181,6 +215,7 @@ Recommended order
   - Steps: `ENABLE_DOCS` setting (default false) that sets `docs_url`, `redoc_url`, `openapi_url` to `None`; README: run on `127.0.0.1` only until S12 is done.
   - Tests: default gives 404 for all three paths; enabled gives 200.
   - Done when: tests pass.
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): together with S10 this gives most of what the API key (S12) would give for a tool used on one machine: listen on `127.0.0.1` only, refuse unknown `Host` values, refuse foreign origins on writes (done, S14). S12 can stay on hold until the API must be reachable from another machine.
 
 - [ ] S18 One global error handler (**confirmed**: unhandled errors give a bare 500)
   - Why: errors are handled case by case today. A single handler guarantees that no stack trace or exception text ever reaches a client, and that every failure is logged once. **Tester**: on a real server an unhandled 500 carries no CORS header, so the dashboard sees a network failure instead of an error answer; check that the handler's answer passes through `CORSMiddleware`.
@@ -209,6 +244,7 @@ Recommended order
   - Steps: default to `data/leadsense.db` relative to the repo, create `data/` with mode `0700`, ignore `data/` in git.
   - Tests: with the path pointed at a temp folder inside the repo, the folder is created with mode `0700`.
   - Done when: tests pass.
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): defer the permissions part (it matters on a shared machine). The fixed location is still useful because it removes the "which folder was the server started from" trap noted in B11.
 
 - [ ] S36 Validation errors send the caller's input back (**confirmed** 2026-11-27, session 2)
   - Why: FastAPI's default 422 answer has the keys `type`, `loc`, `msg`, `input` and `ctx`. `input` repeats what the caller sent (for the long-URL test, all 424 characters), and for a bad `keyword` both `msg` and `ctx.pattern` show the server's pattern. Low risk today (the caller only sees their own data), but it grows responses, and it would copy secrets into any client log once a request carries one (the API key of S12).
@@ -217,6 +253,7 @@ Recommended order
   - **Second tester** (confirmed): a 1 MB invalid URL comes back in a 422 answer of 1,000,142 bytes, so the answer is as large as the request. `NaN` in the input makes building the 422 fail with a 500 (S37, case 2).
   - Tests: a 422 from `POST /leads/` and one from `POST /leads/sync?keyword=...` have exactly the keys `type`, `loc`, `msg`; the sent value and the pattern are absent from the body.
   - Done when: tests pass and the mutation check (remove the handler) fails as expected.
+  - Seen 2026-11-27 after S7a: a 2 MB title is now refused with 422, and the 422 answer is 2,020,340 bytes, because it repeats the title. The limit stops the storing, not the echo. Removing `input` from the answer fixes the size as well.
 
 ### Tier 3: supply chain and dashboard
 
@@ -226,6 +263,7 @@ Recommended order
   - Steps: list direct imports, rebuild the venv from the short list, freeze to the lock file, run `pip-audit` once (needs network, so only on the owner's say-so). Look up the unusual pins by hand (`agent-detector`, `detect-installer`, `httpx2`) and confirm each is the intended package (**tester** could not verify them offline).
   - Tests: a test reads `requirements.txt` as UTF-8 and checks every direct import of `app/` is listed.
   - Done when: a fresh venv from the new files passes the suite.
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): pull forward. A short UTF-8 list of direct dependencies installs faster (on Python 3.15 five of the 70 packages compile from source, which is why setup takes minutes) and leaves less to audit. Needs network for the rebuild, so only on the owner's say-so.
 
 - [ ] S22 Hash-pinned installs (**read**)
   - Why: version pins alone do not protect against a replaced package file.
@@ -233,6 +271,7 @@ Recommended order
   - Steps: generate hashes (`pip hash` or `pip-compile --generate-hashes`), install with `--require-hashes`.
   - Tests: none (install-time check).
   - Done when: install with `--require-hashes` succeeds. After S21.
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): defer. Low value for a tool on one laptop that is installed by its owner; revisit if it is ever deployed or installed by CI.
 
 - [ ] S13 Dashboard loads Tailwind from a CDN script without integrity (**read**, needs owner decision D3)
   - Why: `<script src="https://cdn.tailwindcss.com">` runs third-party code with full access to the page and the API. If the CDN is changed or compromised, so is the dashboard.
@@ -317,6 +356,7 @@ Recommended order
   - Files: `app/core/config.py`, new `app/api/deps.py`, `app/api/leads.py`, `frontend/index.html`.
   - Steps: `API_KEY` as `SecretStr`; dependency comparing the `X-API-Key` header with `secrets.compare_digest`; refuse to start with an empty key unless `ALLOW_NO_AUTH=true`; the dashboard asks for the key and keeps it in memory only.
   - Tests: missing and wrong key give 401; right key passes; `GET` stays open (or not, owner's choice).
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): keep on hold; see S17 and S10 for the cheaper cover, and D6 for Q5.
 
 ---
 
@@ -359,25 +399,34 @@ Recommended order
 
 ## Phase 2: bugs
 
-- [ ] B1 `/leads/sync` crashes on every new lead (**confirmed**: 500; **tester** rated it critical: the main feature is broken while 55 tests pass, because no test sends a new issue through this route)
-  - Why: `app/api/leads.py` line 45 builds `Lead(..., score=calculated_score)`, but the column is `comfort_score`. SQLAlchemy raises `TypeError`. The "Force Sync Now" button only works when GitHub returns nothing new.
+- [x] B1 `/leads/sync` crashes on every new lead (**confirmed**: 500; **tester** rated it critical: the main feature is broken while 55 tests pass, because no test sends a new issue through this route; done 2026-11-27 together with B2: the route no longer builds rows, it returns `save_new_leads(db, fetched_leads)`; test `test_route_saves_a_new_issue_and_returns_it` in `tests/test_sync.py`)
+  - Why: `app/api/leads.py` (line 54 as of commit `dcd1be6`) builds `Lead(..., score=calculated_score)`, but the column is `comfort_score`. SQLAlchemy raises `TypeError`. The "Force Sync Now" button only works when GitHub returns nothing new.
   - Files: `app/api/leads.py` (fixed for good by B2).
   - **Second tester** (confirmed, rated high): still true with 62 tests passing. Every test that calls the route gives the fake GitHub an empty list, so the failing line never runs. The scheduled job uses `comfort_score=` and works.
   - Tests: fake GitHub returns one issue; `POST /leads/sync` gives 200 and one lead with the expected `comfort_score`.
   - Done when: test passes.
+  - Result: before the fix the new test failed with the `TypeError` from `score=`; after it the route answers 200 with one lead, `comfort_score` 4, and the same `id` as in `GET /leads/`.
 
-- [ ] B2 One shared "save new leads" function
+- [x] B2 One shared "save new leads" function (done 2026-11-27: `app/services/leads.py` with `build_lead(lead_in, engine)` and `save_new_leads(db, fetched)`, used by the route and the job; 7 tests (10 cases) in `tests/test_sync.py`; 7 mutation checks)
   - Why: the route and the scheduled job each have their own copy of the fetch, de-duplicate, score, save loop. B1 exists because the two copies drifted apart.
   - Files: new `app/services/leads.py` (`build_lead`, `save_new_leads`), `app/api/leads.py`, `app/services/automation.py`.
   - Steps: move the loop into the service; also drop repeated URLs inside one batch (**tester**, **confirmed** with the real session settings: `[issue 1, issue 2, issue 2]` raises `IntegrityError` and saves 0 rows, and the error escapes the job uncaught); catch database errors in the job and log them; one `IN (...)` query instead of one query per lead.
   - **Second tester**: confirmed `[issue 1, issue 1, issue 2]` through the job: uncaught `IntegrityError`, 0 rows. Not tested by anyone yet: the job and a manual sync running at the same moment and both inserting the same URL. The shared function must treat a lost race like any duplicate (roll back, log, return what was saved); add one test where a second session commits the same URL between the lookup and the commit.
   - Tests: route and job both store the same lead once; a batch with a repeated URL stores one row. Since 1.3 the test session is as strict as the real one, so the repeated-URL test will be red before the fix and green after it.
   - Done when: tests pass and neither caller builds `Lead(...)` itself.
+  - Result:
+    - `save_new_leads` keeps the first copy of a URL repeated in one batch, asks the table once (`SELECT url ... WHERE url IN (...)`) which URLs it already has, adds the rest and commits once. It returns the rows it stored.
+    - A lost race (another writer stores one of the URLs between the lookup and the commit) raises `IntegrityError`: the function rolls back, writes one warning with a count and returns `[]`. Trade-off: the whole batch of that run is dropped, not only the clashing row; the next sync stores what is still missing. Chosen because it needs no database-specific SQL (`INSERT OR IGNORE`) and no per-row commit.
+    - The job wraps the save in `except SQLAlchemyError` and logs only the error's type name, because the error text holds the SQL statement and its values (lead titles, URLs). Its status lines still use `print` (B10).
+    - No `db.refresh` after the commit: with `expire_on_commit=False` the rows already hold their `id` and defaults, so one query per row is saved. Side effect, seen with a probe: the sync answer gives `created_at` with `Z`, `GET /leads/` gives it without a zone (noted on B3).
+    - Seen red before the fix: 9 of the 10 cases (the job already handled a plain repeat sync). Mutation checks, each seen red and restored: score not set (2 tests fail), last copy wins (2), no lookup of stored URLs (3), lost race not caught (1), no rollback after a lost race (1), job does not catch database errors (1), job logs the error text (1).
+    - Left open on purpose: `POST /leads/` still builds its own unscored row (B6, now a one-line change with `build_lead`); a duplicate URL on `POST /leads/` still answers 500 (B4); a database error other than a lost race inside the route still answers a plain 500.
 
 - [ ] B3 `created_at` is the same for every lead (**confirmed**)
   - Why: `default=datetime.now(timezone.utc)` is called once at import, so every row gets the server start time (two leads created 1.1 s apart had identical timestamps). The "newest first" order and the dashboard chart are wrong. The value also comes back without a time zone.
   - Files: `app/db/models.py`.
   - Also (**tester**, **confirmed**): on a running server 62 rows had one distinct `created_at`, and the dashboard's "Newest first" showed the oldest row first. Because the value has no time zone, the dashboard reads it as local time and shows the wrong day for part of every day (`2026-11-28T02:00:00` UTC is Nov 27 in Los Angeles, shown as Nov 28).
+  - Seen 2026-11-27 after B2: the same row is written two ways. `POST /leads/sync` answers `"created_at": "2026-11-27T22:31:53.864936Z"` (the Python object, still aware), `GET /leads/` answers `"2026-11-27T22:31:53.864936"` (read back from SQLite, zone lost). The `TypeDecorator` in the steps below makes both end in `Z`; add an assertion that the two answers give the same text for one row.
   - Steps: `default=lambda: datetime.now(timezone.utc)`; a small `TypeDecorator` that stores UTC and returns aware datetimes. No migration needed (column type is unchanged). The dashboard's `formatDate` (`frontend/index.html`) then receives an offset and needs no change; check it.
   - Tests: two leads created with a patched clock get different times; the JSON value ends in `Z` or `+00:00`.
   - Done when: tests pass.
@@ -397,10 +446,12 @@ Recommended order
   - Steps: average, round half up to an integer, clamp 0 to 5; a database `CHECK` is optional (needs a migration).
   - Tests: table of stacks and expected scores, including empty, unknown and mixed case.
   - Done when: tests pass and no input can score above 5. Stored rows: see Q8.
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): move up, right after S7 and S37. B5, Q6 and B10 together are what make the score useful; each stays its own item.
 
 - [ ] B6 Manual `POST /leads/` never scores the lead (**confirmed**: `comfort_score` 0 for `["python"]`)
   - Why: only the sync paths call the scorer.
   - Files: `app/api/leads.py` (uses `build_lead` from B2).
+  - Since B2 (done 2026-11-27) this is one line: `db_lead = build_lead(lead_in, ProgressionEngine())` in `create_lead`, in place of the hand-built `Lead(...)`.
   - **Second tester** (confirmed): `["python", "fastapi"]` on `POST /leads/` gives `comfort_score` 0.
   - Tests: posting `["python"]` returns score 5.
   - Done when: test passes.
@@ -427,20 +478,23 @@ Recommended order
   - Done when: tests pass.
 
 - [ ] B10 Job uses `print`, keyword `fastapi` is hard-coded (**read**)
+  - Since B2 (done 2026-11-27) the job has a module `logger`, used only for the new "could not save leads" error line. The three status lines and the "Background Task Failed: {e}" line still use `print`; that last one prints the provider's error text and should become a fixed sentence plus the type name.
   - Why: no log levels or timestamps, and only one keyword can ever be searched.
   - Files: `app/services/automation.py`, `app/core/config.py`.
   - Steps: `logging` (the job still prints the provider's error text to the console today); `SYNC_KEYWORDS` setting (list, each checked with `KEYWORD_PATTERN` at start-up); one failure does not stop the other keywords.
   - Tests: `caplog` sees the summary line; the job calls the fake GitHub once per keyword.
   - Done when: tests pass. Do with S20.
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): move up, after Q6. Several keywords (`SYNC_KEYWORDS`) multiply the requests per run, so keep the list short (for example at most 5) and check it against the interval floor from S5.
 
 - [ ] B11 Housekeeping (**read**)
   - Why: small traps for the next reader.
-  - Files and steps: `Settings` forbids unknown keys in `.env` (pydantic-settings default), so a `.env` holding a key the code does not know stops the app and the tests at import; set `extra="ignore"`. (The class-based `Config` warning of `LeadResponse` went away with B7, done.) `app/main.py` imports `leads` twice (remove one); `Database_URL` has mixed case with `case_sensitive=True` (rename to `DATABASE_URL`, accept the old name as an alias); `alembic.ini` still holds the placeholder `driver://user:pass@localhost/dbname` (replace with a comment, the real URL comes from settings); README architecture tree says `core/` holds scorers (it is `services/scorer.py`).
+  - Files and steps: `Settings` forbids unknown keys in `.env` (pydantic-settings default), so a `.env` holding a key the code does not know stops the app and the tests at import; set `extra="ignore"`. (The class-based `Config` warning of `LeadResponse` went away with B7, done.) `app/main.py` imports `leads` twice (remove one); `Database_URL` has mixed case with `case_sensitive=True` (rename to `DATABASE_URL`, accept the old name as an alias); `alembic.ini` still holds the placeholder `driver://user:pass@localhost/dbname` (replace with a comment, the real URL comes from settings); README architecture tree says `core/` holds scorers (it is `services/scorer.py`); the tree also lacks `services/automation.py` and, since B2, `services/leads.py`.
   - More from the **tester**: `PROJECT_NAME` is never used; `POST /leads/` answers 200 where 201 is usual; lower-case names such as `scheduler_enabled=false` are silently ignored (`case_sensitive=True`); `.env` and the default database path depend on the folder the server is started from (see S25); `HEAD /leads/` answers 405 (low priority: nothing uses `HEAD` today).
   - Ignore file (found 2026-11-27, session 2): commit `016a7c1` removed the `.ink/` line from `.gitignore`. `.ink/worktrees.noindex/` is now hidden only by this clone's `.git/info/exclude`, so a fresh clone shows it as untracked and a careless `git add -A` could stage it. Step: put the `.ink/` line back in `.gitignore`. Check: `git check-ignore -v .ink/worktrees.noindex` names `.gitignore`.
   - **Second tester** (confirmed): `GITHUB_TOKEN=abc` in `.env` raises `ValidationError` at import ("Extra inputs are not permitted"); `DATABASE_URL` set in the environment is ignored without any message, and the app keeps using the default database.
   - Tests: settings read both `DATABASE_URL` and the old name.
   - Done when: tests pass and the README matches the tree.
+  - Seen 2026-11-27 after S7a: an `author` sent as `""` or as spaces is stored as an empty string, not as "no author" (`null`). Small step: turn an empty `author` into `None` in `LeadCreate`; check how the dashboard shows both.
 
 - [ ] B12 `SYNC_INTERVAL_MINUTES` has no upper limit (**tester**, **confirmed**)
   - Why: `SYNC_INTERVAL_MINUTES=999999999999` passes the settings check and then stops start-up with `OverflowError: date value out of range` inside the scheduler.
@@ -461,6 +515,7 @@ Recommended order
 - [ ] Q1 Commit policy (owner decision D5)
   - Why: nothing from this work is committed. Earlier work on this project was lost to this checkout for that reason.
   - Steps: owner decides: one commit per finished checklist item on a branch, or keep everything uncommitted. No push without approval.
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): one commit per finished item, on `main` or a work branch, pushed only with the owner's approval. Reason: the harness, S1 to S6, 1.3, S34, B1, B2 and S8 were each redone by hand in more than one checkout because finished work was never committed. As of this pass B1, B2 and S8 are uncommitted in `leadsense-lab`.
 
 - [ ] Q2 Lint and format
   - Why: catches unused imports, duplicate imports and undefined names (the `score=` typo is a run-time error, but a type checker with the SQLAlchemy plugin would flag it).
@@ -476,6 +531,7 @@ Recommended order
   - Files: `README.md`, `app/main.py`.
   - Steps: document "one worker only"; or take a lock file in `data/` at start-up and skip the scheduler when it is held.
   - Tests: with the lock held, `build_scheduler()` adds no job.
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): do only the README sentence ("run one worker"); defer the lock file until several workers are really needed.
 
 - [ ] Q4 SQLite settings for two writers
   - Why: the route and the scheduled job can write at the same time; SQLite then raises "database is locked".
@@ -487,6 +543,7 @@ Recommended order
   - Why: a lead cannot be marked as applied or ignored, or removed.
   - Files: `app/db/models.py`, new migration, `app/api/leads.py`, `frontend/index.html`.
   - Tests: status change, delete, 404 for unknown id, migration test still clean.
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): status values `new` (default), `saved`, `dismissed`, `applied`; the list hides `dismissed` unless asked. Without a status the list only grows and the same leads are read again; clean-up (3.6) and the Discord message (3.2) need it too. Whether it may start before S12 is decision D6. Split when started: (1) column and migration, (2) `PATCH /leads/{id}` for the status, (3) list filter, (4) dashboard buttons, (5) delete.
 
 - [ ] Q6 Real tech-stack detection
   - Why: `tech_stack` is always `[keyword]`, so the score only repeats the owner's level for the search word. The "scoring engine" does nothing useful yet.
@@ -494,11 +551,13 @@ Recommended order
   - Steps: find known skill names in the issue title, labels and the first part of the body (bounded length, whole-word match).
   - **Second tester** (confirmed): every row saved by a sync has `comfort_score` 4, the owner's level for the keyword `fastapi`.
   - Tests: table of titles and expected stacks.
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): move up, after B5. Read the issue's `title`, `labels` (already in the search answer) and the first part of `body`. The repository's main language is not in the search answer; it costs one extra request per repository, so leave it out at first, and if added later, cache it per repository and keep it inside the S4 limits.
 
 - [ ] Q7 Skills table out of the code
   - Why: skill levels are hard-coded in `scorer.py`; changing one needs a code edit.
   - Files: `app/services/scorer.py`, new `skills.json` or a setting.
   - Tests: scorer reads levels from the file; values outside 0 to 5 are refused.
+  - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): do before Q17 (skill level history), which builds on it.
 
 - [ ] Q8 Re-score stored rows after B5
   - Why: rows saved before B5 keep sum-based scores.
@@ -545,6 +604,20 @@ Recommended order
     5. Try a non-SQLite database, where the `String(255)` limits are enforced.
   - Done when: each line has a result written in the journal.
 
+- [ ] Q16 Ask GitHub only for what changed (conditional requests)
+  - Why: the job sends the same search every hour and usually gets the same answer. GitHub returns an `ETag` header; sending it back as `If-None-Match` gives `304 Not Modified` with no body when nothing changed, and a 304 does not count against the rate limit for authorised requests. Recommended 2026-11-27.
+  - Files: `app/services/github.py`.
+  - Steps: keep the last `ETag` per keyword in memory (lost on restart, which only costs one full request); send `If-None-Match`; treat 304 as "no new leads" (empty list), not as an error. Do after S4, which sets the headers and the token.
+  - Tests: the fake GitHub answers 200 with an `ETag`, the second call sends it; a 304 answer gives `[]` and no `ProviderError`.
+  - Done when: tests pass.
+
+- [ ] Q17 Skill level history (the "progression" in the README)
+  - Why: the README calls LeadSense a "skill progression engine", but skill levels are fixed numbers in `scorer.py` and nothing records how they change. Recommended 2026-11-27.
+  - Files: after Q7 (skills in a file or table): new table `skill_levels` (`skill`, `level` 0 to 5, `changed_at`), new migration, `app/services/scorer.py`, one read endpoint, later a small chart on the dashboard.
+  - Steps: the newest row per skill is the current level; changing a level adds a row and never edits one; the scorer reads the current levels. Split when started: (1) table and migration, (2) scorer reads it, (3) endpoint, (4) dashboard.
+  - Tests: two rows for one skill, the scorer uses the newer; a level outside 0 to 5 is refused; migration test still clean.
+  - Done when: tests pass. Needs Q7 first; a write endpoint for levels falls under S33.
+
 ## Phase 4: features from the README roadmap
 
 - [ ] 3.1 Upwork and Reddit providers. Needs a provider interface and S27 first.
@@ -564,9 +637,10 @@ Recommended order
 
 - D1 Score scale: **decided**, true 0 to 5 average, unknown tech = 0 (see B5).
 - D2 API key on write endpoints: **decided**, wanted but not now (S12 on hold).
-- D3 Dashboard CSS: built Tailwind or hand-written. **Open** (blocks S13, S23).
+- D3 Dashboard CSS: built Tailwind or hand-written. **Open** (blocks S13, S23). Recommendation (2026-11-27): a CSS file kept in the repo, either built once with Tailwind or written by hand; no CDN script. The page then works offline and can carry a strict Content-Security-Policy. Building with Tailwind needs a one-time download of its tool, hand-written CSS needs none.
 - D4 Earlier uncommitted work: **settled for now, 2026-11-27**. It is not in this repository in any form (checked: branches, stash, the five Ink worktrees inside `.ink/`, and the GitHub remote). It can only be in another folder on this machine, which the stay-inside-the-repo rule forbids reading. So the work is redone here, item by item, from this checklist. This changes only if the owner names that folder and allows reading it, or commits and pushes the work from there.
-- D5 Commit policy: **open** (see Q1).
+- D5 Commit policy: **open** (see Q1). Recommendation (2026-11-27): one commit per finished checklist item.
+- D6 May Q5 (lead status, edit, delete) start before the API key S12? **Open** (2026-11-27). Q5 is written as "after S12", and S12 is on hold by D2. Recommendation: yes, once S10 (host check) and S17 (bind to `127.0.0.1`) are done; with the origin check already in place (S14), those cover a tool that only listens on its own machine.
 
 ## Where each finding of the independent test went (2026-11-27)
 
@@ -609,9 +683,9 @@ Run on the code after 1.3, S34 and B7 by a fresh agent that was told not to read
 
 | # | Second tester's finding | Severity (tester) | Re-run result | Item(s) |
 |---|---|---|---|---|
-| 1 | `POST /leads/sync` answers 500 when GitHub has a new issue (`score=` argument); the job works; no test sends a new issue through the route | high | confirmed, 0 rows | B1, B2 (already open, next in order) |
+| 1 | `POST /leads/sync` answers 500 when GitHub has a new issue (`score=` argument); the job works; no test sends a new issue through the route | high | confirmed, 0 rows | B1, B2 (done 2026-11-27, session 3) |
 | 2 | One malformed GitHub item (`user: null`, no `title`, non-object) drops the whole batch: job saves 0 of 3, route 502 | high | confirmed | S15 (already open) |
-| 3 | Repeated URL in one batch: uncaught `IntegrityError` in the job, 0 rows | medium | confirmed | B2 (already open) |
+| 3 | Repeated URL in one batch: uncaught `IntegrityError` in the job, 0 rows | medium | confirmed | B2 (done 2026-11-27, session 3) |
 | 4 | `POST /leads/` with an existing URL gives 500, also with upper case and `:443` | medium | confirmed | B4 (sub-point added) |
 | 5 | JSON bodies that give 500: lone surrogate, deep nesting, `NaN`/`Infinity` | medium | confirmed (nesting corrected, see above) | **S37 (new)**; surrogate also in S7 |
 | 6 | Every lead has the same `created_at` (import time); list order is then not newest first; no UTC offset in the answer | medium | confirmed | B3 (already open) |
@@ -625,3 +699,20 @@ Run on the code after 1.3, S34 and B7 by a fresh agent that was told not to read
 | n/a | Could not test: dashboard in a real browser, a slow or oversized GitHub answer, job and route racing | n/a | n/a | Q15, S4, B2 |
 
 Checked and found clean by the second tester: Alembic upgrade, `alembic check` and downgrade; HTML escaping of lead fields on the dashboard; keyword validation (S3); the foreign-origin write block (S14). The S34 fix was not reported again.
+
+## Recommendations of 2026-11-27 (session 3) and the items that hold them
+
+Asked for by the owner ("any recommendations?") and recorded at the owner's request. They are opinions: each item is still started only when the owner picks it. Every row is also written inside the item named in the last column, tagged **Recommendation**. The product view of the same list is section 9 of `PROJECT_WALKTHROUGH_AND_LESSONS.md`.
+
+| # | Recommendation | Kind | Where it is written |
+|---|---|---|---|
+| 1 | One commit per finished item | process | Q1, D5 |
+| 2 | Make the score rank leads: true 0 to 5 score, tech read from title, labels and body, several keywords; do these after S7 and S37 | order, feature | B5, Q6, B10, header "Recommended change of order" |
+| 3 | Lead status: new, saved, dismissed, applied | feature | Q5, D6 (new open decision) |
+| 4 | Skill level history, so "progression" is real | feature | Q7, Q17 (new item) |
+| 5 | Dashboard served by the API, same origin | design | S10 |
+| 6 | CSS file in the repo, no CDN script | design | D3 (S13, S23) |
+| 7 | Listen on `127.0.0.1` and check `Host`; API key stays on hold | design | S17, S10, S12 |
+| 8 | Optional GitHub token for the higher search limit; conditional requests | design | S4, Q16 (new item) |
+| 9 | Short UTF-8 dependency list, pulled forward | supply chain | S21 |
+| 10 | Defer low-value items for a one-laptop tool | order | S22, S25, Q11 |

@@ -2,7 +2,7 @@
 
 A guide to how the project works, why it is built this way, and what was learned while working on it. Updated with every task. Dated history is in `PROJECT_JOURNAL.md`; open work is in `TODO_CHECKLIST.md`.
 
-Last updated: 2026-11-27, session 2 in checkout `leadsense-next` (commit `016a7c1`; test harness, S1, S14, S2, S3, S5 and S6 done; two independent test runs merged in; 1.3, S34 and B7 done, 62 tests pass).
+Last updated: 2026-11-27, session 3 in checkout `leadsense-lab` (commit `dcd1be6`, which holds the session 2 work; then B1 and B2 done: one shared function saves fetched leads; then S8: `temp.py` removed; then section 9, recommendations and feature ideas, added; then S7a: size limits on lead text and tags; 85 tests pass). Before that, session 2 in checkout `leadsense-next` (commit `016a7c1`; test harness, S1, S14, S2, S3, S5 and S6 done; two independent test runs merged in; 1.3, S34 and B7 done, 62 tests pass).
 
 ## 1. What LeadSense does
 
@@ -16,7 +16,8 @@ APScheduler ───────────────► auto_sync_github_gi
                          GitHubProvider.fetch_leads(keyword)  (aiohttp → api.github.com/search/issues)
                                      │
                                      ▼
-                         ProgressionEngine.calculate_score(tech_stack)
+                         save_new_leads(db, fetched)          (app/services/leads.py, the only writer of fetched leads)
+                           drop repeats, look up stored URLs, build_lead → ProgressionEngine.calculate_score
                                      │
                                      ▼
                          Lead rows in SQLite (async SQLAlchemy, unique url)
@@ -30,19 +31,20 @@ APScheduler ───────────────► auto_sync_github_gi
 | File | Job |
 |---|---|
 | `app/main.py` | Builds the FastAPI app, the CORS allow-list, the write check for foreign origins, `build_scheduler()` and the lifespan that starts and stops the scheduler. Routes `/` and `/health`. |
-| `app/api/leads.py` | `POST /leads/` (manual create), `GET /leads/` (list, newest first), `POST /leads/sync` (fetch from GitHub now; 422 for a bad keyword, 429 or 502 with a fixed sentence when GitHub fails). |
+| `app/api/leads.py` | `POST /leads/` (manual create), `GET /leads/` (list, newest first), `POST /leads/sync` (fetch from GitHub now; 422 for a bad keyword, 429 or 502 with a fixed sentence when GitHub fails; saving is done by `save_new_leads`). |
 | `app/core/config.py` | `Settings` (pydantic-settings, reads `.env`): `PROJECT_NAME`, `Database_URL`, `CORS_ORIGINS` (validated allow-list), `SYNC_INTERVAL_MINUTES` (floor 5), `SCHEDULER_ENABLED`, `DB_ECHO`. |
 | `app/db/base.py`, `models.py`, `session.py` | Declarative base, the `Lead` table, the async engine, the `get_db` dependency. |
-| `app/schemas/lead.py` | `LeadCreate` (input) and `LeadResponse` (output). |
+| `app/schemas/lead.py` | `LeadCreate` (input: trimmed text of 1 to 255 characters, URL at most 255 once encoded, at most 20 tags of 1 to 50 characters) and `LeadResponse` (output, no input rules). The limits are named constants. |
 | `app/services/github.py` | `GitHubProvider.fetch_leads`: checks the keyword (`KEYWORD_PATTERN`), sends one search request, maps items to `LeadCreate`. Raises `RateLimitError` or `ProviderError` on failure. |
 | `app/services/scorer.py` | `ProgressionEngine`: skill table and `calculate_score`. |
-| `app/services/automation.py` | The scheduled job: same flow as the sync route, with its own session. |
+| `app/services/leads.py` | `build_lead` (one `LeadCreate` → one scored `Lead` row) and `save_new_leads` (stores the fetched leads that are new, returns them). Used by the sync route and the scheduled job. |
+| `app/services/automation.py` | The scheduled job: fetches with the keyword `fastapi`, opens its own session, calls `save_new_leads`, and survives a database error (logs its type). |
 | `alembic/` | Migrations: `9a07757368b9` creates `leads`, `26fbbbaef957` adds `author`. |
 | `frontend/index.html` | Single-page dashboard: Tailwind (CDN), vanilla JS, calls `http://127.0.0.1:8000`. |
-| `temp.py` | Scratch script for Hacker News. Not part of the app. |
 | `tests/conftest.py` | Test harness: network guard, in-memory database, API client, fake GitHub. |
-| `tests/test_smoke.py` | 9 smoke tests for the harness and the main paths. |
-| `tests/test_security.py` | One short test per security defence (S1, S14, S2, S3, S5, S6 so far). |
+| `tests/test_smoke.py` | 10 smoke tests for the harness and the main paths. |
+| `tests/test_sync.py` | Saving fetched leads: each rule is tested through the route and through the job (`@CALLERS`), plus the lost race and the job's database-error path. |
+| `tests/test_security.py` | One short test per security defence (S1, S14, S2, S3, S5, S6, S34, S8, S7a so far). |
 | `pytest.ini`, `requirements-dev.txt` | Test settings and test-only dependencies. |
 
 ## 3. Architectural decisions already in the code, with their trade-offs
@@ -51,7 +53,7 @@ APScheduler ───────────────► auto_sync_github_gi
 - **SQLite file database.** No server to run, fits a personal tool. Cost: weak type enforcement (`String(255)` is not enforced), one writer, in-memory databases need `StaticPool` to be shared between connections in tests.
 - **Engine created at import time** (`app/db/session.py`). Simple. Cost: settings must be in place before the first `import app`, which is why tests must set the database URL at the very top of `conftest.py`.
 - **Scheduler inside the web process** (APScheduler in the lifespan). No extra worker to run. Cost: every server process runs its own copy of the job (so `--workers 2` doubles the GitHub calls), and tests must avoid starting the lifespan.
-- **Uniqueness by URL** (unique index plus a "select first" check). Simple and good enough for one process. Cost: the check-then-insert is not atomic, and repeats inside one batch are not caught by the check.
+- **Uniqueness by URL** (unique index plus a "select first" check). Simple and good enough for one process. Cost: the check-then-insert is not atomic, and repeats inside one batch are not caught by the check. (Both are handled since B2, see below.)
 - **Alembic for schema changes.** History of the table is reviewable. Cost: every model change needs a migration; nothing checks today that models and migrations agree.
 - **Static dashboard, separate from the API.** Can be opened without a build step. Cost: needs CORS, and opening it from `file://` gives the origin `null`, which is why CORS was set to `*`.
 
@@ -65,8 +67,11 @@ APScheduler ───────────────► auto_sync_github_gi
 - **How often GitHub is called in the background (S5).** `SYNC_INTERVAL_MINUTES`, default 60, never below 5. One run at a time, missed runs merged, first run one interval after start-up. `SCHEDULER_ENABLED=false` runs the API with no background calls. Cost: no automatic fetch right after start-up; the dashboard button does that.
 - **SQL logging (S6).** Off by default, `DB_ECHO=true` turns it on for debugging.
 - **Input model and output model are separate (S34, B7).** `LeadCreate` is strict: the URL must be `http`/`https` and at most 255 characters after percent-encoding (`URL_MAX_LENGTH`, the column size; error type `url_too_long`). `LeadResponse` is lenient and stands alone (`url: str`, `from_attributes=True`): it describes what is in the database, whatever rules were in force when the row was written. Cost: field names are listed twice. Gain: tightening input can never break reading.
+- **Limits on what a lead may hold (S7a).** The limits are the column sizes (`TEXT_MAX_LENGTH = 255`, tied to the model by a test) plus two chosen numbers for tags (20 tags, 50 characters each: far above any real tech list, far below anything that hurts). Text is trimmed first, so `"   "` counts as empty. Two callers, two policies: a person posting a lead gets a 422 and can fix the input; text from GitHub is cut to fit by `clip()` in the provider, because nobody is there to fix it and a long title is still a good lead. Cost: a cut title loses its end without a mark, and a title made only of spaces is skipped.
 - **One bad item from GitHub costs one item (S34, first part of S15).** `fetch_leads` builds leads in a loop, skips an item that fails validation and logs how many were skipped, never their content.
 - **One definition of a database session (1.3).** `SESSION_OPTIONS` in `app/db/session.py` holds every session option (`autocommit=False`, `autoflush=False`, `expire_on_commit=False`, `class_=AsyncSession`). The app and the test fixture both build their factory from it; only the engine differs. A test compares the two. Cost: one more public name. Gain: a test can no longer pass because its session is more forgiving than the real one.
+- **One writer for fetched leads (B1, B2).** `save_new_leads(db, fetched)` in `app/services/leads.py` is the only code that turns fetched leads into rows; the sync route and the scheduled job both call it. Its rules: a URL repeated in one batch is kept once (first copy wins, because GitHub returns newest first and the first copy is what the user would see); one `IN (...)` query finds the URLs already stored; one commit. If the commit fails with `IntegrityError` (another writer stored the same URL in between), it rolls back, logs a count and returns `[]`. Alternatives weighed: `INSERT OR IGNORE` (atomic, but SQLite-only SQL and it bypasses the ORM), and a commit per row (saves the non-clashing rows, but ten commits per sync and a half-saved batch on other errors). Cost of the choice: a lost race drops that run's whole batch until the next sync. The function does not `refresh` the rows: `expire_on_commit=False` keeps their values, which saves one query per lead.
+- **A database error in the job is logged by type only (B2).** `SQLAlchemyError` text contains the statement and its parameters, so the job writes `OperationalError`, not the message. The job then ends normally, so APScheduler keeps the schedule.
 
 ```text
 browser request
@@ -218,6 +223,22 @@ A second fresh agent, again without the docs, reported 12 findings. All 12 were 
 - **Repeat the outside test after fixes.** The second run showed which fixes held and that the open list is nearly complete: 12 findings, 1 new item.
 - **An index of findings is not the findings.** The table "finding → item" showed where each finding belonged, but nine items did not yet hold the detail. Check both directions: every finding names an item, and every named item states the finding.
 - **A clean `git status` can hide a missing ignore rule.** A folder can be hidden by the private `.git/info/exclude` of one clone while `.gitignore` no longer lists it. `git check-ignore -v <path>` shows which file does the hiding.
+- **Status words about Git go stale; commit hashes do not.** The docs said "nothing committed" and were then committed themselves, so the sentence was false in every later checkout. Write "as of commit `abc1234`" or "committed in `abc1234`" instead. The same holds for line numbers in checklist items: quote the code, and treat the number as a hint.
+- **Fix the cause, not the typo.** `score=` → `comfort_score=` would have made the button work, and left two copies of the loop to drift again. Moving the loop into one function removed the line that held the typo.
+- **Pin two entry points to one behaviour by parametrising the caller.** `@CALLERS` runs the same test body once through `POST /leads/sync` and once through the job. If the two ever differ again, one of the pair goes red.
+- **A safety net can hide a broken step.** With the `IntegrityError` catch in place, a plain "sync twice, expect the same rows" test still passes when the lookup of stored URLs is removed: the insert fails, the catch swallows it, the rows look right. A mixed batch (`[1, 2]`, then `[1, 2, 3]`) shows the difference, because issue 3 is then lost. The mutation check "no lookup" confirmed it: 3 tests red.
+- **A race can be tested without threads.** Wrap the session's `commit` so that a second session stores the clashing row first, then call the real commit. The order is fixed, so the test is not flaky.
+- **After an expected failure, use the same object again in the test.** Reading the result through the rival session would pass even if the rollback were missing. Reading through the failed session proves it is usable; the mutation check "no rollback" turned exactly this test red.
+- **Database error messages are data.** SQLAlchemy puts the SQL and its parameters into the exception text. Logging `str(e)` writes lead titles and URLs into the log; log the type name and a count.
+- **`expire_on_commit=False` makes `refresh` optional, and shows a hidden difference.** The objects keep their values after commit, so the answer can be built without another query. It also showed that a fresh object and a row read back are not identical: `created_at` has a zone in one and not in the other (B3).
+- **Scratch files belong outside the tracked tree.** `temp.py` called the Hacker News API at import (`asyncio.run(main())` at module level, no `if __name__ == "__main__"`). Any tool that imports every module, or a test collector pointed at the root, would have made a network call. Experiments go into a git-ignored folder (`.venv/tmp/` here), and a test keeps the root clean.
+- **A rule about the repository can be a test.** "No scripts at the root" is one line with `Path.glob`. It runs in the normal suite, so the rule does not depend on anyone remembering it.
+- **Split an item when its rules are independent.** S7 held size limits, URL rules, a naming rule and unknown-field refusal. Each has its own design question and its own tests; done together they would have been one large change that is hard to review. The split cost five lines in the checklist.
+- **A limit is a policy for each caller, not one number.** The same 255 means "refuse" for a person at the API and "shorten" for text fetched from GitHub. Deciding this per caller avoided a regression: with the limit alone, every GitHub issue with a 256-character title would have vanished without a trace.
+- **Tie a limit to the thing it protects.** `TEXT_MAX_LENGTH` and the column size were two 255s in two files. A three-line test compares them, so changing one without the other fails the suite (mutation: 5 cases red).
+- **Know the order of trimming and measuring.** Pydantic strips first and measures after, which is what makes a title of spaces invalid and lets a 255-character title with spaces around it pass. The provider cuts before the trim, so it can only make text shorter than the limit, never longer.
+- **Refusing input is not the same as not paying for it.** The 2 MB title is refused now, but the server still read it, parsed it and sent 2 MB back in the error. Field limits, a body size limit (S16) and a quiet error answer (S36) are three separate defences.
+- **Committed work makes the next setup short.** This checkout started with all 62 tests and the finished items already in place, because the previous session's work had been committed and pushed. The earlier checkouts each had to redo the same items by hand.
 
 ## 7. How the tests work
 
@@ -232,6 +253,7 @@ issue(...)          builds one GitHub search item
 
 - Tests are plain functions; coroutines are run with `asyncio.run`.
 - A new test for an API route asks for `client`; one for the GitHub client asks for `fake_github`; one for the scheduled job asks for both.
+- A rule about saving fetched leads goes into `tests/test_sync.py` with `@CALLERS`, so it is checked through the route (`by_route`) and through the job (`by_job`).
 - Every new defence gets a mutation check: switch it off, see the test fail, switch it back.
 - A new setting gets a line at the top of `conftest.py` (so a real `.env` cannot change test results) and, if its default matters for safety, a test through the `defaults` fixture in `tests/test_security.py`.
 
@@ -240,10 +262,44 @@ issue(...)          builds one GitHub search item
 ```bash
 export TMPDIR="$PWD/.venv/tmp" PIP_CONFIG_FILE=/dev/null PIP_NO_CACHE_DIR=1
 .venv/bin/python -m pip install -r requirements-dev.txt   # app + test dependencies
-.venv/bin/python -m pytest                      # 62 tests, offline
+.venv/bin/python -m pytest                      # 85 tests, offline
 .venv/bin/python -m http.server 5500 --bind 127.0.0.1 --directory frontend   # dashboard at http://127.0.0.1:5500
 .venv/bin/alembic upgrade head                  # creates ./leadsense.db
 .venv/bin/uvicorn app.main:app --reload         # starts the API and the scheduler (calls GitHub)
 ```
 
 Note: the server calls GitHub every 60 minutes, first after one interval. `SCHEDULER_ENABLED=false` switches that off.
+
+## 9. Recommendations and feature ideas (2026-11-27)
+
+Given when the owner asked "any recommendations?", and recorded here and in `TODO_CHECKLIST.md` at the owner's request. They are proposals, not decisions. The checklist item named in each line holds the steps and tests.
+
+### What the product is missing most
+
+LeadSense promises two things: leads ranked by how well they fit the owner's skills, and a view of how those skills grow. Today it delivers neither, although the plumbing (fetch, store, list, sync) works.
+
+| Idea | What it gives the user | Why now | Cost or trade-off | Item |
+|---|---|---|---|---|
+| True 0 to 5 score | A score that matches the README and the dashboard | Decided already (D1); small change | Stored rows need a re-score (Q8) | B5 |
+| Tech read from the issue | Different leads get different scores | Today every lead found with `fastapi` scores 4, so ranking is impossible | Word matching gives false hits ("go", "rust" in prose); needs a whole-word rule and a test table. Repository language needs one extra request per repository, so it is left for later | Q6 |
+| Several keywords | Leads beyond one search word | One hard-coded keyword limits the whole product | More requests per run; keep the list short | B10, 3.4 |
+| Lead status (new, saved, dismissed, applied) | The list becomes a to-do list, not a pile | Needed by clean-up (3.6) and notifications (3.2) | A migration and the first write endpoints that change rows, so authorisation rules apply (S33, D6) | Q5 |
+| Skill level history | The "progression" the README promises | Builds on Q7 | A new table and endpoint; only worth it once the score is useful | Q7, Q17 |
+| Notifications, more sources, desktop wrapper | Reach and convenience | Later: they multiply a score that is not useful yet | Each brings its own security gate (S26, S27, S28) | 3.1 to 3.3 |
+
+### Simpler designs for a tool that runs on one machine
+
+- **Serve the dashboard from the API (S10).** One origin, so the browser needs no CORS for the page. The allow-list and the origin check stay as a safety net. Trade-off: the page is no longer a file that can be opened by double-click (already true since S1).
+- **CSS file in the repo, no CDN script (D3, S13, S23).** Works offline, allows a strict Content-Security-Policy, removes a third party that could change the page. Trade-off: a build step (Tailwind) or more hand-written CSS.
+- **Listen on `127.0.0.1`, check `Host`, check `Origin` on writes (S17, S10, S14).** Three cheap checks that cover the realistic attacks on a local tool (another web page, DNS rebinding, another machine on the network). The API key (S12) adds little on top until the API must be reachable from elsewhere. Trade-off: no protection against other programs on the same machine; that is accepted for a personal tool.
+- **Optional GitHub token and conditional requests (S4, Q16).** 30 searches a minute in place of 10, and an unchanged answer costs nothing. Trade-off: a secret to keep out of logs, the repo and error messages (S19).
+
+### Process
+
+- **One commit per finished item (Q1, D5).** The largest waste in this project so far was redoing finished work in new checkouts.
+- **Short dependency list (S21).** 70 pinned packages for about 8 direct imports. Fewer packages: faster setup, less to audit.
+- **Defer what does not fit the threat model.** Hash-pinned installs (S22), file permissions (S25) and the multi-worker lock (Q11) protect against situations a one-laptop tool is not in. Keeping them open but deferred is cheaper than doing them and more honest than deleting them.
+
+### Lesson
+
+- **Hardening a feature that does not work yet has an order problem.** The security list was right to come first for what any web page could reach (tiers 0 and 1). After that, each further defence protects a score that says the same thing for every lead. Checking "is the thing we protect useful yet" belongs in the ordering, next to "how bad is the hole".

@@ -4,6 +4,231 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-27, session 3, tenth pass: check that nothing is left in the background
+
+**Asked:** stop or delete any background task or automation.
+
+**Checked:** background tasks and monitors of this chat (none; the only one this session was the `pip install`, which ended by itself in the first pass), routines of this chat (none), helper agents (none were started), processes started from this folder (only the Ink chat itself), `uvicorn`, `http.server`, `pytest` or `pip` processes (none), listeners on ports 8000 and 5500 (none). Nothing had to be stopped or deleted.
+
+---
+
+## 2026-11-27, session 3, ninth pass: final test run
+
+**Asked:** run the tests one final time.
+
+**Result:** `.venv/bin/python -m pytest` with `TMPDIR` inside the repo: 85 passed in 0.22 s, no warnings (65 in `tests/test_security.py`, 10 in `tests/test_smoke.py`, 10 in `tests/test_sync.py`). Uncommitted in the working tree: the three docs, `app/api/leads.py`, `app/schemas/lead.py`, `app/services/automation.py`, `app/services/github.py`, `tests/test_security.py` (modified); `app/services/leads.py`, `tests/test_sync.py` (new); `temp.py` (deleted). Nothing is running.
+
+---
+
+## 2026-11-27, session 3, eighth pass: S7 split; S7a done (size limits on lead text and tags)
+
+**Asked:** "continue". Next in the checklist was S7.
+
+**Scope decision:** S7 listed eight rules of four kinds. Under the one-small-step rule it was split: S7a size limits (done now), S7b URL rules (no credentials, `https` for manual input), S7c a manual lead cannot claim a provider's name, S7d unknown fields refused. The lone-surrogate case stays in S37 only. S7b, S7c and S7d were written as self-contained items and not started.
+
+**Problem (S7a):** `LeadCreate` had no limits besides the URL. Confirmed earlier: a 2 MB title with 5,000 tags was stored, an empty title was accepted, a 300-character title went into a `String(255)` column (SQLite does not enforce the size; another database would fail).
+
+**Tests first** (`tests/test_security.py`, section "S7a", 4 tests, 12 cases)
+- `test_empty_or_oversized_lead_fields_are_refused`: nine values (`title` empty, spaces, 256 characters; `source` empty, 256; `author` 256; 21 tags; an empty tag; a 51-character tag) each give 422 and nothing is stored.
+- `test_lead_fields_at_the_limit_are_stored_without_outer_spaces`: 255-character title with spaces around it, 255-character source and author, 20 tags of 50 characters: 200, stored trimmed.
+- `test_text_limit_is_the_column_size`: `TEXT_MAX_LENGTH` equals the length of the three columns.
+- `test_long_github_text_is_cut_not_dropped`: a GitHub issue with a 300-character title and login is stored with both cut to 255.
+- To get honest red runs, only the constant `TEXT_MAX_LENGTH` was added first (the tests import it). Then: 11 cases red on their own assertions, the column-size test green.
+
+**Change**
+- `app/schemas/lead.py`: `TEXT_MAX_LENGTH`, `TAG_MAX_LENGTH = 50`, `TAGS_MAX_COUNT = 20`; `Text` and `Tag` as `Annotated[str, StringConstraints(...)]`; `LeadCreate.model_config = ConfigDict(str_strip_whitespace=True)`; `author` with `Field(max_length=...)`; `tech_stack: list[Tag] = Field(default=[], max_length=TAGS_MAX_COUNT)`.
+- `app/services/github.py`: `clip(value)` cuts text to `TEXT_MAX_LENGTH`; used for the title and the login.
+
+**Decisions and trade-offs**
+- Refuse for people, shorten for GitHub. Without `clip`, the new limit would have silently dropped every issue whose title is longer than 255 characters (GitHub allows 256). Cutting keeps the lead; the cost is a title that ends without a mark.
+- `clip` leaves non-text values alone. Slicing `None` would raise `TypeError` and fail the whole batch, where today such an item is skipped by validation. Keeping that behaviour was the reason for the `isinstance` check.
+- Characters, not bytes: 255 `é` are accepted (probe). The column size is in characters too.
+- 20 tags of 50 characters are chosen numbers, not column sizes (`tech_stack` is JSON). 50 matches the longest keyword `KEYWORD_PATTERN` allows, so a synced lead's tag always fits.
+- `author` may still be empty; it is optional. An empty string is stored as `''` (noted on B11).
+
+**Security view:** closes "one request stores megabytes" for the lead fields. It does not close the cost of reading a huge body (S16) or the echo of the input in the 422 answer (S36); both were measured again and noted on those items. No new input reaches SQL or logs.
+
+**Checks**
+- Full suite: 85 passed in 0.19 s, no warnings.
+- Mutation checks (`.venv/tmp/mut/run_s7a.py`): nine switches, all caught (see the item).
+- Probe (throwaway test, deleted): 2 MB title with 5,000 tags → 422, 0 rows, answer 2,020,340 bytes; empty and blank author → 200 with `''`; 255 non-ASCII characters → 200.
+
+**State**
+- Changed: `app/schemas/lead.py`, `app/services/github.py`, `tests/test_security.py`, the three docs. Counts: 18 done, 65 open. Nothing committed (B1, B2, S8 and S7a are all in the working tree only), nothing left running.
+
+---
+
+## 2026-11-27, session 3, seventh pass: "what's next?" answered, no work started
+
+**Asked:** what is next.
+
+**Answer given:** the checklist order is S7 (limits on `LeadCreate`), then S37 (JSON bodies that give 500), then S16 (request body size limit). The recommended reorder (B5, Q6, B10 after S37) is recorded but not accepted yet. No promise is open. B1, B2, S8 and the docs are still uncommitted.
+
+**State:** only this journal changed. 73 tests pass, nothing running.
+
+---
+
+## 2026-11-27, session 3, sixth pass: recommendations written into the docs (no code change)
+
+**Asked:** add the recommendations to "the feature.md or whatever that is" and to the TODO.
+
+**Decided**
+- There is no `feature.md` in the repo. The owner's rules name three living docs, so no fourth file was created: the feature view went into `PROJECT_WALKTHROUGH_AND_LESSONS.md` as a new section 9, and the work view into `TODO_CHECKLIST.md`. If a separate `FEATURES.md` is wanted, section 9 can be moved as it is.
+- Recommendations stay opinions. The "Next in order" line is unchanged; a separate "Recommended change of order" paragraph sits under it.
+
+**Done in `TODO_CHECKLIST.md`**
+- 14 items got a sub-point tagged **Recommendation**: Q1, B5, Q6, B10, Q5, Q7, S10, S17, S12, S4, S21, S22, S25, Q11.
+- Two new items, because no item held the idea: Q16 (conditional requests with `ETag`, after S4) and Q17 (skill level history, after Q7).
+- Owner decisions: recommendations added to D3 and D5; new open decision D6 (may Q5 start before the API key S12, which is on hold).
+- A table at the very end maps the 10 recommendations to their items. Both directions were checked in this same turn (table → item and item → table), the lesson from the two tester merges.
+- Counts: 17 done, 63 open (29 security, 1 harness, 10 bugs, 17 quality, 6 features).
+
+**Corrected while writing**
+- The spoken recommendation said to read the tech from "title, labels and repo language". The search answer holds `title`, `labels` and `body`, but not the repository's language; that needs one more request per repository. Q6 now says: title, labels and body first, language later and cached.
+
+**Done in the walkthrough:** section 9 with a table (idea, what it gives, why now, cost, item), the simpler designs with their trade-offs, the process points and one lesson about ordering security work against product value.
+
+**State:** only the three docs changed. 73 tests pass, nothing committed, nothing running.
+
+---
+
+## 2026-11-27, session 3, fifth pass: recommendations asked for and given (no code change)
+
+**Asked:** any recommendations: features, better approaches, anything else.
+
+**Given** (opinions for the owner to accept or refuse; nothing was added to the checklist or started)
+1. **Commit after every finished item** (Q1, decision D5). The same items (harness, S1 to S6, 1.3, S34, B1, B2, S8) were redone by hand in several checkouts because finished work stayed uncommitted. B1, B2 and S8 are uncommitted right now. This is the cheapest improvement available.
+2. **Make the score mean something before more hardening.** Every GitHub lead gets `tech_stack = [keyword]`, so every lead found with `fastapi` scores 4 and the dashboard cannot rank. The pieces exist as items: B5 (true 0 to 5 average, D1 decided), Q6 (read the tech from the issue's title, labels and repository language), 3.4 with B10 (several keywords, labels such as `help wanted`). Suggested order after S7 and S37: B5, Q6, B10, ahead of security tier 3.
+3. **Give a lead a status** (Q5): new, saved, dismissed, applied. Without it the list only grows and the same leads are read again. With it, clean-up (3.6) and the Discord message (3.2) have something to act on. The README calls the product a "skill progression engine"; moving the skills table out of the code (Q7) and keeping its history by date would make that true.
+4. **Simpler designs for a one-person local tool.**
+   - Serve the dashboard from the API itself (part of S10). One origin means the browser needs no CORS at all, and the allow-list shrinks to a safety net.
+   - For D3, build the CSS once or write it by hand. No CDN script means the page works offline and can carry a strict Content-Security-Policy (S13, S23).
+   - Bind to `127.0.0.1` and check the `Host` header (S17, S10). That gives most of what the API key (S12, on hold) would give, at a fraction of the work.
+   - An optional `GITHUB_TOKEN` (S4) raises the search limit from 10 to 30 requests a minute; conditional requests with `etag` cost no quota when nothing changed.
+5. **Trim, then stop.** `requirements.txt` pins 70 packages, among them `sentry-sdk`, the OpenTelemetry set and `fastapi-cloud-cli`, which the app never imports (S21); a short UTF-8 list installs faster and has less to audit. In the other direction, some open items are low value for a tool that runs on one laptop (S22 hash-pinned installs, S25 file permissions, Q11 several workers): defer them rather than work the list top to bottom.
+
+**Why recorded here and not in the checklist:** each point maps to an item that already exists; what is proposed is a change of order and two design choices (D3, same-origin dashboard). The order is the owner's call.
+
+**State:** only this journal changed. 73 tests pass, nothing committed, nothing running.
+
+---
+
+## 2026-11-27, session 3, fourth pass: S8 (`temp.py` removed)
+
+**Asked:** "continue". The first open item in the checklist order was S8; only that was done.
+
+**Problem:** `temp.py` sat at the repo root. It was a scratch script for the Hacker News API with `asyncio.run(main())` at module level, so importing it (or running it) made real network calls. It was not part of the app.
+
+**Done**
+- Checked that nothing uses it: no import and no mention outside the docs.
+- Test first: `test_repo_root_holds_no_python_scripts` in `tests/test_security.py` (`ROOT.glob("*.py")` must be empty). First run: red on its own assertion, `['temp.py'] == []`.
+- `rm temp.py` (not `git rm`, so nothing is staged). Suite: 73 passed in 0.15 s, no warnings.
+- The red run before the deletion is the mutation check for this item: file present → test fails.
+
+**Decisions**
+- The test reads the folder, not `git ls-files`. Trade-off: it is stricter than the checklist's wording ("tracked"), so an untracked scratch script at the root also fails the suite. That is wanted: it is caught before a commit, and the test needs no `git` program.
+- Only `*.py` at the top level is checked. `app/`, `alembic/` and `tests/` are packages with their own purpose.
+
+**Security view:** removes code that reaches an outside host and is unrelated to the product. Nothing else changes. Security tier 1 (S1, S14, S2, S3, S5, S6, S8) is now complete; tier 0 (S34) was already done.
+
+**State**
+- Changed: `tests/test_security.py`; deleted: `temp.py`; the three docs. Counts: 17 done, 61 open. Nothing committed, nothing left running.
+
+---
+
+## 2026-11-27, session 3, third pass: "what's next?" answered, open promises checked
+
+**Asked:** what is next, and carry out any promise that was made.
+
+**Promises checked:** every reply of this session was read again.
+- First reply: "save the rules, build `.venv`, install, read the docs and the code". Done in the first pass.
+- Second reply: "B1 with B2 only, tests first, then the three docs". Done in the second pass (72 tests pass).
+- The closing sections "Next steps" and "Left for later turns" named the checklist order (S8, then S7). They state what is open; they were not commitments to start unasked.
+- Result: no promise is open, so nothing was started.
+
+**What is next (checklist order):** S8 (remove `temp.py`, with a test that the repo root holds no stray script), then S7 (limits on `LeadCreate`), then S37 (JSON bodies that give 500).
+
+**State:** only this journal changed. No code or test change, 72 tests pass, nothing committed, nothing running.
+
+---
+
+## 2026-11-27, session 3, second pass: B1 with B2 (the sync button works; one function saves fetched leads)
+
+**Asked:** "go ahead", and keep the docs updated. The reply before listed three next steps (B1 with B2, S8, S7). Only the first was done; the other two stay in the checklist.
+
+**Problem**
+- `POST /leads/sync` answered 500 whenever GitHub returned an issue not yet stored: the route built `Lead(..., score=calculated_score)` and the column is `comfort_score` (B1). All 62 tests passed, because every test that called the route gave the fake GitHub an empty list.
+- The cause behind it: the route and the scheduled job each had a copy of the "look up, score, build, add, commit" loop (B2). The job's copy was right, the route's copy was not.
+- Both copies also failed on a URL repeated inside one batch (`IntegrityError`, 0 rows saved, uncaught in the job), and neither handled another writer storing the same URL between its lookup and its commit.
+
+**Tests first** (`tests/test_sync.py`, 7 tests, 10 cases)
+- `by_route(client)` posts to `/leads/sync` and returns the URLs in the answer; `by_job(client)` runs `auto_sync_github_gigs`. `CALLERS = pytest.mark.parametrize("sync", [by_route, by_job])` runs one test body through both.
+- `test_route_saves_a_new_issue_and_returns_it`: one new issue gives 200, one lead, `comfort_score` 4, same `id` as in the list (B1).
+- `test_only_unknown_urls_are_added` (both callers): `[1, 2]`, then `[1, 2, 3]`, three rows.
+- `test_repeated_url_in_one_batch_is_stored_once` (both callers): `[1 "first", 2, 1 "second"]` gives two rows and the title "first".
+- `test_route_returns_only_what_it_added`: the job stores `[1, 2]`, the route gets `[2, 3, 3]` and answers only issue 3, then `[]`.
+- `test_lost_race_saves_nothing_and_does_not_crash`: the session's `commit` is wrapped so a rival session stores issue 1 first; the result is `[]`, one warning, and the session can still be read.
+- `test_job_survives_a_database_error`: `save_new_leads` is replaced by one that raises `OperationalError("INSERT secret-title", ...)`; the job returns, the log names `OperationalError` and holds neither `secret-title` nor `disk full`.
+- `test_callers_do_not_build_rows_themselves` (both callers): the function source calls `save_new_leads(` and contains no `Lead(`. This is the "done when" line of B2 as a test.
+- First run: 9 red, 1 green (`test_only_unknown_urls_are_added[by_job]`, the job already did this). The route cases failed with the `TypeError` from `score=`, the repeated-URL cases with `IntegrityError`. Two cases were red only because the new module did not exist yet (import error), which says nothing about behaviour; they were trusted only after the mutation checks below turned them red for the right reason.
+
+**Change**
+- New `app/services/leads.py`:
+  - `build_lead(lead_in, engine)`: one `LeadCreate` to one `Lead` with `comfort_score` from the engine.
+  - `save_new_leads(db, fetched)`: `dict.setdefault` keeps the first copy per URL; `select(Lead.url).where(Lead.url.in_(...))` finds stored URLs in one query; `db.add_all`, one commit; on `IntegrityError` roll back, log `"Sync lost a race for a URL; N lead(s) left for the next sync"`, return `[]`.
+- `app/api/leads.py`: the 19-line loop is now `return await save_new_leads(db, fetched_leads)`; the `ProgressionEngine` import went, `save_new_leads` came.
+- `app/services/automation.py`: the loop is gone; the save sits in `try ... except SQLAlchemyError` and logs `type(e).__name__` through a module logger. The `session` name is kept, because the test fixture patches `app.services.automation.session`.
+
+**Decisions and trade-offs**
+- First copy wins in a batch: GitHub's list is newest first, and an identical URL means the same issue, so which copy is kept matters little; "first" is the simplest rule to state and test.
+- Lost race drops the whole batch for that run. Weighed against `INSERT OR IGNORE` (SQLite-only SQL, bypasses the ORM) and one commit per row (ten commits per sync). The job runs again in an hour and the button can be pressed again, so the dropped rows are not lost for good.
+- No `db.refresh`: `SESSION_OPTIONS` has `expire_on_commit=False`, so the rows keep `id` and defaults after commit. The old route did one extra `SELECT` per saved lead.
+- The job catches `SQLAlchemyError` only around the save, not `Exception`: a programming error should still show up as a failed job in APScheduler's log.
+- The error line logs the type name only. Security review of the change: the previous code would have printed nothing (the error escaped), and `logger.exception` would have written the SQL with lead values, so type-only is the safe choice. No new input reaches SQL as text; the `IN` list is bound parameters. The route's answers on GitHub errors are unchanged.
+
+**Checks**
+- Full suite: 72 passed in 0.16 s, no warnings.
+- Mutation checks (`.venv/tmp/mut/run.py`, originals restored after each): score not set → 2 tests red; last copy wins → 2; no lookup of stored URLs → 3; lost race not caught → 1; no rollback after a lost race → 1; job does not catch database errors → 1; job logs the error text → 1. All seven were caught.
+- The lost-race test first read the result through the rival session. That would have passed without the rollback, so it now reads through the failed session; the "no rollback" mutation proves the difference.
+- Probe (throwaway test, deleted): the sync answer gives `created_at` as `...864936Z`, the list gives `...864936` for the same row. Written into B3.
+
+**Found, not fixed (in the checklist)**
+- B3: `created_at` text differs between the sync answer and the list.
+- B6: `POST /leads/` still builds an unscored row by hand; with `build_lead` it is a one-line change.
+- B10: the job's "Background Task Failed: {e}" line still prints the provider's error text.
+- B11: the README tree lacks `services/automation.py` and `services/leads.py`.
+
+**State**
+- Changed: `app/api/leads.py`, `app/services/automation.py`; new: `app/services/leads.py`, `tests/test_sync.py`; the three docs. Counts: 16 done, 62 open. Nothing committed, nothing left running.
+
+---
+
+## 2026-11-27, session 3 (checkout `leadsense-lab`): setup and read-only survey
+
+**Asked:** record the four standing rules again (offline mocked tests with `.venv` and `TMPDIR` inside the repo and short replies; the three docs kept current in detail; one small scoped step per turn; next steps in their own closing section). Then inspect the dependency files, build `.venv`, install the dependencies with `pytest`, read the three docs, inspect the code, and change no source code.
+
+**Done**
+- Dependency files: `requirements.txt` (UTF-16 LE with CRLF, 70 pinned packages, read with `iconv -f UTF-16 -t UTF-8`) and `requirements-dev.txt` (`-r requirements.txt`, `pytest==9.2.0`, `httpx2==2.16.2`). There is no `pyproject.toml`, `setup.py` or `setup.cfg`. `pytest.ini` sets `testpaths = tests`, `pythonpath = .` and keeps the pytest cache in `.venv/tmp/pytest_cache`.
+- `.venv` created with `python3 -m venv .venv` (Python 3.15.2) and `pip install -r requirements-dev.txt`, with `TMPDIR=$PWD/.venv/tmp`, `PIP_CONFIG_FILE=/dev/null`, `PIP_NO_CACHE_DIR=1` and `PIP_DISABLE_PIP_VERSION_CHECK=1`, so pip reads and writes nothing outside the repo (its temporary wheel cache landed in `.venv/tmp/`, as intended). Log: `.venv/tmp/pip-install.log`. The install ran in the background for a few minutes because aiohttp, pydantic_core, httptools, MarkupSafe and PyYAML compile from source on 3.15. No `uv`, because its cache lives in the home folder.
+- Full suite: 62 passed in 0.15 s, no warnings (52 tests in `tests/test_security.py`, 10 in `tests/test_smoke.py`; 22 and 10 test functions, the rest are parametrised cases).
+- Docs against code: this checkout is commit `dcd1be6` ("Sync LeadSense updates from leadsense-next"), clean tree. That commit carries the nine files the previous journal entries call "uncommitted": the three docs, `app/db/session.py` (`SESSION_OPTIONS`, item 1.3), `app/schemas/lead.py` (`URL_MAX_LENGTH`, `url_fits_the_column`, standalone `LeadResponse`: S34 and B7), `app/services/github.py` (skips items that fail validation, logs a count), `tests/conftest.py`, `tests/test_security.py`, `tests/test_smoke.py`. Each was read and matches what the checklist says is done.
+- Open items checked in the code and still open: `app/api/leads.py` line 54 still builds `Lead(..., score=calculated_score)` (B1), the route and `app/services/automation.py` each still have their own save loop and the job catches no database error (B2), `temp.py` is still at the root (S8), `LeadCreate` has no size limits besides the URL (S7), `/health` still answers `not_connected` (B9), the job still uses `print` (B10), `app/main.py` still imports `leads` twice (B11).
+- Counts unchanged: 14 done, 64 open.
+
+**Found**
+- The docs' status lines say "nothing committed". That was true when they were written and stopped being true with `dcd1be6`. The checklist header now names the commit.
+- `.gitignore` still has no `.ink/` line. `.ink/worktrees.noindex/` (five Ink worktrees) is hidden only by this clone's `.git/info/exclude` (`git check-ignore -v` names that file). Already recorded under B11; not touched in this turn.
+- B1's text says "line 45"; the line is now 54 after S2 and S3 added code above it. The item is otherwise accurate. Line numbers in items go stale, the quoted code does not.
+
+**Decided**
+- Order of work stays as written in the checklist: B1 with B2 (the sync button answers 500 on every new lead, and the fix for good is the shared save function), then S8, then tier 2 from S7. Reason: B1 is the only place where the main feature is broken, and 1.3 already made the test session strict enough for B2's repeated-URL test to be honest.
+- B1 with B2 stays one item of work: fixing the typo alone would leave two copies of the loop, the cause of the bug.
+
+**State**
+- No source code changed. Docs edited (this entry, the checklist header, one lesson and the header of the walkthrough), nothing committed. Nothing left running.
+
+---
+
 ## 2026-11-27, session 2, eighth pass: check that nothing is left in the background
 
 **Asked:** close or delete any background task or automation.

@@ -1,5 +1,6 @@
 """One short test per defence. Each was checked by switching the defence off and seeing it fail."""
 import asyncio
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -12,12 +13,13 @@ from app.core.config import Settings, settings
 from app.db.models import Lead
 from app.db.session import engine
 from app.main import app, build_scheduler
-from app.schemas.lead import LeadResponse
+from app.schemas.lead import TEXT_MAX_LENGTH, LeadResponse
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import GitHubProvider
 
 ALLOWED = settings.CORS_ORIGINS[0]
 EVIL = "https://evil.example"
+ROOT = Path(__file__).resolve().parents[1]
 LEAD = {"title": "Fix my API", "url": "https://example.com/gig/1", "source": "manual"}
 
 
@@ -219,3 +221,41 @@ def test_job_skips_items_with_overlong_urls(client, fake_github, issue, caplog):
     assert sorted(lead["url"][-1] for lead in client.get("/leads/").json()) == ["1", "3"]
     assert "skipped 1 item" in caplog.text
     assert "acme" not in caplog.text
+
+
+# S8: no scratch scripts
+def test_repo_root_holds_no_python_scripts():
+    # A script at the root runs its code on any import or `python file.py`; app code lives in packages.
+    assert sorted(path.name for path in ROOT.glob("*.py")) == []
+
+
+# S7a: size limits on lead text
+@pytest.mark.parametrize("field, value", [
+    ("title", ""), ("title", "   "), ("title", "x" * 256),
+    ("source", ""), ("source", "x" * 256),
+    ("author", "x" * 256),
+    ("tech_stack", ["x"] * 21), ("tech_stack", [""]), ("tech_stack", ["x" * 51]),
+])
+def test_empty_or_oversized_lead_fields_are_refused(client, field, value):
+    assert client.post("/leads/", json={**LEAD, field: value}).status_code == 422
+    assert client.get("/leads/").json() == []
+
+
+def test_lead_fields_at_the_limit_are_stored_without_outer_spaces(client):
+    lead = {**LEAD, "title": "  " + "x" * 255 + " ", "source": "s" * 255, "author": "a" * 255, "tech_stack": [" " + "t" * 50] * 20}
+    created = client.post("/leads/", json=lead)
+    assert created.status_code == 200
+    assert created.json()["title"] == "x" * 255
+    assert created.json()["tech_stack"] == ["t" * 50] * 20
+
+
+def test_text_limit_is_the_column_size():
+    columns = Lead.__table__.c
+    assert {columns.title.type.length, columns.source.type.length, columns.author.type.length} == {TEXT_MAX_LENGTH}
+
+
+def test_long_github_text_is_cut_not_dropped(client, fake_github, issue):
+    fake_github([issue(1, title="T" * 300, login="L" * 300)])
+    asyncio.run(auto_sync_github_gigs())
+    (lead,) = client.get("/leads/").json()
+    assert (lead["title"], lead["author"]) == ("T" * 255, "L" * 255)
