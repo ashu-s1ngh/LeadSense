@@ -1,0 +1,72 @@
+import asyncio
+import socket
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from app.services.automation import auto_sync_github_gigs
+from app.services.github import GitHubProvider
+
+ROOT = Path(__file__).resolve().parents[1]
+LEAD = {"title": "Fix my API", "url": "https://example.com/gig/1", "source": "manual", "tech_stack": ["python"]}
+
+
+def test_root_is_alive(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.json()["status"] == "active"
+
+
+def test_leads_start_empty(client):
+    assert client.get("/leads/").json() == []
+
+
+def test_create_lead_is_stored_and_listed(client):
+    created = client.post("/leads/", json=LEAD)
+    assert created.status_code == 200
+    listed = client.get("/leads/").json()
+    assert [lead["url"] for lead in listed] == [LEAD["url"]]
+    assert listed[0]["id"] == created.json()["id"]
+
+
+def test_each_test_gets_its_own_database(client):
+    assert client.get("/leads/").json() == []
+
+
+def test_fetch_leads_maps_github_items(fake_github, issue):
+    github = fake_github([issue(7, title="Async bug", login="alice")])
+    (lead,) = asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    assert (lead.title, str(lead.url), lead.source, lead.author, lead.tech_stack) == (
+        "Async bug", "https://github.com/acme/repo/issues/7", "GitHub", "alice", ["fastapi"],
+    )
+    url, kwargs = github.calls[0]
+    assert url == "https://api.github.com/search/issues"
+    assert kwargs["params"]["q"] == '"fastapi" state:open type:issue'
+
+
+def test_fetch_leads_raises_on_github_error(fake_github):
+    fake_github(status=503)
+    with pytest.raises(Exception, match="503"):
+        asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+
+
+def test_scheduled_job_saves_new_leads_once(client, fake_github, issue):
+    fake_github([issue(1), issue(2)])
+    asyncio.run(auto_sync_github_gigs())
+    asyncio.run(auto_sync_github_gigs())
+    leads = client.get("/leads/").json()
+    assert len(leads) == 2
+    assert {lead["comfort_score"] for lead in leads} == {4}
+
+
+def test_network_is_blocked():
+    with socket.socket() as sock, pytest.raises(RuntimeError, match="blocked"):
+        sock.connect(("192.0.2.1", 80))
+    with pytest.raises(RuntimeError, match="blocked"):
+        socket.getaddrinfo("api.github.com", 443)
+
+
+def test_temp_files_stay_inside_the_repo(tmp_path):
+    assert Path(tempfile.gettempdir()).resolve().is_relative_to(ROOT)
+    assert tmp_path.resolve().is_relative_to(ROOT)

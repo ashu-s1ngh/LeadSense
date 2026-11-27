@@ -1,15 +1,29 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from app.api import leads
+from app.core.config import settings
 from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.api import leads
 from app.services.automation import auto_sync_github_gigs
 from fastapi.middleware.cors import CORSMiddleware
 
+def build_scheduler() -> AsyncIOScheduler:
+    scheduler = AsyncIOScheduler()
+    if settings.SCHEDULER_ENABLED:
+        scheduler.add_job(
+            auto_sync_github_gigs,
+            'interval',
+            minutes=settings.SYNC_INTERVAL_MINUTES,
+            id='github_sync',
+            max_instances=1,  # a slow run must never overlap the next one
+            coalesce=True,  # missed runs collapse into one instead of firing in a burst
+        )
+    return scheduler
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    scheduler = AsyncIOScheduler()
-    scheduler.add_job(auto_sync_github_gigs, 'interval', minutes=0.5) # change the interval to 60 after testing
+    scheduler = build_scheduler()
     scheduler.start()
     yield
     scheduler.shutdown()
@@ -23,11 +37,21 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Accept", "Content-Type"],
 )
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+@app.middleware("http")
+async def reject_foreign_origin_writes(request: Request, call_next):
+    # CORS only hides the answer from other sites; the browser still sends the request.
+    origin = request.headers.get("origin")
+    if request.method not in SAFE_METHODS and origin is not None and origin.lower() not in settings.CORS_ORIGINS:
+        return JSONResponse(status_code=403, content={"detail": "Origin not allowed"})
+    return await call_next(request)
 
 app.include_router(leads.router)
 

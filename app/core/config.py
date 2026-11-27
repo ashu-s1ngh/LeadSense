@@ -1,9 +1,38 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Annotated
+from urllib.parse import urlsplit
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "LeadSense"
     Database_URL: str = "sqlite+aiosqlite:///./leadsense.db"
+    # Echo prints every SQL statement with its values; keep it off outside debugging.
+    DB_ECHO: bool = False
+    SCHEDULER_ENABLED: bool = True
+    # The floor protects the GitHub search quota from a mistyped value.
+    SYNC_INTERVAL_MINUTES: int = Field(default=60, ge=5)
+    # Browser origins that may call the API; comma-separated in the environment.
+    # Port 5500 is where the dashboard is served, port 8000 is the API itself.
+    CORS_ORIGINS: Annotated[list[str], NoDecode] = [
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+        "http://127.0.0.1:8000",
+        "http://localhost:8000",
+    ]
 
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def parse_origins(cls, value):
+        items = value.split(",") if isinstance(value, str) else list(value)
+        origins = [str(item).strip().rstrip("/").lower() for item in items if str(item).strip()]
+        for origin in origins:
+            parts = urlsplit(origin)
+            exact = parts.scheme in ("http", "https") and parts.hostname and not (parts.path or parts.query or parts.fragment)
+            if not exact or "*" in origin or "@" in origin:
+                raise ValueError(f"CORS_ORIGINS needs exact origins like http://127.0.0.1:5500, got {origin!r}")
+        return origins
 
 settings = Settings()

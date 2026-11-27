@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#17191c">
+    <title>LeadSense | Opportunity overview</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['DM Sans', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif']
+                    },
+                    colors: {
+                        ink: '#17191c',
+                        canvas: '#eaf3fa',
+                        mist: '#e5f2fb',
+                        lavender: '#ebe5f3',
+                        sage: '#e1f0e5',
+                        butter: '#f7f1dc'
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        :root { color-scheme: light; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #eaf3fa; }
+        .app-shell {
+            background-color: #17191c;
+            background-image: none;
+        }
+        .main-panel { box-shadow: -18px 0 36px rgba(23, 25, 28, .16); }
+        .soft-card { box-shadow: 0 10px 25px rgba(68, 92, 109, .06); }
+        .custom-scrollbar::-webkit-scrollbar { width: 7px; height: 7px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #d7e1e8; border-radius: 99px; }
+        .nav-item { color: #7f858a; transition: color .2s, background .2s; }
+        .nav-item:hover, .nav-item.active { color: #fff; }
+        .nav-item.active::before { content: ''; position: absolute; left: -34px; top: 50%; width: 4px; height: 28px; border-radius: 0 5px 5px 0; background: #fff; transform: translateY(-50%); }
+        .table-row { transition: background .2s, transform .2s; }
+        .table-row:hover { background: #f8fafb; }
+        .score-pill { min-width: 34px; }
+        .line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+        .toast { transform: translateY(20px); opacity: 0; pointer-events: none; transition: all .25s ease; }
+        .toast.visible { transform: translateY(0); opacity: 1; }
+        .loading .sync-icon { animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @media (max-width: 767px) {
+            .main-panel { border-radius: 28px 0 0 28px; }
+            .sidebar { width: 62px; }
+            .sidebar-logo { width: 38px; height: 38px; }
+            .nav-item.active::before { left: -17px; }
+            .sidebar-label, .sidebar-bottom { display: none; }
+            .main-panel { min-width: 0; }
+            .table-wrap { overflow-x: auto; }
+            .leads-table { min-width: 700px; }
+        }
+    </style>
+</head>
+<body class="h-screen overflow-hidden font-sans text-ink">
+    <div class="app-shell flex h-full min-h-full w-full">
+        <aside class="sidebar flex w-[94px] shrink-0 flex-col items-center bg-ink py-7 text-white">
+            <div class="sidebar-logo flex h-12 w-12 items-center justify-center rounded-2xl bg-butter text-ink shadow-lg shadow-black/10" aria-label="LeadSense logo">
+                <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-7 4.5 14 2.5-7H21"/></svg>
+            </div>
+
+            <nav class="mt-16 flex flex-1 flex-col items-center gap-8" aria-label="Primary navigation">
+                <a href="#overview" class="nav-item active relative" aria-label="Overview" title="Overview">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                </a>
+                <a href="#opportunities" class="nav-item relative" aria-label="Opportunities" title="Opportunities">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2Z"/></svg>
+                </a>
+                <a href="#analytics" class="nav-item relative" aria-label="Analytics" title="Analytics">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V4M16 19v-7M22 19H2"/></svg>
+                </a>
+                <a href="#stack" class="nav-item relative" aria-label="Tech stack" title="Tech stack">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></svg>
+                </a>
+            </nav>
+
+            <button class="sidebar-bottom nav-item mb-2" aria-label="Sign out" title="Sign out">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
+            </button>
+        </aside>
+
+        <main class="main-panel custom-scrollbar flex min-w-0 flex-1 flex-col overflow-y-auto rounded-l-[38px] bg-white" id="overview">
+            <div class="mx-auto w-full max-w-[1440px] flex-1 px-5 py-6 sm:px-8 sm:py-8 lg:px-10">
+                <header class="mb-8 flex items-center justify-between gap-4">
+                    <div>
+                        <p class="mb-1 text-xs font-semibold uppercase tracking-[.18em] text-slate-400">Your command center</p>
+                        <h1 class="font-display text-2xl font-bold tracking-tight sm:text-3xl">Overview</h1>
+                    </div>
+                    <div class="flex items-center gap-3 sm:gap-5">
+                        <label class="relative hidden sm:block">
+                            <span class="sr-only">Search opportunities</span>
+                            <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                            <input id="search-input" type="search" placeholder="Search leads" class="w-44 rounded-full bg-slate-50 py-2.5 pl-9 pr-4 text-sm outline-none ring-0 transition focus:bg-white focus:ring-2 focus:ring-slate-200 lg:w-56">
+                        </label>
+                        <button id="refresh-button" class="rounded-full p-2 text-slate-400 transition hover:bg-slate-50 hover:text-ink" aria-label="Refresh leads" title="Refresh leads">
+                            <svg class="refresh-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-14.9-3M4 5v4h4M4 13a8.1 8.1 0 0 0 14.9 3M20 19v-4h-4"/></svg>
+                        </button>
+                        <div class="hidden items-center gap-2 rounded-full bg-slate-50 py-1.5 pl-1.5 pr-3 sm:flex">
+                            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">AM</div>
+                            <span class="text-sm font-semibold text-slate-700">Aashu M.</span>
+                            <svg class="text-slate-400" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                        </div>
+                    </div>
+                </header>
+
+                <section id="analytics" class="mb-9">
+                    <div class="mb-3 flex items-center justify-between">
+                        <h2 class="font-display text-base font-bold sm:text-lg">Pipeline health</h2>
+                        <span id="last-updated" class="text-xs font-medium text-slate-400">Waiting for sync</span>
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                        <article class="soft-card relative min-h-[220px] overflow-hidden rounded-[25px] bg-mist p-5 sm:p-6 lg:col-span-6">
+                            <div class="relative z-10 flex items-start justify-between">
+                                <div>
+                                    <p class="mb-2 text-sm font-medium text-slate-500">Total opportunities</p>
+                                    <p id="total-leads" class="font-display text-4xl font-bold tracking-tight">—</p>
+                                </div>
+                                <span id="sync-status" class="inline-flex items-center gap-2 rounded-full bg-ink px-3 py-1.5 text-[11px] font-semibold text-white"><i class="h-1.5 w-1.5 rounded-full bg-emerald-400"></i>Live sync</span>
+                            </div>
+                            <div class="pointer-events-none absolute bottom-10 left-0 right-0 h-[100px] opacity-80" aria-hidden="true">
+                                <svg id="pipeline-chart" class="h-full w-full" viewBox="0 0 600 135" preserveAspectRatio="none"></svg>
+                            </div>
+                            <div class="absolute bottom-5 left-6 right-6 z-10 flex justify-between text-[10px] font-bold tracking-wider text-slate-500"><span>MON</span><span>WED</span><span>FRI</span><span>SUN</span></div>
+                        </article>
+
+                        <div id="stack" class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:col-span-6">
+                            <article class="soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-lavender p-5">
+                                <div><p class="mb-2 text-xs font-semibold text-slate-500">High matches</p><p id="high-score" class="font-display text-2xl font-bold">—</p></div>
+                                <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-violet-700 shadow-sm">4+</span><span class="text-xs font-bold text-violet-700">score</span></div>
+                            </article>
+                            <article class="soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-sage p-5">
+                                <div><p class="mb-2 text-xs font-semibold text-slate-500">Avg. score</p><p id="average-score" class="font-display text-2xl font-bold">—</p></div>
+                                <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-emerald-700 shadow-sm">★</span><span class="text-xs font-bold text-emerald-700">/ 10</span></div>
+                            </article>
+                            <article class="soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-butter p-5">
+                                <div><p class="mb-2 text-xs font-semibold text-slate-500">Sources</p><p id="source-count" class="font-display text-2xl font-bold">—</p></div>
+                                <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-amber-700 shadow-sm">↗</span><span class="text-xs font-bold text-amber-700">active</span></div>
+                            </article>
+                            <article class="soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-slate-100 p-5">
+                                <div><p class="mb-2 text-xs font-semibold text-slate-500">Top stack</p><p id="top-stack" class="line-clamp-1 font-display text-2xl font-bold">—</p></div>
+                                <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-slate-700 shadow-sm">⌘</span><span id="top-stack-count" class="text-xs font-bold text-slate-500">— leads</span></div>
+                            </article>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="opportunities" class="pb-10">
+                    <div class="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                        <div>
+                            <h2 class="font-display text-xl font-bold tracking-tight">Latest opportunities</h2>
+                            <p class="mt-1 text-sm text-slate-400">Fresh GitHub issues matched to your skill matrix.</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <label class="sr-only" for="score-filter">Filter by score</label>
+                            <select id="score-filter" class="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 outline-none focus:border-slate-300">
+                                <option value="all">All scores</option>
+                                <option value="4">Score 4+</option>
+                                <option value="7">Score 7+</option>
+                            </select>
+                            <label class="sr-only" for="sort-select">Sort leads</label>
+                            <select id="sort-select" class="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 outline-none focus:border-slate-300">
+                                <option value="newest">Newest first</option>
+                                <option value="score">Highest score</option>
+                                <option value="oldest">Oldest first</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="soft-card overflow-hidden rounded-[25px] border border-slate-100 bg-white">
+                        <div class="table-wrap overflow-x-auto">
+                            <table class="leads-table w-full text-left">
+                                <thead class="border-b border-slate-100 bg-slate-50/60 text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">
+                                    <tr><th class="px-5 py-4">Opportunity</th><th class="px-4 py-4">Source</th><th class="px-4 py-4">Tech stack</th><th class="px-4 py-4 text-center">Match</th><th class="px-5 py-4 text-right">Open</th></tr>
+                                </thead>
+                                <tbody id="leads-table-body" class="divide-y divide-slate-50"></tbody>
+                            </table>
+                        </div>
+                        <div class="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 text-xs font-medium text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+                            <span id="pagination-info">No opportunities yet</span>
+                            <div class="flex gap-2"><button id="prev-page" class="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Previous</button><button id="next-page" class="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Next</button></div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="relative overflow-hidden rounded-[25px] bg-ink p-6 text-white shadow-xl shadow-slate-300/30 sm:p-8">
+                    <div class="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+                        <div>
+                            <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-300"><i class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400"></i> Engine active</div>
+                            <h2 class="font-display text-xl font-bold sm:text-2xl">Keep your opportunity radar on.</h2>
+                            <p class="mt-2 max-w-xl text-sm leading-6 text-slate-400">LeadSense checks GitHub in the background, scores every new issue, and brings the best matches into one focused pipeline.</p>
+                        </div>
+                        <button id="sync-button" class="group inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-mist px-5 py-3 text-sm font-bold text-slate-900 transition hover:bg-white disabled:cursor-wait disabled:opacity-70"><svg class="sync-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8.1 8.1 0 0 0-14.9-3M4 5v4h4M4 13a8.1 8.1 0 0 0 14.9 3M20 19v-4h-4"/></svg><span>Force sync now</span></button>
+                    </div>
+                    <svg class="pointer-events-none absolute -right-8 -top-20 opacity-10" width="300" height="300" viewBox="0 0 300 300" fill="none" aria-hidden="true"><circle cx="150" cy="150" r="105" stroke="white" stroke-width="2"/><circle cx="150" cy="150" r="145" stroke="white"/><path d="m30 245 220-190M115 300 300 115" stroke="white" stroke-width="2"/></svg>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <div id="toast" class="toast fixed bottom-5 right-5 z-50 rounded-2xl bg-ink px-4 py-3 text-sm font-semibold text-white shadow-2xl" role="status"></div>
+
+    <script>
+        const API_BASE = window.LEADSENSE_API_URL || 'http://127.0.0.1:8000';
+        const ROWS_PER_PAGE = 8;
+        let allLeads = [];
+        let filteredLeads = [];
+        let currentPage = 1;
+        let toastTimer;
+
+        const $ = (id) => document.getElementById(id);
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+        }
+
+        function techStack(lead) {
+            if (Array.isArray(lead.tech_stack)) return lead.tech_stack;
+            try { return JSON.parse(lead.tech_stack || '[]'); } catch { return lead.tech_stack ? [lead.tech_stack] : []; }
+        }
+
+        function scoreOf(lead) { return Number(lead.comfort_score ?? lead.score ?? 0); }
+
+        function formatDate(value) {
+            if (!value) return 'Recently';
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return 'Recently';
+            return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(date);
+        }
+
+        function scoreTone(score) {
+            if (score >= 7) return 'bg-emerald-50 text-emerald-700';
+            if (score >= 4) return 'bg-amber-50 text-amber-700';
+            return 'bg-slate-100 text-slate-500';
+        }
+
+        function showToast(message) {
+            const toast = $('toast');
+            toast.textContent = message;
+            toast.classList.add('visible');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove('visible'), 3200);
+        }
+
+        function renderChart() {
+            const chart = $('pipeline-chart');
+            const points = [38, 57, 46, 78, 62, 82, 70, 112, 86, 98, 78, 121, 96, 116, 108, 130];
+            const max = Math.max(...points);
+            const coordinates = points.map((point, index) => `${(index / (points.length - 1)) * 600},${135 - (point / max) * 95}`).join(' ');
+            chart.innerHTML = `<defs><linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#74b2dc" stop-opacity=".32"/><stop offset="1" stop-color="#74b2dc" stop-opacity="0"/></linearGradient></defs><polyline points="0,135 ${coordinates} 600,135" fill="url(#chart-fill)" stroke="none"/><polyline points="${coordinates}" fill="none" stroke="#4d98c8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+        }
+
+        function renderStats() {
+            const count = allLeads.length;
+            const scores = allLeads.map(scoreOf);
+            const highMatches = scores.filter((score) => score >= 4).length;
+            const average = count ? (scores.reduce((sum, score) => sum + score, 0) / count).toFixed(1) : '0.0';
+            const sources = new Set(allLeads.map((lead) => lead.source).filter(Boolean)).size;
+            const stacks = {};
+            allLeads.forEach((lead) => techStack(lead).forEach((stack) => { stacks[stack] = (stacks[stack] || 0) + 1; }));
+            const top = Object.entries(stacks).sort((a, b) => b[1] - a[1])[0];
+            $('total-leads').textContent = count.toLocaleString();
+            $('high-score').textContent = highMatches.toLocaleString();
+            $('average-score').textContent = average;
+            $('source-count').textContent = sources.toLocaleString();
+            $('top-stack').textContent = top ? top[0] : '—';
+            $('top-stack-count').textContent = top ? `${top[1]} lead${top[1] === 1 ? '' : 's'}` : 'No data';
+        }
+
+        function applyFilters() {
+            const query = $('search-input')?.value.trim().toLowerCase() || '';
+            const minimumScore = Number($('score-filter').value) || 0;
+            const sort = $('sort-select').value;
+            filteredLeads = allLeads.filter((lead) => {
+                const stack = techStack(lead).join(' ');
+                const haystack = `${lead.title} ${lead.author || ''} ${lead.source || ''} ${stack}`.toLowerCase();
+                return scoreOf(lead) >= minimumScore && haystack.includes(query);
+            });
+            filteredLeads.sort((a, b) => {
+                if (sort === 'score') return scoreOf(b) - scoreOf(a);
+                const aDate = new Date(a.created_at || 0).getTime();
+                const bDate = new Date(b.created_at || 0).getTime();
+                return sort === 'oldest' ? aDate - bDate : bDate - aDate;
+            });
+            currentPage = 1;
+            renderTable();
+        }
+
+        function renderTable() {
+            const body = $('leads-table-body');
+            const start = (currentPage - 1) * ROWS_PER_PAGE;
+            const visible = filteredLeads.slice(start, start + ROWS_PER_PAGE);
+            if (!visible.length) {
+                body.innerHTML = `<tr><td colspan="5" class="px-5 py-14 text-center"><div class="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">⌕</div><p class="font-semibold text-slate-600">No matching opportunities</p><p class="mt-1 text-xs text-slate-400">Try changing your search or score filter.</p></td></tr>`;
+            } else {
+                body.innerHTML = visible.map((lead) => {
+                    const stack = techStack(lead);
+                    const score = scoreOf(lead);
+                    const title = escapeHtml(lead.title || 'Untitled opportunity');
+                    const url = escapeHtml(lead.url || '#');
+                    return `<tr class="table-row group"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-600">${escapeHtml((lead.source || 'L').slice(0, 2).toUpperCase())}</div><div class="min-w-0"><a href="${url}" target="_blank" rel="noopener noreferrer" class="line-clamp-1 text-sm font-bold text-slate-800 transition group-hover:text-blue-600">${title}</a><p class="mt-1 text-[11px] font-medium text-slate-400">By ${escapeHtml(lead.author || 'Unknown')} <span class="mx-1">·</span> ${formatDate(lead.created_at)}</p></div></div></td><td class="px-4 py-4 text-sm font-semibold text-slate-600">${escapeHtml(lead.source || '—')}</td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span class="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-500">${escapeHtml(item)}</span>`).join('') || '<span class="text-xs text-slate-400">Uncategorized</span>'}</div></td><td class="px-4 py-4 text-center"><span class="score-pill inline-flex justify-center rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone(score)}">${score}</span></td><td class="px-5 py-4 text-right"><a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:border-slate-900 hover:bg-slate-900 hover:text-white">View</a></td></tr>`;
+                }).join('');
+            }
+            const totalPages = Math.ceil(filteredLeads.length / ROWS_PER_PAGE);
+            $('pagination-info').textContent = filteredLeads.length ? `Showing ${start + 1}–${Math.min(start + ROWS_PER_PAGE, filteredLeads.length)} of ${filteredLeads.length}` : 'No opportunities found';
+            $('prev-page').disabled = currentPage <= 1;
+            $('next-page').disabled = currentPage >= totalPages || totalPages === 0;
+        }
+
+        async function loadLeads(showError = true) {
+            $('refresh-button').classList.add('loading');
+            try {
+                const response = await fetch(`${API_BASE}/leads/`, { headers: { Accept: 'application/json' } });
+                if (!response.ok) throw new Error(`API returned ${response.status}`);
+                allLeads = await response.json();
+                renderStats();
+                applyFilters();
+                $('last-updated').textContent = `Updated ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date())}`;
+            } catch (error) {
+                console.error('LeadSense API error:', error);
+                if (showError) { showToast('Could not connect to the LeadSense API.'); $('leads-table-body').innerHTML = '<tr><td colspan="5" class="px-5 py-14 text-center text-sm font-semibold text-rose-500">Backend unavailable. Start FastAPI and refresh.</td></tr>'; }
+            } finally { $('refresh-button').classList.remove('loading'); }
+        }
+
+        async function forceSync() {
+            const button = $('sync-button');
+            button.classList.add('loading');
+            button.disabled = true;
+            button.querySelector('span').textContent = 'Syncing GitHub…';
+            try {
+                const response = await fetch(`${API_BASE}/leads/sync?keyword=fastapi`, { method: 'POST', headers: { Accept: 'application/json' } });
+                if (!response.ok) throw new Error(`Sync returned ${response.status}`);
+                const added = await response.json();
+                await loadLeads(false);
+                showToast(`${added.length} new opportunit${added.length === 1 ? 'y' : 'ies'} added.`);
+            } catch (error) { console.error('Sync error:', error); showToast('Sync failed. Check that the backend is running.'); }
+            finally { button.classList.remove('loading'); button.disabled = false; button.querySelector('span').textContent = 'Force sync now'; }
+        }
+
+        $('search-input').addEventListener('input', applyFilters);
+        $('score-filter').addEventListener('change', applyFilters);
+        $('sort-select').addEventListener('change', applyFilters);
+        $('prev-page').addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderTable(); } });
+        $('next-page').addEventListener('click', () => { if (currentPage < Math.ceil(filteredLeads.length / ROWS_PER_PAGE)) { currentPage++; renderTable(); } });
+        $('refresh-button').addEventListener('click', () => loadLeads());
+        $('sync-button').addEventListener('click', forceSync);
+        renderChart();
+        loadLeads();
+    </script>
+</body>
+</html>

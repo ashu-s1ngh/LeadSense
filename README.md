@@ -42,6 +42,15 @@ source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
+### Running the tests
+
+The tests are offline: GitHub is faked and any real network call fails the test.
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 ### 2. Database Initialization
 
 LeadSense uses Alembic to manage the SQLite database schema. Construct the tables by running the latest migration:
@@ -52,19 +61,38 @@ alembic upgrade head
 
 ### 3. Run the API Engine
 
-Start the FastAPI server. The APScheduler background task will automatically begin its fetching cycle.
+Start the FastAPI server. The APScheduler background task fetches new GitHub issues every 60 minutes; the first run is one interval after start-up, so use "Force sync now" on the dashboard for an immediate fetch.
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
+### Configuration
+
+Settings are read from the environment or from a `.env` file in the folder the server is started from.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Database_URL` | `sqlite+aiosqlite:///./leadsense.db` | Database location |
+| `CORS_ORIGINS` | ports 5500 and 8000 on `127.0.0.1` and `localhost` | Comma-separated pages allowed to call the API |
+| `SYNC_INTERVAL_MINUTES` | `60` | Minutes between background fetches (minimum 5) |
+| `SCHEDULER_ENABLED` | `true` | Set to `false` to run the API without the background fetch |
+| `DB_ECHO` | `false` | Set to `true` to print every SQL statement while debugging |
+
 ### 4. Launch the Dashboard
 
 The frontend operates independently via API calls.
 
-1. Navigate to the `/frontend` directory.
-2. Open `index.html` directly in your browser or serve it using an extension like VS Code Live Server.
+1. Serve the `frontend` directory on port 5500, either with VS Code Live Server (its default port) or with:
+
+   ```bash
+   python -m http.server 5500 --bind 127.0.0.1 --directory frontend
+   ```
+
+2. Open `http://127.0.0.1:5500` in your browser.
 3. The dashboard will automatically fetch data from `http://127.0.0.1:8000` and populate the gig pipeline.
+
+Opening `index.html` straight from disk no longer works: the API only answers pages from the origins listed in `CORS_ORIGINS`, and it refuses write requests from any other site. To serve the dashboard from a different address, set a comma-separated list in `.env`, for example `CORS_ORIGINS=http://127.0.0.1:3000,http://localhost:3000`. Wildcards are rejected at start-up.
 
 ## 🏗️ Project Architecture
 
