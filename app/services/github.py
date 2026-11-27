@@ -1,19 +1,11 @@
-import logging
 import re
 
 import aiohttp
-from pydantic import ValidationError
-from app.schemas.lead import TEXT_MAX_LENGTH, LeadCreate
-
-logger = logging.getLogger(__name__)
+from app.schemas.lead import LeadCreate
 
 # The keyword is placed inside a quoted phrase of the GitHub search string,
 # so quotes and colons must never get through.
 KEYWORD_PATTERN = r"^[A-Za-z0-9.][A-Za-z0-9 +.#-]{0,49}$"
-
-def clip(value):
-    """Cut outside text to the column size: a long title is still a lead. Other types go to validation as they are."""
-    return value[:TEXT_MAX_LENGTH] if isinstance(value, str) else value
 
 class ProviderError(Exception):
     """The lead source could not be read."""
@@ -47,21 +39,14 @@ class GitHubProvider:
                     raise ProviderError(f"Failed to fetch leads from GitHub: {response.status}")
                 
                 data = await response.json()
-                leads, skipped = [], 0
-                for item in data.get("items", []):
-                    try:
-                        leads.append(
-                            LeadCreate(
-                                title=clip(item["title"]),
-                                url=item["html_url"],
-                                source="GitHub",
-                                author=clip(item.get("user", {}).get("login", "Unknown")),
-                                tech_stack=[keyword],
-                            )
-                        )
-                    except ValidationError:
-                        skipped += 1
-                if skipped:
-                    # Count only: the rejected values come from outside and stay out of the log.
-                    logger.warning("GitHub sync skipped %d item(s) that failed validation", skipped)
+                leads = [
+                    LeadCreate(
+                        title=item["title"],
+                        url=item["html_url"],
+                        source="GitHub",
+                        author=item.get("user", {}).get("login", "Unknown"),
+                        tech_stack=[keyword],
+                    )
+                    for item in data.get("items", [])
+                ]
                 return leads

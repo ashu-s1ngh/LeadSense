@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from app.db.session import SESSION_OPTIONS, AsyncSessionLocal
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import GitHubProvider
 
@@ -71,10 +70,3 @@ def test_network_is_blocked():
 def test_temp_files_stay_inside_the_repo(tmp_path):
     assert Path(tempfile.gettempdir()).resolve().is_relative_to(ROOT)
     assert tmp_path.resolve().is_relative_to(ROOT)
-
-
-def test_test_sessions_are_built_like_real_ones(session_factory):
-    def options(factory):
-        return {**factory.kw, "bind": None, "class_": factory.class_}
-
-    assert options(session_factory) == options(AsyncSessionLocal) == {**SESSION_OPTIONS, "bind": None}

@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
-from app.db.session import SESSION_OPTIONS, get_db
+from app.db.session import get_db
 from app.main import app
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
@@ -61,7 +61,7 @@ def session_factory(monkeypatch):
             await conn.run_sync(Base.metadata.create_all)
 
     asyncio.run(create_tables())
-    factory = async_sessionmaker(bind=engine, **SESSION_OPTIONS)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr("app.services.automation.session", factory)
     yield factory
     asyncio.run(engine.dispose())

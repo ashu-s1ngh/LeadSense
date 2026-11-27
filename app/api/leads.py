@@ -7,7 +7,7 @@ from app.db.session import get_db
 from app.db.models import Lead
 from app.schemas.lead import LeadCreate, LeadResponse
 from app.services.github import KEYWORD_PATTERN, GitHubProvider, RateLimitError
-from app.services.leads import save_new_leads
+from app.services.scorer import ProgressionEngine
 
 logger = logging.getLogger(__name__)
 
@@ -42,4 +42,22 @@ async def sync_github_leads(keyword: str = Query("fastapi", pattern=KEYWORD_PATT
         logger.exception("GitHub sync failed")
         raise HTTPException(status_code=502, detail="Could not fetch leads from GitHub.")
 
-    return await save_new_leads(db, fetched_leads)
+    saved_leads = []
+    for lead in fetched_leads:
+        query = select(Lead).where(Lead.url == str(lead.url))
+        result = await db.execute(query)
+        existing_lead = result.scalars().first()
+
+        if not existing_lead:
+            engine = ProgressionEngine()
+            calculated_score = engine.calculate_score(lead.tech_stack)
+            db_lead = Lead(**lead.model_dump(exclude={"url"}), url=str(lead.url), score=calculated_score)
+            db.add(db_lead)
+            saved_leads.append(db_lead)
+
+    if saved_leads:
+        await db.commit()
+        for lead in saved_leads:
+            await db.refresh(lead)
+
+    return saved_leads
