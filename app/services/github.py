@@ -1,7 +1,11 @@
+import logging
 import re
 
 import aiohttp
+from pydantic import ValidationError
 from app.schemas.lead import LeadCreate
+
+logger = logging.getLogger(__name__)
 
 # The keyword is placed inside a quoted phrase of the GitHub search string,
 # so quotes and colons must never get through.
@@ -39,14 +43,21 @@ class GitHubProvider:
                     raise ProviderError(f"Failed to fetch leads from GitHub: {response.status}")
                 
                 data = await response.json()
-                leads = [
-                    LeadCreate(
-                        title=item["title"],
-                        url=item["html_url"],
-                        source="GitHub",
-                        author=item.get("user", {}).get("login", "Unknown"),
-                        tech_stack=[keyword],
-                    )
-                    for item in data.get("items", [])
-                ]
+                leads, skipped = [], 0
+                for item in data.get("items", []):
+                    try:
+                        leads.append(
+                            LeadCreate(
+                                title=item["title"],
+                                url=item["html_url"],
+                                source="GitHub",
+                                author=item.get("user", {}).get("login", "Unknown"),
+                                tech_stack=[keyword],
+                            )
+                        )
+                    except ValidationError:
+                        skipped += 1
+                if skipped:
+                    # Count only: the rejected values come from outside and stay out of the log.
+                    logger.warning("GitHub sync skipped %d item(s) that failed validation", skipped)
                 return leads

@@ -4,6 +4,194 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-27, session 2, eighth pass: check that nothing is left in the background
+
+**Asked:** close or delete any background task or automation.
+
+**Checked:** background tasks and monitors of this chat (none), routines of this chat (none), helper agents (the independent tester, finished, not running), processes started from this folder (only the Ink chat itself), servers on ports 8000 and 5500 (none). Nothing had to be stopped or deleted.
+
+---
+
+## 2026-11-27, session 2, seventh pass: final test run
+
+**Asked:** run the tests one last time.
+
+**Result:** `.venv/bin/python -m pytest` with `TMPDIR` inside the repo: 62 passed in 0.13 s, no warnings (52 in `tests/test_security.py`, 10 in `tests/test_smoke.py`). Nine files are modified and uncommitted: the three docs, `app/db/session.py`, `app/schemas/lead.py`, `app/services/github.py`, `tests/conftest.py`, `tests/test_security.py`, `tests/test_smoke.py`. Nothing is running.
+
+---
+
+## 2026-11-27, session 2, sixth pass: findings checked into the checklist item by item; open promises checked
+
+**Asked:** add the findings to the TODO list, and carry out any promise made.
+
+**Findings in the checklist**
+- The fifth pass had already added the table of all 12 findings, the new item S37 and five sub-points. This pass checked the opposite direction: for each finding and each of its sub-points, is the detail written inside the item itself, so that someone who opens only that item sees it?
+- Nine items were missing a detail and got a line tagged **Second tester**: S7 (sizes measured; a manual lead can claim source `GitHub` with `https://github.com@evil.example/a`, with an added step and test), S15 (an item that is not an object), S4 (the answer size is not capped, with an added step and test), S9 (2.2 MB list answer), B1 (still true with 62 tests), B2 (job and manual sync racing, with an added test), B6, Q6, B11.
+- No new item was needed. Counts stay 14 done, 64 open.
+- Lesson repeated from the first tester's merge: a table that says "finding 7 → S7, S16, S9" is not the same as the items saying it. The table is the index; the items must hold the facts.
+
+**Promises**
+- Went back through every reply of this session. One promise was made, when the tester was started: re-run each finding and record the confirmed ones in the three docs, fixing nothing. That was done in the fifth pass and completed here.
+- The "Next steps" and "Left for later turns" sections named the checklist order (B1 with B2, then S8, then S7). They were not commitments to start unasked, so nothing was started.
+- Result: no promise is open.
+
+**State**
+- Only `TODO_CHECKLIST.md` and this journal changed. No code or test change, 62 tests pass. Nothing committed, nothing running.
+
+---
+
+## 2026-11-27, session 2, fifth pass: second independent test, findings re-run and recorded
+
+**Asked:** run a separate agent that knows nothing about the project, have it check for bugs and security vulnerabilities, and record the findings.
+
+**How it was run**
+- One fresh general-purpose agent, in the background. Its brief: test only, fix nothing, edit no tracked file; do not open the three docs or `.ink/`; stay inside the repo root; fully offline with HTTP mocked; no server left running; scratch files in `.venv/tmp/tester/`; every finding reproduced by running code or marked "by reading only"; about 40 tool calls or 12 findings; a report under 700 words ordered by severity.
+- Why no docs: a tester who has read the checklist looks where the checklist points. One who has not shows what a newcomer or an attacker finds first, and whether the open items are the real ones.
+
+**What came back**
+- 12 findings: 2 high, 6 medium, 4 low. It left no files behind (`git status` unchanged, suite still 62 passed).
+
+**Re-run before recording (my own probe, `.venv/tmp/test_probe_tester2.py`)**
+- All 12 confirmed. Numbers seen: sync on a new issue raises `TypeError` and stores 0 rows; a batch with one malformed item stores 0 of 3 and the route answers 502; a repeated URL in a batch raises `IntegrityError` in the job; a 1 MB invalid URL returns a 422 of 1,000,142 bytes; 40 syncs made 40 GitHub calls; `ClientSession` gets no arguments at all; two leads created 1.1 s apart have the same `created_at` and come back oldest first.
+- One correction. The report said a title of "100,000 nested `[`" gives `RecursionError`. With unclosed brackets I got a normal 422. With closed brackets it is confirmed, and already at 5,000 levels (a 10 KB body); 500 levels is fine. The finding stands, the trigger is now written down exactly.
+
+**What was new, and where it went**
+- New item **S37**: JSON bodies that give a 500 instead of a 4xx (deep nesting; `NaN`/`Infinity`, where the crash happens while building the 422 because the answer repeats the input; lone surrogate, which S7 already listed).
+- Sub-points on existing items: B4 (upper case and `:443` are the same stored URL), S36 (the 422 is as large as the request), S11 (40 calls measured), S10 (307 built from the `Host` header; `Sec-Fetch-Site`), S35 (`?` and `\.evil.example` accepted).
+- Everything else was already an open item: B1, B2, S15, B3, S7, S16, S9, S4, B6, Q6, S24, S17, B11, B9. A table at the end of `TODO_CHECKLIST.md` maps all 12 findings.
+
+**What this says about the project**
+- The order of work holds. The tester's two "high" findings are B1 with B2 (next in order) and S15.
+- Fixed things stayed fixed: S34 was not found again, and the tester listed S3 (keyword check) and S14 (foreign-origin write block) as clean.
+- 12 of 12 findings map to open items, and only one needed a new item. The checklist is close to complete for what a careful outsider can reach in one pass.
+
+**Decided**
+- No fix in this turn: the request was to test and record. S37 is placed in tier 2 after S7; the top of the order is unchanged.
+- The no-`Origin` write with `Sec-Fetch-Site: cross-site` is recorded as optional hardening, not as a hole: browsers always send `Origin` on a cross-site `POST`, so a request without it is not from a web page. Real protection for non-browser callers is the API key (S12, on hold by the owner).
+
+**State**
+- No code or test change. 62 tests pass. Counts: 14 done, 64 open (30 security). Nothing committed. The agent has finished; no background task or server is running.
+
+---
+
+## 2026-11-27, session 2, fourth pass: S34 with B7 (one long URL no longer breaks the lead list)
+
+**Asked:** continue with the next step and keep the docs updated. The next step in the checklist order was S34, done together with B7 because S34's first step is B7.
+
+**The bug, in one line**
+- `POST /leads/` with `https://github.com/acme/` + 400 × `é` answered 500 but saved the row; after that every `GET /leads/` answered 500 until the row was deleted by hand.
+
+**Why it happened**
+1. `HttpUrl` checks the length of the text as typed (424 characters, under its limit of 2,083).
+2. On the way to the database the URL is turned into text with `str(url)`, which percent-encodes each `é` as `%C3%A9`: six characters for one. The stored text is over 2,400 characters. SQLite does not enforce `String(255)`, so it is stored.
+3. `LeadResponse` inherited from `LeadCreate`, so every answer validated the stored text as an `HttpUrl` again. Now it is over the limit, FastAPI raises `ResponseValidationError`, and the whole list fails for one row.
+
+**Done (tests first)**
+1. Wrote four tests in `tests/test_security.py` and ran them against the old code: 4 failed, 57 passed. Three failed with `ResponseValidationError` (the crash itself), one with `200 == 422` (the 256-character URL was accepted).
+2. `app/schemas/lead.py`: `URL_MAX_LENGTH = 255` (the column size) and a `url_fits_the_column` validator on `LeadCreate` that measures `len(str(url))`, the encoded text that will be stored. It raises `PydanticCustomError("url_too_long", ...)`, so the 422 has a stable error type.
+3. Same file: `LeadResponse` is now a standalone model with `url: str` and `model_config = ConfigDict(from_attributes=True)` (this is B7: the old `class Config: from_attribute = True` was misspelled and in the Pydantic v1 style).
+4. `app/services/github.py`: the list comprehension became a loop; an item that raises `ValidationError` is skipped and counted, and one warning line gives the count only.
+5. Suite: 62 passed, 0 warnings (the deprecation warning seen since the start is gone).
+
+**Debugging notes**
+- My first version of the B7 test failed after the fix, with a `ValidationError` for `LeadResponse`. Cause: the test built a `Lead` in memory without `tech_stack`, and SQLAlchemy only fills column defaults when a row is flushed, so the attribute was `None`. The model was right and the test was wrong; the test now passes `tech_stack=[]` and is its own test, `test_lead_response_reads_a_row_without_fastapi`.
+- Failing tests here must not be printed in full: the traceback repeats the 2,400-character URL many times. `--tb=line` or `--tb=no` with `cut -c` keeps the output readable.
+
+**Mutation checks (each seen red, then restored; originals kept in `.venv/tmp/mut/`)**
+| Defence switched off | Tests that failed |
+|---|---|
+| Length check (`if False:`) | 3: refused-and-not-stored, limit 256, job skips |
+| `HttpUrl` back on `LeadResponse.url` | 2: stored rows listed, row read without FastAPI |
+| Provider catches nothing | 1: job skips |
+| `from_attributes` removed | 1: row read without FastAPI |
+| Skipped item written to the log | 1: job skips (`"acme" not in caplog.text`) |
+
+**Probes (not part of the suite; `.venv/tmp/test_probe_s34.py`)**
+- The 422 body has the keys `ctx, input, loc, msg, type`. `input` sends the caller's 424 characters back. For a bad `keyword`, `msg` and `ctx.pattern` both show the server's pattern. New open item S36.
+- `POST /leads/sync` with one good and one over-long item still raises `TypeError` (the `score=` argument). That is B1, unchanged and next in order.
+
+**Decided, with trade-offs**
+- Limit 255, not 2,083: the column is `String(255)`. SQLite ignores it, another database would not. Cost: a rare real URL longer than 255 characters is refused; for GitHub issue links that does not happen.
+- Measure after encoding: the rule is about what is stored, so it is applied to what is stored.
+- `LeadResponse` repeats five field names instead of inheriting them. Cost: two places to edit when a field is added. Gain: tightening input rules (S7 is next in that line) can never make old rows unreadable.
+- Skip and count, not fail the batch: one bad issue from a stranger should cost one lead, not the sync. Only `ValidationError` is caught now; missing or `null` fields are S15 and will extend the same loop.
+- The log line holds a number only. The rejected value is outside text and may be long or crafted.
+- `PydanticCustomError` instead of `ValueError`: a `ValueError` puts the exception object into the error's `ctx`; the custom error gives a fixed type and message.
+
+**Security review of the change**
+- Closes a one-request denial of service on the list endpoint, reachable through the API and through a GitHub issue.
+- The response model is now more lenient (`url: str`). The dashboard already checks nothing about the scheme of a stored URL; that risk is S24 (link scheme check) and is unchanged by this, because input still requires `http`/`https`.
+- No new setting, route or dependency (`pydantic_core` is already installed with Pydantic).
+
+**State**
+- Changed: `app/schemas/lead.py`, `app/services/github.py`, `tests/test_security.py`, the three docs. 62 tests pass. Counts: 14 done, 63 open. Nothing committed, nothing left running.
+
+---
+
+## 2026-11-27, session 2, third pass: "what's next?" answered, no work started
+
+**Asked:** what comes next.
+
+**Answer given:** the checklist order: S34 with B7, then B1 with B2, then S8. No promise is open from earlier replies; the two items listed as "left for later turns" are waiting for the owner to pick one.
+
+**State:** no code, test or checklist change. 56 tests pass. Nothing committed, nothing running.
+
+---
+
+## 2026-11-27, session 2, second pass: 1.3 (test sessions built like real ones)
+
+**Asked:** "go ahead" after a three-item next-steps list. Under the one-small-step rule only the first item, 1.3, was done.
+
+**Problem**
+- The app builds database sessions with `autocommit=False, autoflush=False, expire_on_commit=False`. The `session_factory` fixture built its own with `async_sessionmaker(engine, expire_on_commit=False)`, so tests ran with SQLAlchemy's default `autoflush=True`.
+- Why it matters: with autoflush on, every `SELECT` first writes pending rows to the database. In the sync loop that means the second copy of a repeated URL is found by the "does it exist" query and skipped. With autoflush off (the real setting) both copies stay pending and the commit fails on the unique index. Tests would pass on a path that fails for real.
+
+**Done (test first)**
+1. Wrote `test_test_sessions_are_built_like_real_ones` in `tests/test_smoke.py`. It compares the options of the fixture's factory, of `AsyncSessionLocal`, and the shared dict, with `bind` set aside (the engine is the one thing that must differ).
+2. Added `SESSION_OPTIONS` to `app/db/session.py` and built `AsyncSessionLocal` from it. Ran the suite with the fixture still unchanged: 1 failed, 55 passed, the diff named `autoflush: True != False` and the missing `autocommit`. This is the mutation check, done before the fix.
+3. Changed the fixture to `async_sessionmaker(bind=engine, **SESSION_OPTIONS)`. 56 passed, 1 warning (B7, unchanged).
+
+**Debugging notes**
+- `async_sessionmaker` keeps `class_` as its own attribute, not inside `.kw`, so the test compares `{**factory.kw, "bind": None, "class_": factory.class_}`. Comparing `.kw` alone would not notice a wrong session class.
+- The first red run was an `ImportError` at collection (the name did not exist yet). That proves nothing about the fixture, so the name was added first and the test run again to get a red on the comparison itself.
+
+**Probe (not part of the suite)**
+- A batch `[issue 1, issue 2, issue 2]` through the scheduled job: with the new fixture `IntegrityError`, 0 rows; with the old fixture line no error, 2 rows. So the harness now shows the real behaviour that B2 has to fix. Probe kept at `.venv/tmp/test_probe_batch.py`.
+
+**Decided, with trade-offs**
+- The shared dict lives in the app (`app/db/session.py`), not in the tests: the app is the source of truth and the tests follow it. Cost: one more public name in that module.
+- `class_=AsyncSession` is inside the dict, so a future custom session class reaches the tests too.
+- No test for the repeated-URL batch was added now. It would be red until B2 and a red suite blocks every other item; it is written down in B2 instead.
+
+**Security review of the change**
+- No new input, route, setting or dependency. The effect is on the tests only: they are stricter, which is the safe direction.
+
+**State**
+- Changed: `app/db/session.py`, `tests/conftest.py`, `tests/test_smoke.py`, the three docs. 56 tests pass. Counts: 12 done, 64 open. Nothing committed, nothing left running.
+
+---
+
+## 2026-11-27, session 2 (checkout `leadsense-next`): setup and read-only survey
+
+**Asked:** record the four standing rules again (offline mocked tests with `.venv` and `TMPDIR` inside the repo and short replies; the three docs kept current; one small scoped step per turn; next steps in their own closing section). Then build `.venv`, install the dependencies with `pytest`, read the three docs, inspect the code, and change no source code.
+
+**Done**
+- Dependency files: `requirements.txt` (UTF-16 LE, 70 pinned packages, read with `iconv -f UTF-16 -t UTF-8`) and `requirements-dev.txt` (`-r requirements.txt`, `pytest==9.2.0`, `httpx2==2.16.2`). There is no `pyproject.toml`, `setup.py` or `setup.cfg`.
+- `.venv` created with `python3 -m venv .venv` (Python 3.15.2) and `pip install -r requirements-dev.txt`, with `TMPDIR=$PWD/.venv/tmp`, `PIP_CONFIG_FILE=/dev/null` and `PIP_NO_CACHE_DIR=1` so pip reads and writes nothing outside the repo. Log: `.venv/tmp/pip-install.log`. The install ran in the background because several packages compile from source on 3.15.
+- Full suite: 55 passed in 0.11 s, 1 warning (the class-based `Config` in `LeadResponse`, already item B7).
+- Docs against code: this checkout is commit `016a7c1`, clean tree. The code is the committed state the docs describe: `app/db/session.py` still builds the session inline (1.3 open), `LeadResponse` still inherits `HttpUrl` from `LeadCreate` (S34 and B7 open), `/leads/sync` still passes `score=` to `Lead` and has its own save loop (B1 and B2 open), `temp.py` is still there (S8 open). Counts are unchanged: 11 done, 65 open.
+
+**Found**
+- The head commit `016a7c1` changes only `.gitignore`: it removes the `.ink/` line. The folder `.ink/worktrees.noindex/` (five Ink worktrees) is still hidden from `git status`, but only by this clone's private `.git/info/exclude`. A fresh clone would show it as untracked. Added as a sub-point of B11; `.gitignore` was not touched in this turn.
+
+**Decided**
+- Order of work stays as written in the checklist: 1.3 first (so the test database behaves like the real one), then S34 with B7 (critical), then B1 with B2. Reason: 1.3 is a small harness change that makes the later tests honest; S34 is the only critical open security item.
+
+**State**
+- No source code changed. Docs edited (this entry, the checklist header and B11, one lesson in the walkthrough), nothing committed. Nothing left running.
+
+---
+
 ## 2026-11-27, session 1, ninth pass: open promises checked, none found
 
 **Asked:** carry out any promise that is still open; otherwise make no further recommendations or promises.

@@ -1,8 +1,8 @@
 # LeadSense TODO checklist
 
-Last updated: 2026-11-27 (session 1 in this checkout, seventh pass: independent test run, findings merged in; S1, S14, S2, S3, S5, S6 done; base commit `9819002`, nothing committed).
+Last updated: 2026-11-27 (session 2, sixth pass: completeness check of the second tester's findings, nine more sub-points written into their items, no new item, no code change. Fifth pass, checkout `leadsense-next` at commit `016a7c1`: second independent test run, 12 findings re-run and recorded, new item S37, sub-points on S10, S11, S35, S36, B4; no code change, 62 tests pass, nothing committed. Fourth pass: S34 and B7 done, new item S36. Second pass: 1.3 done. First pass: `.venv` rebuilt, docs checked against the code and found to match, B11 got one sub-point. Before that, session 1, seventh pass: independent test run, findings merged in; S1, S14, S2, S3, S5, S6 done).
 
-Items marked **tester** were found or re-confirmed on 2026-11-27 by a separate agent that had not seen these docs, and were then checked again before being written here. A table at the end of this file maps each of its 25 findings to the item that holds it.
+Items marked **tester** were found or re-confirmed on 2026-11-27 by a separate agent that had not seen these docs, and were then checked again before being written here. A table at the end of this file maps each of its 25 findings to the item that holds it. Items marked **second tester** come from a second such agent, run later the same day on the code after 1.3, S34 and B7; its 12 findings have their own table at the very end.
 
 How to use this file
 - Security is the top priority. The security phase is first and is done first.
@@ -21,12 +21,12 @@ Standing rules (from the owner)
 Commands
 ```bash
 export TMPDIR="$PWD/.venv/tmp" PIP_CONFIG_FILE=/dev/null PIP_NO_CACHE_DIR=1
-.venv/bin/python -m pytest          # 55 passed
+.venv/bin/python -m pytest          # 62 passed
 ```
 
-Counts: 11 done, 65 open (29 security, 2 harness, 13 bugs, 15 quality, 6 features). One of the open security items, S12, is on hold.
+Counts: 14 done, 64 open (30 security, 1 harness, 12 bugs, 15 quality, 6 features). One of the open security items, S12, is on hold.
 
-Next in order: 1.3 (the test database must behave like the real one), S34 (one bad URL takes the lead list down), then B1 with B2 (the sync button).
+Next in order: B1 with B2 (the sync button), then S8 (remove `temp.py`), then tier 2 from S7. 1.3, S34 and B7 are done.
 
 ---
 
@@ -35,9 +35,9 @@ Next in order: 1.3 (the test database must behave like the real one), S34 (one b
 The test harness that these items need (1.1 and 1.2 in the next phase) is in place.
 
 Recommended order
-0. Found by the independent test, critical: S34 (after harness item 1.3).
+0. Found by the independent test, critical: S34 (done).
 1. Reachable today from any web page, or leaking data: S1, S14, S2, S3, S5, S6, S8.
-2. Hardening of the API and the GitHub client: S7, S16, S4, S15, S9, S10, S11, S17, S18, S19, S20, S25.
+2. Hardening of the API and the GitHub client: S7, S37, S16, S4, S15, S9, S10, S11, S17, S18, S36, S19, S20, S25.
 3. Supply chain and dashboard: S21, S22, S13, S23, S24, S35.
 4. Process: S30, S31, S32, S29.
 5. Gates for future features (do with the feature): S26, S27, S28, S33.
@@ -45,7 +45,7 @@ Recommended order
 
 ### Tier 0: critical, from the independent test
 
-- [ ] S34 One lead with a long non-ASCII URL makes `GET /leads/` fail for good (**tester**, **confirmed**)
+- [x] S34 One lead with a long non-ASCII URL makes `GET /leads/` fail for good (**tester**, **confirmed**; done 2026-11-27 together with B7: `URL_MAX_LENGTH = 255` and the `url_fits_the_column` validator on `LeadCreate` (422, error type `url_too_long`), standalone `LeadResponse` with `url: str`, the provider skips items that fail validation and logs only a count; 5 tests (6 cases) in `tests/test_security.py`; 5 mutation checks)
   - Why: `POST /leads/` with `"url": "https://example.com/" + "é"*400` answers 500, but the row is saved. Pydantic accepts the URL (it counts 420 characters), then percent-encodes it to more than 2,083 characters when it is stored. On the way out `LeadResponse` validates the stored text as a URL again, finds it too long, and every later `GET /leads/` returns 500 until the row is deleted by hand. The same URL coming from GitHub through the scheduled job is saved too ("Successfully auto-synced 1 new gigs!") with the same result. One request, or one GitHub issue, takes the dashboard down.
   - Files: `app/schemas/lead.py`, `app/api/leads.py`, `app/services/github.py`.
   - Steps:
@@ -54,6 +54,7 @@ Recommended order
     3. Provider: an item whose URL fails this check is skipped, not fatal (joins S15).
   - Tests: the long `é` URL gives 422 on `POST /leads/` and nothing is stored; a row with an over-long URL placed straight into the database is still listed with 200; the job skips such an item and saves the others.
   - Done when: tests pass and the mutation checks (remove the length check; put `HttpUrl` back on the response) fail as expected.
+  - Result: mutation checks run and seen red: no length check (3 tests fail), `HttpUrl` back on the response (2), provider does not skip (1), `from_attributes` off (1), rejected item written to the log (1). Left open on purpose: other bad items from GitHub (`user: null`, missing title) still fail the whole batch, that is S15; `/leads/sync` still answers 500 on any new lead, that is B1.
 
 ### Tier 1: reachable today
 
@@ -112,8 +113,19 @@ Recommended order
   - Files: `app/schemas/lead.py`.
   - Also seen by the **tester**: an 8 MB title was stored and `GET /leads/` then returned 8.4 MB; a 10,000-character author and 50,000 tags were accepted; URLs with a user name and password inside (`https://user:secret@e.com/4`) were stored; a lone surrogate in a JSON title (`"\ud800"`) gives 500 (`UnicodeEncodeError`).
   - Steps: `Field(min_length=1, max_length=255)` on `title` and `source`, `author` max 255, URL max 255 (see S34), no user name or password in URLs, `https` only for manual input, `tech_stack` max 20 items of 1 to 50 chars, strip surrounding whitespace, refuse text that cannot be encoded as UTF-8, `extra="forbid"`.
+  - **Second tester** (confirmed): a 300-character title and a 5,000-character `source` were stored in `String(255)` columns; a 2 MB title with 50,000 tags was stored (the tester used 5 MB and 200,000). `POST /leads/` with `"source": "GitHub"` and `"url": "https://github.com@evil.example/a"` was accepted: the host is `evil.example`, `github.com` is only the user name, and the row then looks like a GitHub lead on the dashboard. Added step: a manual lead must not be able to claim a provider's name; set `source` to `manual` in the route (or refuse the names in use by providers). Add one test for it.
   - Tests: over-long title, empty title, 21 tags, a 300-char URL, a URL with credentials, a lone surrogate and an unknown field each give 422.
   - Done when: tests pass.
+
+- [ ] S37 Some JSON bodies crash the server instead of getting a 4xx (**second tester**, **confirmed** 2026-11-27)
+  - Why: three kinds of body on `POST /leads/` raise an unhandled error, so the caller gets a bare 500 and the server log gets a traceback. Each needs only a few bytes to a few kilobytes, so the body size limit (S16) does not stop them.
+    1. Deep nesting: `{"title": [[[...]]], ...}` with 5,000 opening and 5,000 closing brackets (10 KB) raises `RecursionError` in the JSON parser. 500 levels is fine (422). Unclosed brackets are fine (422).
+    2. `NaN` or `Infinity`: `{"title": NaN, ...}` or `"tech_stack": [Infinity]` is refused by validation, but building the 422 answer then raises `ValueError: Out of range float values are not JSON compliant`, because the answer repeats the input (see S36).
+    3. Lone surrogate: `"title": "\ud800"` raises `UnicodeEncodeError` (already listed under S7; keep the test there or here, not both).
+  - Files: `app/main.py` (handlers), `app/schemas/lead.py` (surrogate check, with S7).
+  - Steps: handle `RecursionError` raised while reading the body and answer 400 with a fixed sentence; S36 (drop `input` from 422 answers) removes case 2, so do S36 first or together; case 3 is the UTF-8 check in S7.
+  - Tests: each of the three bodies gets a 4xx with a fixed body, nothing is stored, and `GET /leads/` still answers 200 afterwards.
+  - Done when: tests pass and the mutation check (remove the handler) fails as expected.
 
 - [ ] S16 Request body size limit (**confirmed**: a 2 MB body was accepted)
   - Why: uvicorn and FastAPI set no limit, so a client can send a body of any size and the server reads all of it into memory before validation.
@@ -126,6 +138,7 @@ Recommended order
   - Why: `aiohttp.ClientSession()` with defaults can hang for 5 minutes; GitHub asks for a `User-Agent`; 403/429 rate limits are reported as a generic failure.
   - Files: `app/services/github.py`, `app/core/config.py`.
   - Steps: `ClientTimeout(total=10)`, `Accept: application/vnd.github+json` and `User-Agent` headers, optional `GITHUB_TOKEN` as `SecretStr` sent as `Authorization: Bearer`, `X-GitHub-Api-Version` header, `allow_redirects=False`, TLS checks left on, wrap `aiohttp.ClientError` and timeouts in `ProviderError`. **Tester** confirmed the effective timeout today is aiohttp's default (`total=300`, `sock_connect=30`), so a stalled GitHub can hold the sync button for five minutes. (The 403/429 mapping to `RateLimitError` was done with S2.)
+  - **Second tester**: confirmed that `ClientSession()` is called with no arguments and `get` only with `params`. By reading only: the size of GitHub's answer is not capped. Added step: refuse an answer whose `Content-Length` is above a fixed limit (for example 1 MB) and read at most that many bytes before parsing; one test with an oversized fake answer raising `ProviderError`.
   - Tests: the fake session records its kwargs (timeout, headers, no redirect); a timeout raises `ProviderError`; the token never appears in `repr(settings)` or in any raised message.
   - Done when: tests pass.
 
@@ -133,6 +146,8 @@ Recommended order
   - Why: issue titles and logins are written by strangers. Confirmed: one good item plus one bad item saves 0 rows (`user: null`, a missing title, `items: null` and a list instead of an object all fail the whole batch); a 5,000-item answer and a 2 MB title were stored in full; `http://evil.example/phish?x=1` was stored as a "GitHub" lead. A single odd issue blocks all syncing until it leaves the first 10 results.
   - Files: `app/services/github.py`.
   - Steps: require `html_url` to start with `https://github.com/`; cut `title` to 255 chars; `user` may be `null` (author `Unknown`); skip a bad item and log a count; refuse a non-JSON content type; accept at most `per_page` items.
+  - Already in place since S34 (2026-11-27): the loop in `fetch_leads` skips an item that raises `ValidationError` and logs a count. Extend that same loop here (`KeyError`, `TypeError`, `AttributeError` for missing or `null` fields); do not add a second one.
+  - **Second tester** (confirmed, after S34): `user: null` (`AttributeError`), a missing `title` (`KeyError`) and an item that is not an object, such as a plain string (`TypeError`), each still drop the whole batch: the job saves 0 of 3 and the route answers 502. `http://evil.example/phish` as `html_url` was stored with source `GitHub`. Add the non-object item to the test batch.
   - Tests: a batch with one good item, one `user: null`, one non-GitHub URL and one missing title stores exactly the valid ones.
   - Done when: tests pass.
 
@@ -140,6 +155,7 @@ Recommended order
   - Why: no limit. The response and the dashboard grow without bound.
   - Files: `app/api/leads.py`, `frontend/index.html` (only if the page needs more than the default).
   - Steps: `limit` (default 100, max 500) and `offset` (min 0) query parameters.
+  - **Second tester** (confirmed): after one oversized lead was stored, `GET /leads/` answered 2.2 MB in one piece (5.8 MB in the tester's run).
   - Tests: 3 seeded leads with `limit=2` return 2; `limit=501` gives 422.
   - Done when: tests pass.
 
@@ -147,6 +163,7 @@ Recommended order
   - Why: without a host check, DNS rebinding lets a hostile site talk to the local API as if it were same-origin. No `X-Content-Type-Options`, `X-Frame-Options` or `Referrer-Policy`. The dashboard is opened from `file://`, whose origin is `null` and cannot be put on a CORS allow-list safely.
   - Files: `app/main.py`, `app/core/config.py`, `README.md`.
   - Steps: `TrustedHostMiddleware` with an `ALLOWED_HOSTS` setting (default `127.0.0.1`, `localhost`); a small headers middleware; mount `frontend/` at `/dashboard/` (the API's own origins on port 8000 are already in the `CORS_ORIGINS` default, so the mounted page passes the S14 check; if the API runs on another port, that origin must be added).
+  - **Second tester** (confirmed): `POST /leads` with `Host: evil.example` answers 307 with `Location: http://evil.example/leads/`, so the redirect is built from the untrusted header; the host check closes it. Also, a write with no `Origin` header but with `Sec-Fetch-Site: cross-site` is accepted. Browsers send `Origin` on every cross-site `POST`, so this is not a hole today; as a cheap second line, the write check can also refuse `Sec-Fetch-Site: cross-site` (add one test case if done).
   - Tests: wrong `Host` gives 400; headers present on API and dashboard answers; `/dashboard/` returns the page. Tests then use `TestClient(app, base_url="http://127.0.0.1:8000")`.
   - Done when: tests pass. Do after S1.
 
@@ -154,6 +171,7 @@ Recommended order
   - Why: anything that can reach the API can press sync in a loop and burn the GitHub quota.
   - Files: new `app/services/limits.py`, `app/api/leads.py`, `app/core/config.py`.
   - Steps: `Cooldown(seconds, clock)`; the route answers 429 with `Retry-After` inside the window; `SYNC_COOLDOWN_SECONDS` default 10. Not shared with the scheduled job.
+  - **Second tester** (confirmed): 40 `POST /leads/sync` calls in a row gave 40 answers of 200 and 40 calls to GitHub.
   - Tests: two calls with a hand-moved clock: the second is 429, then 200 after the window.
   - Done when: tests pass.
 
@@ -191,6 +209,14 @@ Recommended order
   - Steps: default to `data/leadsense.db` relative to the repo, create `data/` with mode `0700`, ignore `data/` in git.
   - Tests: with the path pointed at a temp folder inside the repo, the folder is created with mode `0700`.
   - Done when: tests pass.
+
+- [ ] S36 Validation errors send the caller's input back (**confirmed** 2026-11-27, session 2)
+  - Why: FastAPI's default 422 answer has the keys `type`, `loc`, `msg`, `input` and `ctx`. `input` repeats what the caller sent (for the long-URL test, all 424 characters), and for a bad `keyword` both `msg` and `ctx.pattern` show the server's pattern. Low risk today (the caller only sees their own data), but it grows responses, and it would copy secrets into any client log once a request carries one (the API key of S12).
+  - Files: `app/main.py` (one `RequestValidationError` handler); joins S18 (global error handler).
+  - Steps: answer 422 with a list of `{type, loc, msg}` only; drop `input` and `ctx`; for a pattern mismatch use a fixed `msg` that does not quote the pattern.
+  - **Second tester** (confirmed): a 1 MB invalid URL comes back in a 422 answer of 1,000,142 bytes, so the answer is as large as the request. `NaN` in the input makes building the 422 fail with a 500 (S37, case 2).
+  - Tests: a 422 from `POST /leads/` and one from `POST /leads/sync?keyword=...` have exactly the keys `type`, `loc`, `msg`; the sent value and the pattern are absent from the body.
+  - Done when: tests pass and the mutation check (remove the handler) fails as expected.
 
 ### Tier 3: supply chain and dashboard
 
@@ -233,6 +259,7 @@ Recommended order
   - Why: the validator accepts values that can never match a browser's `Origin`: `http://a.example:99999`, `http://a.example:abc`, `http://.`, and `http://a.example:80` (browsers leave out the default port). A typo then gives a dashboard that cannot reach the API, with no error. The default list trusts port 5500, which is Live Server's default for any project on this machine, so any other page served there may write to the API. The Swagger page at `/docs` on a port other than 8000 gets 403 on writes.
   - Files: `app/core/config.py`, `README.md`.
   - Steps: check the port (number, 1 to 65535; drop `:80` for http and `:443` for https); allow only letters, digits, dots and hyphens in the host (the tester's `http://a.example\` was accepted), with at least one letter or digit; once S10 serves the dashboard from the API, remove port 5500 from the defaults; document that the API's own origin must be listed when the port is not 8000.
+  - **Second tester** (confirmed): `http://a.example?` and `http://a.example\.evil.example` are accepted too. The host rule in the steps above (letters, digits, dots, hyphens only) refuses both; add them to the test values.
   - Tests: the four values above are refused or normalised; defaults hold only the API's own origins after S10.
   - Done when: tests pass.
 
@@ -315,12 +342,13 @@ Recommended order
   - Tests: `GET /` returns 200; `GET /leads/` returns `[]`; `POST /leads/` stores a lead; `fetch_leads` maps a fake GitHub item to `LeadCreate`; a test that opens a socket fails.
   - Done when: `pytest` passes with the network blocked and creates nothing outside the repo.
 
-- [ ] 1.3 The test database session must be built like the real one (**tester**, **confirmed**)
+- [x] 1.3 The test database session must be built like the real one (**tester**, **confirmed**; done 2026-11-27: `SESSION_OPTIONS` in `app/db/session.py`, used by `AsyncSessionLocal` and by the `session_factory` fixture; 1 test, `test_test_sessions_are_built_like_real_ones` in `tests/test_smoke.py`; mutation check: with the old fixture line the test fails on `autoflush` and `autocommit`)
   - Why: `app/db/session.py` builds sessions with `autoflush=False`; the `session_factory` fixture uses the default `autoflush=True`. They behave differently exactly where it matters: with GitHub returning the same URL twice in one batch, the real session raises `IntegrityError` and saves nothing, while the test session saves quietly. So the tests pass on a path that fails in production.
   - Files: `app/db/session.py` (expose the options, for example `SESSION_OPTIONS = dict(autocommit=False, autoflush=False, expire_on_commit=False, class_=AsyncSession)`), `tests/conftest.py` (build the fixture from the same options).
   - Steps: one shared options dict; the fixture only swaps the engine.
   - Tests: a test asserts the fixture's factory and `AsyncSessionLocal` have the same `kw` apart from `bind`; the repeated-URL batch test (B2) then fails until B2 is fixed, which is correct.
   - Done when: the options test passes.
+  - Result: the repeated-URL batch `[1, 2, 2]` through the scheduled job now fails in tests the same way it fails for real (`IntegrityError`, 0 rows saved); with the old fixture it saved 2 rows without an error. No test sends such a batch yet; that test belongs to B2. The probe is kept at `.venv/tmp/test_probe_batch.py` (copy it into `tests/` to run it).
 
 - [ ] 1.4 Widen the network guard (**tester**, by inspection)
   - Why: the guard patches `connect` and `getaddrinfo`. `connect_ex`, `sendto` and `sendmsg` (UDP) are not patched, and an event loop that does not use Python's `socket` module (uvloop is installed, though not used by the tests) would bypass it. The app's real path is covered today.
@@ -334,6 +362,7 @@ Recommended order
 - [ ] B1 `/leads/sync` crashes on every new lead (**confirmed**: 500; **tester** rated it critical: the main feature is broken while 55 tests pass, because no test sends a new issue through this route)
   - Why: `app/api/leads.py` line 45 builds `Lead(..., score=calculated_score)`, but the column is `comfort_score`. SQLAlchemy raises `TypeError`. The "Force Sync Now" button only works when GitHub returns nothing new.
   - Files: `app/api/leads.py` (fixed for good by B2).
+  - **Second tester** (confirmed, rated high): still true with 62 tests passing. Every test that calls the route gives the fake GitHub an empty list, so the failing line never runs. The scheduled job uses `comfort_score=` and works.
   - Tests: fake GitHub returns one issue; `POST /leads/sync` gives 200 and one lead with the expected `comfort_score`.
   - Done when: test passes.
 
@@ -341,7 +370,8 @@ Recommended order
   - Why: the route and the scheduled job each have their own copy of the fetch, de-duplicate, score, save loop. B1 exists because the two copies drifted apart.
   - Files: new `app/services/leads.py` (`build_lead`, `save_new_leads`), `app/api/leads.py`, `app/services/automation.py`.
   - Steps: move the loop into the service; also drop repeated URLs inside one batch (**tester**, **confirmed** with the real session settings: `[issue 1, issue 2, issue 2]` raises `IntegrityError` and saves 0 rows, and the error escapes the job uncaught); catch database errors in the job and log them; one `IN (...)` query instead of one query per lead.
-  - Tests: route and job both store the same lead once; a batch with a repeated URL stores one row.
+  - **Second tester**: confirmed `[issue 1, issue 1, issue 2]` through the job: uncaught `IntegrityError`, 0 rows. Not tested by anyone yet: the job and a manual sync running at the same moment and both inserting the same URL. The shared function must treat a lost race like any duplicate (roll back, log, return what was saved); add one test where a second session commits the same URL between the lookup and the commit.
+  - Tests: route and job both store the same lead once; a batch with a repeated URL stores one row. Since 1.3 the test session is as strict as the real one, so the repeated-URL test will be red before the fix and green after it.
   - Done when: tests pass and neither caller builds `Lead(...)` itself.
 
 - [ ] B3 `created_at` is the same for every lead (**confirmed**)
@@ -356,6 +386,7 @@ Recommended order
   - Why: the unique index raises `IntegrityError`, which is not handled. **Tester**: `HTTPS://EXAMPLE.com/gig/1` after `https://example.com/gig/1` also gives 500 (the URL is normalised to the same text), and 20 parallel posts of one URL gave one 200 and nineteen 500s. A "look first, then insert" check cannot fix the parallel case; only catching the database error can.
   - Files: `app/api/leads.py`.
   - Steps: catch `IntegrityError`, roll back, answer 409 with a fixed sentence.
+  - **Second tester** (confirmed): `HTTPS://EXAMPLE.com:443/1` after `https://example.com/1` also gives 500: upper case and the default port are normalised away, so it is the same stored URL. Treating them as the same lead is right; the answer should be 409. The raised error text holds the SQL and its values, so it must not be sent to the client or logged in full (S20).
   - Tests: same body twice gives 200 then 409.
   - Done when: test passes.
 
@@ -370,10 +401,11 @@ Recommended order
 - [ ] B6 Manual `POST /leads/` never scores the lead (**confirmed**: `comfort_score` 0 for `["python"]`)
   - Why: only the sync paths call the scorer.
   - Files: `app/api/leads.py` (uses `build_lead` from B2).
+  - **Second tester** (confirmed): `["python", "fastapi"]` on `POST /leads/` gives `comfort_score` 0.
   - Tests: posting `["python"]` returns score 5.
   - Done when: test passes.
 
-- [ ] B7 `LeadResponse` config typo (**read**)
+- [x] B7 `LeadResponse` config typo (**read**; done 2026-11-27 with S34: `model_config = ConfigDict(from_attributes=True)`, standalone model; tests `test_stored_rows_are_listed_without_input_checks` (3,000-char URL and 300-char title listed with 200) and `test_lead_response_reads_a_row_without_fastapi`; the deprecation warning is gone from the test run)
   - Why: `class Config: from_attribute = True` is misspelled (`from_attributes`) and uses the old Pydantic v1 style. It works today only because FastAPI validates responses with `from_attributes=True` itself.
   - Files: `app/schemas/lead.py`.
   - Steps: `model_config = ConfigDict(from_attributes=True)`; make `LeadResponse` a standalone model so stored rows are not re-validated as input (needed once S7 tightens `LeadCreate`).
@@ -403,8 +435,10 @@ Recommended order
 
 - [ ] B11 Housekeeping (**read**)
   - Why: small traps for the next reader.
-  - Files and steps: `Settings` forbids unknown keys in `.env` (pydantic-settings default), so a `.env` holding a key the code does not know stops the app and the tests at import; set `extra="ignore"`. `LeadResponse` uses the old class-based `Config` and prints a deprecation warning in every test run (goes away with B7). `app/main.py` imports `leads` twice (remove one); `Database_URL` has mixed case with `case_sensitive=True` (rename to `DATABASE_URL`, accept the old name as an alias); `alembic.ini` still holds the placeholder `driver://user:pass@localhost/dbname` (replace with a comment, the real URL comes from settings); README architecture tree says `core/` holds scorers (it is `services/scorer.py`).
+  - Files and steps: `Settings` forbids unknown keys in `.env` (pydantic-settings default), so a `.env` holding a key the code does not know stops the app and the tests at import; set `extra="ignore"`. (The class-based `Config` warning of `LeadResponse` went away with B7, done.) `app/main.py` imports `leads` twice (remove one); `Database_URL` has mixed case with `case_sensitive=True` (rename to `DATABASE_URL`, accept the old name as an alias); `alembic.ini` still holds the placeholder `driver://user:pass@localhost/dbname` (replace with a comment, the real URL comes from settings); README architecture tree says `core/` holds scorers (it is `services/scorer.py`).
   - More from the **tester**: `PROJECT_NAME` is never used; `POST /leads/` answers 200 where 201 is usual; lower-case names such as `scheduler_enabled=false` are silently ignored (`case_sensitive=True`); `.env` and the default database path depend on the folder the server is started from (see S25); `HEAD /leads/` answers 405 (low priority: nothing uses `HEAD` today).
+  - Ignore file (found 2026-11-27, session 2): commit `016a7c1` removed the `.ink/` line from `.gitignore`. `.ink/worktrees.noindex/` is now hidden only by this clone's `.git/info/exclude`, so a fresh clone shows it as untracked and a careless `git add -A` could stage it. Step: put the `.ink/` line back in `.gitignore`. Check: `git check-ignore -v .ink/worktrees.noindex` names `.gitignore`.
+  - **Second tester** (confirmed): `GITHUB_TOKEN=abc` in `.env` raises `ValidationError` at import ("Extra inputs are not permitted"); `DATABASE_URL` set in the environment is ignored without any message, and the app keeps using the default database.
   - Tests: settings read both `DATABASE_URL` and the old name.
   - Done when: tests pass and the README matches the tree.
 
@@ -458,6 +492,7 @@ Recommended order
   - Why: `tech_stack` is always `[keyword]`, so the score only repeats the owner's level for the search word. The "scoring engine" does nothing useful yet.
   - Files: `app/services/github.py`, new `app/services/tech.py`.
   - Steps: find known skill names in the issue title, labels and the first part of the body (bounded length, whole-word match).
+  - **Second tester** (confirmed): every row saved by a sync has `comfort_score` 4, the owner's level for the keyword `fastapi`.
   - Tests: table of titles and expected stacks.
 
 - [ ] Q7 Skills table out of the code
@@ -540,7 +575,7 @@ Checked line by line on 2026-11-27. Every finding and every sub-point is in an i
 | # | Tester's finding | Item(s) |
 |---|---|---|
 | 1 | "Force sync now" returns 500 on a new issue | B1, B2; missing CORS header on the 500: S18 |
-| 2 | Long non-ASCII URL makes `GET /leads/` fail for good | S34 |
+| 2 | Long non-ASCII URL makes `GET /leads/` fail for good | S34 (done) |
 | 3 | `created_at` is the start time for every row; wrong order | B3 |
 | 4 | Duplicate URL on `POST /leads/` gives 500 (also upper-case variant, parallel posts) | B4 |
 | 5 | Repeated URL in a batch loses the batch; tests cannot see it | B2, 1.3 |
@@ -565,3 +600,28 @@ Checked line by line on 2026-11-27. Every finding and every sub-point is in an i
 | 24 | Network guard misses `connect_ex`, `sendto`, `sendmsg`; uvloop would bypass it | 1.4 |
 | 25 | Hygiene: `temp.py`; UTF-16 requirements; `from_attribute` typo; double import; mutable default; unused `PROJECT_NAME`; 200 instead of 201; `HEAD` 405; lone surrogate 500; stale `.pyc` | S8; S21; B7; B11; B8; B11; B11; B11; S7; deleted on 2026-11-27 |
 | n/a | Things the tester could not test | Q15 |
+
+## Where each finding of the second independent test went (2026-11-27, session 2)
+
+Checked line by line a second time on 2026-11-27 (sixth pass): every finding and every sub-point is now written inside the item named in the last column, tagged **Second tester**, not only in this table. Added in that pass: S7 (a manual lead can claim source `GitHub`), S15 (non-object item), S4 (answer size cap), S9, B1, B2 (job and route racing), B6, Q6, B11.
+
+Run on the code after 1.3, S34 and B7 by a fresh agent that was told not to read the three docs. All 12 findings were run again afterwards (`.venv/tmp/test_probe_tester2.py`, copy it into `tests/` to run it) and all 12 were confirmed. One detail was corrected: deep nesting needs closed brackets and about 5,000 levels; unclosed brackets give a normal 422. No code was changed.
+
+| # | Second tester's finding | Severity (tester) | Re-run result | Item(s) |
+|---|---|---|---|---|
+| 1 | `POST /leads/sync` answers 500 when GitHub has a new issue (`score=` argument); the job works; no test sends a new issue through the route | high | confirmed, 0 rows | B1, B2 (already open, next in order) |
+| 2 | One malformed GitHub item (`user: null`, no `title`, non-object) drops the whole batch: job saves 0 of 3, route 502 | high | confirmed | S15 (already open) |
+| 3 | Repeated URL in one batch: uncaught `IntegrityError` in the job, 0 rows | medium | confirmed | B2 (already open) |
+| 4 | `POST /leads/` with an existing URL gives 500, also with upper case and `:443` | medium | confirmed | B4 (sub-point added) |
+| 5 | JSON bodies that give 500: lone surrogate, deep nesting, `NaN`/`Infinity` | medium | confirmed (nesting corrected, see above) | **S37 (new)**; surrogate also in S7 |
+| 6 | Every lead has the same `created_at` (import time); list order is then not newest first; no UTC offset in the answer | medium | confirmed | B3 (already open) |
+| 7 | No size limits (300-char title, 5,000-char source, 2 MB title with 50,000 tags stored; list answer 2.2 MB); 1 MB 422 echo; 40 syncs = 40 GitHub calls; writes without `Origin` accepted | medium | confirmed | S7, S16, S9, S36 (sub-point), S11 (sub-point), S10 (sub-point), S12 (on hold) |
+| 8 | GitHub call has no timeout of its own (`ClientSession()` with no arguments, aiohttp default 300 s), no size cap | medium | confirmed (no arguments passed) | S4 (already open) |
+| 9 | Manual leads are never scored; sync scores only the keyword (always 4); `https://github.com@evil.example/a` accepted as a "GitHub" lead; `http://evil.example/phish` from GitHub stored | low | confirmed | B6, Q6, S7, S15, S24 (all already open) |
+| 10 | `Host` not checked (200, and a 307 to `http://evil.example/leads/`); `/docs`, `/redoc`, `/openapi.json` open | low | confirmed | S10 (sub-point), S17 |
+| 11 | Unknown `.env` key stops start-up; `DATABASE_URL` in the environment is ignored; `CORS_ORIGINS` accepts `:99999`, `?`, `\.evil.example` | low | confirmed | B11, S35 (sub-point) |
+| 12 | `/health` always says `healthy` and `not_connected` | low | confirmed | B9 (already open) |
+| n/a | Read only, not run: Tailwind CDN script without integrity; fixed chart data; a tag named `constructor` breaks the top-stack count | n/a | not run | S13, Q13, Q12 (already open) |
+| n/a | Could not test: dashboard in a real browser, a slow or oversized GitHub answer, job and route racing | n/a | n/a | Q15, S4, B2 |
+
+Checked and found clean by the second tester: Alembic upgrade, `alembic check` and downgrade; HTML escaping of lead fields on the dashboard; keyword validation (S3); the foreign-origin write block (S14). The S34 fix was not reported again.

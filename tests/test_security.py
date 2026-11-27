@@ -4,13 +4,16 @@ import asyncio
 import pytest
 from pydantic import ValidationError
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings, settings
+from app.db.models import Lead
 from app.db.session import engine
 from app.main import app, build_scheduler
+from app.schemas.lead import LeadResponse
+from app.services.automation import auto_sync_github_gigs
 from app.services.github import GitHubProvider
 
 ALLOWED = settings.CORS_ORIGINS[0]
@@ -166,3 +169,53 @@ def test_scheduler_can_be_switched_off(monkeypatch):
 def test_sql_echo_is_off(defaults):
     assert defaults.DB_ECHO is False
     assert engine.echo is False
+
+
+# S34 + B7: one over-long URL must not take the lead list down
+
+LONG_URL = "https://github.com/acme/" + "é" * 400  # 424 characters as typed, over 2,400 once percent-encoded
+
+
+def store(session_factory, **fields):
+    """Put a row straight into the database, past all input checks."""
+
+    async def add():
+        async with session_factory() as db:
+            db.add(Lead(**{"title": "Old row", "source": "manual", **fields}))
+            await db.commit()
+
+    asyncio.run(add())
+
+
+def test_overlong_encoded_url_is_refused_and_not_stored(client):
+    response = client.post("/leads/", json={**LEAD, "url": LONG_URL})
+    assert response.status_code == 422
+    assert [error["type"] for error in response.json()["detail"]] == ["url_too_long"]
+    assert client.get("/leads/").json() == []
+
+
+@pytest.mark.parametrize("length, status", [(255, 200), (256, 422)])
+def test_url_limit_is_the_column_size(client, length, status):
+    url = "https://example.com/".ljust(length, "a")
+    assert client.post("/leads/", json={**LEAD, "url": url}).status_code == status
+
+
+def test_stored_rows_are_listed_without_input_checks(client, session_factory):
+    store(session_factory, url="x" * 3000, title="t" * 300)
+    response = client.get("/leads/")
+    assert response.status_code == 200
+    assert [len(lead["url"]) for lead in response.json()] == [3000]
+
+
+def test_lead_response_reads_a_row_without_fastapi():
+    row = Lead(id=1, title="t", url="not a url", source="s", tech_stack=[], comfort_score=0, created_at=datetime(2026, 1, 1))
+    assert LeadResponse.model_validate(row).url == "not a url"
+
+
+def test_job_skips_items_with_overlong_urls(client, fake_github, issue, caplog):
+    fake_github([issue(1), {**issue(2), "html_url": LONG_URL}, issue(3)])
+    with caplog.at_level("WARNING", logger="app.services.github"):
+        asyncio.run(auto_sync_github_gigs())
+    assert sorted(lead["url"][-1] for lead in client.get("/leads/").json()) == ["1", "3"]
+    assert "skipped 1 item" in caplog.text
+    assert "acme" not in caplog.text

@@ -2,7 +2,7 @@
 
 A guide to how the project works, why it is built this way, and what was learned while working on it. Updated with every task. Dated history is in `PROJECT_JOURNAL.md`; open work is in `TODO_CHECKLIST.md`.
 
-Last updated: 2026-11-27, eighth pass (base commit `9819002`; test harness, S1, S14, S2, S3, S5 and S6 done; independent test run merged in).
+Last updated: 2026-11-27, session 2 in checkout `leadsense-next` (commit `016a7c1`; test harness, S1, S14, S2, S3, S5 and S6 done; two independent test runs merged in; 1.3, S34 and B7 done, 62 tests pass).
 
 ## 1. What LeadSense does
 
@@ -64,6 +64,9 @@ APScheduler ───────────────► auto_sync_github_gi
 
 - **How often GitHub is called in the background (S5).** `SYNC_INTERVAL_MINUTES`, default 60, never below 5. One run at a time, missed runs merged, first run one interval after start-up. `SCHEDULER_ENABLED=false` runs the API with no background calls. Cost: no automatic fetch right after start-up; the dashboard button does that.
 - **SQL logging (S6).** Off by default, `DB_ECHO=true` turns it on for debugging.
+- **Input model and output model are separate (S34, B7).** `LeadCreate` is strict: the URL must be `http`/`https` and at most 255 characters after percent-encoding (`URL_MAX_LENGTH`, the column size; error type `url_too_long`). `LeadResponse` is lenient and stands alone (`url: str`, `from_attributes=True`): it describes what is in the database, whatever rules were in force when the row was written. Cost: field names are listed twice. Gain: tightening input can never break reading.
+- **One bad item from GitHub costs one item (S34, first part of S15).** `fetch_leads` builds leads in a loop, skips an item that fails validation and logs how many were skipped, never their content.
+- **One definition of a database session (1.3).** `SESSION_OPTIONS` in `app/db/session.py` holds every session option (`autocommit=False`, `autoflush=False`, `expire_on_commit=False`, `class_=AsyncSession`). The app and the test fixture both build their factory from it; only the engine differs. A test compares the two. Cost: one more public name. Gain: a test can no longer pass because its session is more forgiving than the real one.
 
 ```text
 browser request
@@ -99,11 +102,20 @@ What is already good: the dashboard escapes every value before writing HTML, ext
 
 A separate agent that had not seen these docs tested the project and reported 25 findings; the new ones were re-run before being accepted. The security defences built so far held. The main gaps it found:
 
-1. **One long non-ASCII URL takes the lead list down for good** (S34). Input is checked before encoding, the stored value is longer, and the response checks again.
+1. **One long non-ASCII URL takes the lead list down for good** (S34, fixed 2026-11-27). Input was checked before encoding, the stored value was longer, and the response checked again.
 2. **The sync button is still broken, and no test covers it** (B1). The suite was green the whole time.
 3. **The test database was configured differently from the real one** (1.3), hiding a failure when GitHub repeats a URL in one batch (B2).
 4. **The dashboard shows invented data**: a fixed chart, static "Live sync" and "Engine active" badges, a "/ 10" score scale (Q13, B5), and a "Top stack" card that breaks on tags named like built-in object members (Q12).
 5. Smaller ones: no upper limit on the sync interval (B12), `%` in the database URL breaks Alembic (B13), the origin list accepts values that can never match (S35).
+
+### Second independent test (2026-11-27, session 2, after 1.3, S34 and B7)
+
+A second fresh agent, again without the docs, reported 12 findings. All 12 were re-run and confirmed; the full table is at the end of `TODO_CHECKLIST.md`.
+
+1. **Still the two biggest:** the sync button fails on any new issue (B1, B2), and one malformed GitHub item drops the whole batch (S15).
+2. **One new class of bug:** JSON bodies that crash the server instead of being refused (S37). A 10 KB body of nested brackets raises `RecursionError`; `NaN` crashes while the error answer is being built, because the answer repeats the input.
+3. **Known gaps measured again:** no size limits, no sync cooldown (40 calls in a row reached GitHub), no timeout on the GitHub call, no `Host` check, open `/docs`, wrong `/health`, frozen `created_at`.
+4. **What held:** the S34 fix, keyword validation, the foreign-origin write block, HTML escaping on the dashboard, and the migrations.
 
 ## 5. Threat model (first version, for the owner to review: checklist S30)
 
@@ -118,7 +130,7 @@ A separate agent that had not seen these docs tested the project and reported 25
 |---|---|---|---|
 | A web page open in the owner's browser | Calls `http://127.0.0.1:8000` from script | Closed by S1 and S14 (2026-11-27): cannot read answers, writes get 403. Before: could read all leads, add leads, trigger sync | S1, S14 done; S10 open |
 | A hostile site using DNS rebinding | Makes its own name point to `127.0.0.1` | Works, any `Host` is accepted | S10 |
-| A stranger writing a GitHub issue | Title, login and URL are stored and shown | Escaped on the dashboard; no length or shape checks; one odd item blocks the whole sync; one long non-ASCII URL takes the lead list down; would reach Discord later | S34, S15, S24, S26 |
+| A stranger writing a GitHub issue | Title, login and URL are stored and shown | Escaped on the dashboard; no length or shape checks; one odd item blocks the whole sync (an over-long URL is now skipped, other odd items still block it); would reach Discord later | S15, S24, S26 (S34 done) |
 | Anyone on the network, if the server is started with `--host 0.0.0.0` | Direct HTTP | Full read and write, no login | S17, S12 |
 | A compromised package or CDN | Code runs in the app or in the dashboard | 70 pinned packages, most unused; Tailwind loaded from a CDN | S21, S22, S13, S23 |
 | Another user on the same machine | Reads the database file or the console log | Default file permissions. SQL is no longer echoed (S6 done) | S25 |
@@ -193,13 +205,26 @@ A separate agent that had not seen these docs tested the project and reported 25
 - **When merging a review, map every finding to an item.** The first merge covered each headline but missed eight sub-points. A table "finding → checklist item" makes gaps visible and lets anyone check the claim "everything is in".
 - **End a work session by checking what is still running.** Background tasks, helper agents, servers and open ports were listed and found clean. Processes that belong to other projects were identified and left alone; never stop a process before knowing whose it is.
 - **A health check must test what the app needs.** "Can I reach the database" passes on an empty database; "can I read the table I serve" does not.
+- **A fresh checkout starts by proving the docs, not trusting them.** In a new clone the first steps are: rebuild `.venv` from `requirements-dev.txt`, run the suite, and compare each open checklist item with the code. Only then pick work. Here that took one command and a few file reads, and it showed the docs were accurate.
+- **Autoflush changes what a query sees.** With `autoflush=True` a `SELECT` first writes pending rows, so "is this URL already there" finds a row added a moment ago in the same session. With `autoflush=False` it does not, and the duplicate only shows up as an error at commit. Code that checks before inserting must not depend on which setting is on.
+- **A red test must be red for the right reason.** The first failing run was an import error, which says nothing about the behaviour under test. Get the test to fail on its own assertion before making it pass.
+- **Count characters where they are stored, not where they are typed.** One `é` is one character in the request and six (`%C3%A9`) in the stored URL. A length rule must be applied to the final form.
+- **Column defaults appear at flush, not at construction.** `Lead(...)` built in memory has `tech_stack = None` until it is written. A test that validates an unsaved object must set such fields itself.
+- **Keep failing output short when the data is long.** A traceback that repeats a 2,400-character URL hides the one line that matters. Use `--tb=line` and cut long lines.
+- **Log counts, not content, for rejected outside data.** The reason something was rejected is often that it is too long or oddly shaped; that is exactly what should not go into a log.
+- **Re-run a reviewer's finding with its exact input.** "100,000 nested brackets" crashed only when the brackets were closed, and already at 5,000. A finding is recorded with the smallest input that triggers it, found by running it.
+- **Error answers are code too.** `NaN` was refused correctly, then the 422 answer crashed while repeating it. An error path that echoes input inherits every problem of that input.
+- **A size limit does not stop a small hostile body.** 10 KB of brackets is enough to exhaust the parser's recursion. Limits on size, depth and shape are separate defences.
+- **Repeat the outside test after fixes.** The second run showed which fixes held and that the open list is nearly complete: 12 findings, 1 new item.
+- **An index of findings is not the findings.** The table "finding → item" showed where each finding belonged, but nine items did not yet hold the detail. Check both directions: every finding names an item, and every named item states the finding.
+- **A clean `git status` can hide a missing ignore rule.** A folder can be hidden by the private `.git/info/exclude` of one clone while `.gitignore` no longer lists it. `git check-ignore -v <path>` shows which file does the hiding.
 
 ## 7. How the tests work
 
 ```text
 conftest.py (top)   set TMPDIR and pin every setting (Database_URL, CORS_ORIGINS, ...)   → then import app
 no_network          every test: non-loopback connect or DNS lookup raises
-session_factory     new in-memory SQLite (StaticPool) per test; also given to the scheduled job
+session_factory     new in-memory SQLite (StaticPool) per test, built from the app's SESSION_OPTIONS; also given to the scheduled job
 client              get_db override + TestClient(app) without `with` (scheduler never starts)
 fake_github(...)    replaces aiohttp.ClientSession; records session_kwargs and calls
 issue(...)          builds one GitHub search item
@@ -215,7 +240,7 @@ issue(...)          builds one GitHub search item
 ```bash
 export TMPDIR="$PWD/.venv/tmp" PIP_CONFIG_FILE=/dev/null PIP_NO_CACHE_DIR=1
 .venv/bin/python -m pip install -r requirements-dev.txt   # app + test dependencies
-.venv/bin/python -m pytest                      # 55 tests, offline
+.venv/bin/python -m pytest                      # 62 tests, offline
 .venv/bin/python -m http.server 5500 --bind 127.0.0.1 --directory frontend   # dashboard at http://127.0.0.1:5500
 .venv/bin/alembic upgrade head                  # creates ./leadsense.db
 .venv/bin/uvicorn app.main:app --reload         # starts the API and the scheduler (calls GitHub)
