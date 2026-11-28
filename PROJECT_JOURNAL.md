@@ -4,6 +4,209 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-28, session 9, ninth pass: final report given
+
+**Asked:** "give me one final report of what was done".
+
+**Given in the reply:** the setup; the six items done by the two agents in three rounds (backend: S4d, S4f, S4c; frontend: Q26b, Q36, Q37) with one line each; the three items that were opened and are still open (S4g, and before them Q36 and Q37, which were opened and closed in this session); the new `PREFERENCES.md` and the rules added in this session; how each round was checked; what nobody has checked (a browser, a real GitHub request, a real token: Q15); and the state.
+
+**Run once more for the report:** 344 passed, and 344 with `-X dev -W error`; Node `run_q37.js` 5,570 of 5,570.
+
+**State at the end of session 9:** commit `d30c48c`, nothing committed by this session. Ten files changed (826 lines added, 59 removed) and one new untracked file, `PREFERENCES.md`. Tests went from 259 to 344. Checklist: 47 done and 79 open at the start, 53 done and 77 open now (34 security, 1 harness, 11 bugs, 25 quality, 6 features). No promise open, nothing running, both agents idle.
+
+---
+
+## 2026-11-28, session 9, eighth pass: open promises checked, none
+
+**Asked:** "any promises left hanging?"
+
+**Answer:** none. Two promises were made in this session, both to report once the two agents had finished (fourth pass: S4f and Q36; fifth pass: S4c and Q37), and both were kept in the same pass. The standing habits (name the agents' tasks before assigning them; add a new rule to `PREFERENCES.md` in the turn it is given) are being kept and are not open work. S4g and Q32, named at the end of the fifth pass, are information about what would come next, not promises (sixth pass).
+
+**Done:** no file changed except this entry. Nothing is running. 344 tests pass at the last run; counts 53 done, 77 open.
+
+---
+
+## 2026-11-28, session 9, seventh pass: background work checked, nothing running, nothing to delete
+
+**Asked:** "any background tasks or automations running or out there? if yeah then close and delete them".
+
+**Checked:** background tasks and monitors of this conversation: none. Routines, in this chat and in the whole account: none. The two agents, `backend` and `frontend`: both finished and idle; they stay, as the rule says they are reused. Processes that belong to this folder: only the Ink session itself; no pytest, Node or server process. Ports 8000 and 5500: nothing listening.
+
+**Done:** nothing had to be stopped or deleted. No file changed except this entry. 344 tests pass at the last run; counts 53 done, 77 open.
+
+---
+
+## 2026-11-28, session 9, sixth pass: the list of next tasks is information, not a promise
+
+**Asked:** "one thing to clear up, ig u are keeping the next tasks which i told u to let me know as promises, i just meant them as an info not promise".
+
+**What had happened:** since the third pass every round ended with the next task of each agent, under the heading "Next tasks", in the closing section that the owner's fourth rule asks for. The two messages sent while the agents were working had a "Promises" section, and those were promises (to report when both agents had finished; both kept). The owner read the task lists as promises too, or expected me to.
+
+**Settled:** naming the next tasks is information. Nothing in such a list is owed, none of it is counted when the owner asks about open promises, and it stands under a heading that says so. "Promises" is kept for what I have said I will do.
+
+**Open promises now:** none. The tasks named at the end of the fifth pass (S4g for the backend agent, Q32 for the frontend agent) are information about what would come next.
+
+**Done:** the reading is written into `PREFERENCES.md` (sections 4 and 6), the checklist's standing rules and the owner's saved preferences. No code changed, no agent was messaged, nothing is running. 344 tests pass at the last run; counts 53 done, 77 open.
+
+**Lesson:** two different things had the same place in the reply, the closing section. A place is not a meaning; the heading has to say which of the two it is.
+
+---
+
+## 2026-11-28, session 9, fifth pass: S4c (an optional GitHub token that is shown nowhere) and Q37 (the page's requests end at a time limit)
+
+**Asked:** "b: s4c, f: q37. keep the docs up to date".
+
+**Announced first:** both tasks had been named at the end of the fourth pass; the owner's message named the same two, and the reply said so before either agent got its brief.
+
+**S4c, backend (done)**
+- Before the brief I read the settings, the S4b headers pin and the README table, and decided: empty means none; the value is checked at start-up (plain ASCII, stripped, bounded) because it goes into a header and because a pasted `"ghp_..."` or `Bearer ghp_...` should fail when the server starts; `HEADERS` never holds the token; the refusal must not repeat the value. The backend agent got one exception to its file rule: one row in the README's configuration table.
+- The finding of the round: pydantic 2.13.5 repeats a refused value in its error, in "before" mode and in "after" mode alike, in `str`, `repr`, `.errors()` and `.json()`. A `SecretStr` field alone does not help, because the check sees the raw text before or the unwrapped text inside. The agent's answer: two validators, the outer one wrapping the text in `SecretStr` first, so the check receives it hidden and the error prints `SecretStr('**********')`. In the other order it leaks. I had asked for exactly this to be looked at ("check what pydantic prints, in both modes, and pick the form that shows nothing"); I had expected one of the two modes to be clean, and neither was.
+- The second thing asked about: `aiohttp.ClientResponseError.__repr__` shows the request headers, so the token. Logging prints `str`, which does not. Pinned by a test that builds such an error by hand with the `Authorization` line in it.
+- 7 new tests (27 cases); the S4b pin widened openly to two exact header sets; 17 mutations, each caught. No real token anywhere: the tests use a made-up text, and `conftest.py` pins the setting to empty so a token in a developer's shell or `.env` cannot reach a test.
+
+**Q37, frontend (done)**
+- The item's steps said `AbortSignal.timeout`. I chose a helper from `AbortController` and a timer instead: one path for every browser, nothing to feature-check, and the timer is cleared when the work ends. And I asked for the limit to cover the body read, not only the `fetch`: headers can arrive and the body stall.
+- `withTimeLimit(ms, work)`, `LOAD_LIMIT_MS = 10000`, `SYNC_LIMIT_MS = 20000`; in both callers the fetch, the `ok` check and the body read are the limited work.
+- 3 new tests, 2 pins changed to the new exact wording. Node `run_q37.js`: 5,570 checks with a `fetch` stub that rejects with an `AbortError` when its signal aborts, and a clock moved by hand. 7 mutations, each caught by pytest and by Node.
+- A departure, reported under its own heading: the two older Node scripts build a `node:vm` context that has no `AbortController`, so they fail against the new page when run plainly. Rather than edit them, the agent wrote a six-line preload, `with_abort.js`, that adds the one global; with `node --require ./with_abort.js` both give their old counts, 503 and 5,345.
+
+**Checked by the main session:** both diffs read; suite 344 passed, and 344 with `-X dev -W error` (275 security, 49 dashboard, 10 smoke, 10 sync); Node 5,570, and 5,345 and 503 with the preload (and 3 of 6 without it, as reported); five mutations repeated on a clean copy under `.venv/tmp/mut/verify/`, removed afterwards (validators swapped: 7 failed; header sent when empty: 1; plain `str`: 26; timer never started: 1 failed and 67 Node checks; limits swapped: 1 and 58). `git status`: nine changed files and the untracked `PREFERENCES.md`. Both agents idle; nothing running.
+
+**Found and written down, not fixed**
+- S4g (new): a wrong or expired token looks like any other failure, "401" in the log at every sync.
+- On Q10: the "Sync failed. Check that the backend is running." toast after a sync the page gave up on, though the server may finish; a busy button for up to 30 s; nothing ties the page's 20 s to the server's 10 s.
+- For Q15: nobody has made a request with a real token, and the README's "30 and not 10 requests a minute" is from an earlier recommendation, not checked in this session.
+
+**Trade-offs**
+- A strict token pattern can refuse a future GitHub token format. It fails at start-up with a sentence that names the allowed characters, which is the cheap place to find out; the pattern is one line.
+- A sync that needs more than 20 s is called failed by the page while the server finishes it. The server's own limit for GitHub is 10 s, so this needs a slow database on top; the next load shows the leads.
+- The preload keeps old scratch scripts runnable without editing them, at the price of a flag to remember. They are scratch under `.venv/tmp` in any case (Q10).
+
+**State:** counts 53 done, 77 open (34 security, 1 harness, 11 bugs, 25 quality, 6 features). Changed in this pass: `app/core/config.py`, `app/services/github.py`, `tests/conftest.py`, `tests/test_security.py`, `README.md`, `frontend/index.html`, `tests/test_dashboard.py`, the three docs. 344 tests pass. All uncommitted on top of `d30c48c`. Scratch: `.venv/tmp/dash/run_q37.js`, `.venv/tmp/dash/with_abort.js`, `.venv/tmp/mut/s4c/`, `.venv/tmp/mut/s4c_run.py`, `.venv/tmp/mut/q37/`, `.venv/tmp/docs_s9_p5.py`.
+
+---
+
+## 2026-11-28, session 9, fourth pass: S4f (a broken answer gets the fixed error), Q36 (the screen never goes back to an older request), and `PREFERENCES.md`
+
+**Asked:** "okay backend s4f, frontend q36. also make a preferences.md and save it in the repo, it should have all the rules and preferences i told u".
+
+**Announced first:** both tasks had been named to the owner in the third pass and were named again at the start of this one, before either agent got a message.
+
+**`PREFERENCES.md` (new, repo root):** eleven short sections: the four opening rules, tests, workspace, replies, size of the work, agents, history, online lookups, background work, design and decisions, the docs. Each rule has the date it was given and, where it had to be interpreted, the reading (for "never change the history": no rewriting of Git history, no commit or branch change unasked, nothing unrelated mixed in, records append-only). It holds only working rules; nothing personal, since the repository is public. Named in upper case like the other three docs. The checklist's standing rules point to it.
+
+**How the round ran:** the same two agents, by name, one message each. A message to an existing agent runs it in the background, so the turn ended after the briefs and the file, with the promise to report in its own closing section; each agent's report then started a turn. The backend report came first and its diff was read at once; the docs were written after the second.
+
+**S4f, backend (done)**
+- Before the brief I read the loop and S15 and drew the line: this item owns the parse and the shape of the whole answer (an object whose `items` is a list); S15 keeps the single elements. I decided that an object without `items` is refused, that encodings get no rule of their own, and asked what deep nesting raises here.
+- `parse_answer(body)`: `json.loads` inside `except (ValueError, RecursionError)`, the fixed "GitHub answer is malformed" with the cause chained, then the two `isinstance` checks.
+- What the agent found that I had not named: an integer of more than 4,300 digits raises a plain `ValueError`; and deep nesting raises `RecursionError` only when the stack runs out, which on this machine's main thread takes about 130,000 levels. So my suggested 2,000 levels could not have shown that the error is caught; the agent used a million, the most the size limit allows, and said so under "Departures".
+- The marker test: four broken bodies carry a marker text; it is absent from the 502, the log and the job's line.
+- 3 new tests (18 cases) and 4 rows on an existing one; 14 mutations, each caught.
+
+**Q36, frontend (done)**
+- The item had left a question open: should a newer load that fails let an older good answer through? I decided yes, and that changed the rule from "only the newest load started may write" to "the screen never goes back to an older request": compare with the newest answer shown. Two more rules came from the agent's own findings in Q26b: a failure older than the screen says nothing; the error row waits for the last load out.
+- `loadsStarted`, `shownLoad`, `const mine = ++loadsStarted` before anything is waited for, `if (mine < shownLoad) return;` before the store and in the `catch`, the number taken back with `everLoaded` when a render throws, the error row behind `loadsOut === 1`.
+- 3 new tests; 6 existing pins changed openly, each named in the report, none loosened. Node `run_q36.js`: 5,345 checks, every order of two loads for four pairs of outcomes, with the whole screen checked after each step. 7 mutations, each caught by both pytest and Node.
+- The mutation "newest started instead of newest shown" fails 564 Node checks: the open question of the item was a real fork, not a matter of taste.
+
+**Two agents in one tree:** the backend agent's first runs showed 6 failures in `tests/test_dashboard.py`, and its mutation copy was taken at that moment, so its mutation numbers are "failures beyond a baseline of 6". It ran once more, as briefed, and got 313. The frontend agent saw no failure outside its file.
+
+**Checked by the main session:** both diffs read; suite 313 passed, and 313 with `-X dev -W error` (247 security, 46 dashboard, 10 smoke, 10 sync); Node 5,345 and 503; five mutations repeated on a clean copy under `.venv/tmp/mut/verify/`, removed afterwards (no `RecursionError`: 1 failed; no shape check: 10; `from None`: 6; no comparison for good answers: 4 failed and 219 Node checks; the error row does not wait: 4 and 56). `git status` shows the eight changed files and the new `PREFERENCES.md`. Both agents are idle; nothing is running.
+
+**Found and written down, not fixed**
+- On S15: `NaN`, duplicate keys and lone-surrogate escapes pass `json.loads` and reach the items; the `[]` default in the loop is dead.
+- On Q37: with the error row waiting for the last load out, a load that never ends keeps the placeholders up.
+- On Q10: a failure toast can outlast the rows that replaced its cause; `allLeads` and the stats are not taken back when a render throws; `everLoaded` and `shownLoad > 0` are one fact kept twice.
+
+**Trade-offs**
+- An object without `items` was "no leads" and is now an error. Stricter, and a silent empty sync would have hidden a changed API.
+- The error row can come later than before (it waits for the other load). The screen is never wrong meanwhile, only slower to give up; Q37 bounds the wait.
+- Two numbers in the page (`loadsStarted`, `shownLoad`) beside the flag they overlap with. Kept apart on purpose in this item: the Q33 tests pin the flag, and merging them is its own small change.
+
+**State:** counts 51 done, 78 open (34 security, 1 harness, 11 bugs, 26 quality, 6 features). Changed in this pass: `app/services/github.py`, `tests/test_security.py`, `frontend/index.html`, `tests/test_dashboard.py`, the three docs; new `PREFERENCES.md`. 313 tests pass. All uncommitted on top of `d30c48c`. Scratch: `.venv/tmp/dash/run_q36.js`, `.venv/tmp/mut/s4f/`, `.venv/tmp/mut/s4f_run.py`, `.venv/tmp/mut/q36/`, `.venv/tmp/docs_s9_p3.py`, `.venv/tmp/docs_s9_p4.py`.
+
+---
+
+## 2026-11-28, session 9, third pass: the next tasks named before they are assigned; a new standing habit
+
+**Asked:** "tell me what task is going to be assigned to the agents and keep doing it from now".
+
+**Read as:** name the next task of each agent now, and from now on open every round by naming the tasks before an agent gets anything. It was not read as an order to start the round: the owner's earlier rule is that the agents get more work only when asked.
+
+**Named in the reply**
+- `backend`: S4f, a broken answer from GitHub gets the fixed error (a body that is not JSON, not UTF-8 or empty, and an answer that is `null`, a list or a number). It follows straight from S4d, which made the client parse the answer itself.
+- `frontend`: Q36, with two loads out at once only the newest one may write the table, the stats, the time, the error row and the toast. Chosen before Q31 and Q32 because it is a fault that shows wrong data, and the agent has just written the check that ends two loads in either order.
+
+**Done:** the habit is saved in the owner's preferences and under "Standing rules" in the checklist. No agent was messaged, no code changed, nothing is running. 288 tests pass at the last run; counts 49 done, 80 open.
+
+---
+
+## 2026-11-28, session 9, second pass: two agents started, one item each: S4d (GitHub's answer is capped at 1 MB), split first, and Q26b (the refresh button shows work)
+
+**Asked:** start two agents, one for the frontend and one for the backend, with roles and tasks; never more than one task each at a time; never more than two agents, these two reused; a task that is too long is split into smaller ones in the todo list and only one is done at a time. Also kept as preferences: never pull AI model details or benchmarks of any kind off the internet, and never rewrite the history or contaminate it.
+
+**Rules:** both were already in the owner's saved preferences and under "Standing rules" in the checklist. The checklist got one line that they were said again in this checkout, with the two agents' file ownership. Nothing was looked up online in this pass, and no Git command that writes was run by anyone.
+
+**Choosing and cutting the items (before any agent started)**
+- Backend: S4d was the first item that waits for nobody. As written it held two jobs: cap the size of the answer, and give every parse error the fixed `ProviderError`. It was split first, as the rule says: S4d keeps the cap, the new item S4f takes the parse errors. Three things were decided for the brief by reading the code: the limit is a constant of 1 MB, not a setting; the answer is read as bytes and parsed with `json.loads`, so the content-type refusal that `response.json()` made has to be kept by hand; the fake must hand out less than it is asked for, as the real reader may, and must lose its `json()`, so that code which reads once, or goes back to `response.json()`, fails.
+- Frontend: Q26b. Reading `loadLeads` showed a second fault behind the one in the item: the class `loading` was put on by every load and taken off by whichever ended first, and three callers can overlap. So the brief carried a rule instead of a step: the button shows work exactly while at least one load is out, kept by a count. The item's open question (disable the button while loading?) was decided as no: a disabled button drops keyboard focus.
+- Both briefs carried the owner's rules (nothing outside the repo, no network, no model details or benchmarks from online, no Git write, no docs edits, no other agents, nothing left running, one task, stop and report if the task grows) and ended with "if the rule shows something false, stop and tell me".
+
+**The two agents** are named `backend` (owns `app/**` and the backend tests) and `frontend` (owns `frontend/index.html` and `tests/test_dashboard.py`). They were started once, in the foreground of this turn, side by side; both ended in this turn. Later work goes to the same two by name.
+
+**S4d, backend (done)**
+- `read_answer(response)` in `app/services/github.py`: a `Content-Length` above `MAX_ANSWER_BYTES` (1,000,000) is refused before any read; otherwise the body is read in pieces of at most 64 KiB with room for the limit plus one byte, and refused the moment that byte arrives. The declared length is compared as text, because aiohttp's `content_length` is a bare `int()` that raises above 4,300 digits; no other declared length is believed. Before that, an answer whose content type is not JSON by aiohttp's own rule is refused unread. Two new fixed sentences, "GitHub answer is too large" and "GitHub answer is not JSON"; the route still answers its fixed 502.
+- What the agent read in the installed aiohttp 3.14.4, since nobody may look online: the total timeout covers the body read; `read(n)` returns what is buffered; an unread body closes the connection. And the question I had put about gzip: the declared length is the compressed size, and aiohttp decompresses at most 256 KiB per step and stops taking bytes at 512 KiB buffered, as long as a read asks for no more than 256 KiB. Its probe feeds the real protocol and parser by hand: 300 MB of spaces, 291,609 bytes on the wire, refused after 65,836 wire bytes with about 0.77 MB held. I ran the probe again and got the same numbers.
+- 7 tests, 26 cases; 15 mutations on a copy, each caught. Every existing test passes unchanged; only the fixture `broken_github` changed, which now fails in the middle of the body instead of in `json()`.
+- Two departures from my brief, reported under their own heading and accepted: the fake takes the length and content type through `headers`; a non-JSON answer has its own sentence.
+
+**Q26b, frontend (done)**
+- The refresh icon's class is `sync-icon`; `loadsOut` and `trackLoad(change)` hold the one switch, `classList.toggle('loading', loadsOut > 0)`; `loadLeads` steps up before its `try` and down in its `finally`. No CSS change, the button is never disabled.
+- 3 text tests; a Node check written from nothing, `.venv/tmp/dash/run_q26b.js`, 503 checks with a `fetch` that is answered by hand, so two loads can end in either order. 6 mutations, each caught by pytest; the icon class is guarded by the text test alone, because Node sees no CSS.
+- The agent's first full run showed 2 failures in `tests/test_security.py`: the backend agent in the middle of its edit. It ran once more, as the brief said, and reported it.
+
+**Checked by the main session:** both diffs read line by line; suite 288 passed, and 288 with `-X dev -W error` (225 security, 43 dashboard, 10 smoke, 10 sync); Node 503 of 503; four mutations repeated on a fresh copy under `.venv/tmp/mut/verify/` (no declared check: 5 failed; no counting: 11 failed; icon class back: 1 failed; no step down: 1 failed and 268 Node checks failed), copy removed afterwards; the gzip probe re-run. `git status` shows only the eight files named below; nothing is running.
+
+**Found and written down, not fixed**
+- Q36 (new): with two loads out, the answer that lands last wins the table, even if it belongs to the older request; and the error row or the error toast can come from the other load. The session 8 note on Q10 is one face of it.
+- Q37 (new): the page's `fetch` calls have no time limit, so a load that never ends keeps the icon turning and the sync button disabled.
+- On S4f: an empty body now raises `JSONDecodeError`; `json.loads` ignores a declared charset.
+- On S4d's record: `application/jsonp` passes the content-type rule; the declared-length comparison exists twice.
+
+**Trade-offs**
+- A constant, not a setting, for the limit: nobody needs to tune it, and a setting would need a floor, a pin in `conftest.py` and a README row.
+- Counting instead of disabling: one more variable in the page, but focus stays where the user put it and the icon cannot lie when loads overlap.
+- The Node check lives in `.venv/tmp` again and will not reach the next checkout (Q10, sub-points of sessions 8 and 9). The three text tests travel.
+
+**State:** counts 49 done, 80 open (35 security, 1 harness, 11 bugs, 27 quality, 6 features). Changed: `app/services/github.py`, `tests/conftest.py`, `tests/test_security.py`, `frontend/index.html`, `tests/test_dashboard.py` and the three docs. 288 tests pass. All uncommitted on top of `d30c48c`. Scratch: `.venv/tmp/dash/run_q26b.js`, `.venv/tmp/mut/s4d/`, `.venv/tmp/mut/q26b/`, `.venv/tmp/docs_s9_p2a.py`, `.venv/tmp/docs_s9_p2b.py`.
+
+---
+
+## 2026-11-28, session 9 (checkout `leadsense-v2-alt`): setup and read-only survey
+
+**Asked:** the four standing rules again (offline mocked tests with `.venv` and `TMPDIR` inside the repo and short replies; the three docs kept current in detail; one small scoped step per turn; next steps in their own closing section). Then: read the dependency files, build `.venv`, install the dependencies with `pytest`, read the three docs, inspect the code, change no source file, and end the reply with three next steps.
+
+**Where this checkout stands:** commit `d30c48c` ("Sync LeadSense updates from leadsense-v2"), tree clean, 24 commits, origin `ashu-s1ngh/LeadSense_v2`. It is one sync commit after `d3f949a`, the base of session 8. `git diff --stat d3f949a HEAD` names 9 files: the three docs, `README.md`, `app/main.py`, `app/services/github.py`, `frontend/index.html`, `tests/test_dashboard.py` and `tests/test_security.py`. Those are the files the session 8 entries name (S16h, S16g, S4a, S4b; Q30, Q33, Q34, Q35), so everything session 8 left uncommitted is in this commit and nothing has to be redone.
+
+**Setup**
+- Dependency files: `requirements.txt` (UTF-16 LE with CRLF, 70 pins, read through `iconv`) and `requirements-dev.txt` (UTF-8: the runtime file plus `pytest==9.2.0` and `httpx2==2.16.2`). No `pyproject.toml`, `setup.py` or `setup.cfg`.
+- `mkdir -p .venv/tmp` first, then `python3 -m venv .venv` and `pip install -r requirements-dev.txt` with `TMPDIR=$PWD/.venv/tmp`, `PIP_CONFIG_FILE=/dev/null`, `PIP_NO_CACHE_DIR=1` and `PIP_DISABLE_PIP_VERSION_CHECK=1`, so no cache or temporary file lands outside the repo. Run in the background on Python 3.15.2 (four packages are compiled, a few minutes); log in `.venv/tmp/pip-install.log`, exit 0. The task ended in this turn; nothing is left running.
+- `.venv/bin/python -m pytest`: **259 passed in 0.72 s**; again 259 with `-X dev -W error`. Same number as the docs name. Collected per file: 199 security, 40 dashboard, 10 smoke, 10 sync; 129 test functions (72, 40, 10, 7).
+
+**Survey (read only)**
+- Every file under `app/` was read again (558 lines). It matches the docs: `TIMEOUT_SECONDS = 10`, the three `HEADERS`, `allow_redirects=False` and the fixed `REQUEST_FAILED` in `app/services/github.py` (S4a, S4b); the foreign-origin 403 with `Connection: close` in `app/main.py` (S16h); `BodyLimitMiddleware` added first; `app/services/leads.py` as the single writer for the route and the job.
+- `frontend/index.html` (564 lines) holds `everLoaded` with its gate in `renderTable` (Q33), `isLead()` (Q35), `setFooter()` (Q30), next to `safeUrl()`, `showSkeleton()`, `countTo()` and `showSynced()`. The README has the run advice of S16g.
+- Ticks counted in the checklist: 47 done, 79 open, as its header says.
+- Still as the open items describe: `response.json()` reads an answer of any size and its parse errors are not wrapped (S4d); no token (S4c); `/health` answers a fixed `not_connected` (B9); the job uses `print` and the fixed keyword `fastapi` (B10); `created_at` has a default computed once at import (B3); `POST /leads/` stores no score (B6) and the score is a sum (B5); `leads` is imported twice in `app/main.py` and `.gitignore` has no `.ink/` line (B11); the README's clone lines still name `LeadSense.git` (Q14).
+- One finding, written into Q10 as a sub-point: the four Node checks of session 8 (`run_q30.js`, `run_q33.js`, `run_q34.js`, `run_q35.js`; 221 checks) are not in this checkout, because `.venv/` is not in Git. It is the second time a new folder loses them. The 259 pytest tests are the only checks that could be run again here; the Node counts in the docs are records of session 8, not something this session saw.
+- The two agents of session 8 (`backend`, `frontend`) belong to that conversation. None exists in this one, and none was started.
+
+**Order found in the checklist:** unchanged. S7f waits for decision D8 and S7c for a choice between its two options. The first item that waits for nobody is S4d (cap the size of GitHub's answer at 1 MB and give its parse errors the fixed `ProviderError`), then S4c. Small dashboard follow-ups: Q26b, Q31, Q32; next motion item Q28. Nothing was started.
+
+**State:** no source file changed. Edited: this entry, the header lines of the other two docs, one sub-point on Q10, one note in section 7 and one lesson in the walkthrough. 259 tests pass. Docs edits uncommitted on top of `d30c48c`.
+
+---
+
 ## 2026-11-28, session 8, ninth pass: open promises checked again, none
 
 **Asked:** "any promises left?"

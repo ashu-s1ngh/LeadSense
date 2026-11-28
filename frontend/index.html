@@ -171,7 +171,7 @@
                             <input id="search-input" type="search" placeholder="Search leads" class="w-44 rounded-full bg-slate-50 py-2.5 pl-9 pr-4 text-sm ring-0 focus:bg-white focus:ring-2 focus:ring-slate-200 lg:w-56">
                         </label>
                         <button id="refresh-button" class="rounded-full p-2 text-slate-400 hover:bg-slate-50 hover:text-ink" aria-label="Refresh leads" title="Refresh leads">
-                            <svg class="refresh-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-14.9-3M4 5v4h4M4 13a8.1 8.1 0 0 0 14.9 3M20 19v-4h-4"/></svg>
+                            <svg class="sync-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-14.9-3M4 5v4h4M4 13a8.1 8.1 0 0 0 14.9 3M20 19v-4h-4"/></svg>
                         </button>
                         <div class="hidden items-center gap-2 rounded-full bg-slate-50 py-1.5 pl-1.5 pr-3 sm:flex">
                             <div class="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">AM</div>
@@ -280,6 +280,9 @@
     <script>
         const API_BASE = window.LEADSENSE_API_URL || 'http://127.0.0.1:8000';
         const ROWS_PER_PAGE = 8;
+        // Q37: how long a request may take as a whole, in ms.
+        const LOAD_LIMIT_MS = 10000; // the leads come from a local database read
+        const SYNC_LIMIT_MS = 20000; // the server allows GitHub 10 s, and the page should hear the server's own answer rather than give up first
         // Q24: stand-in for one lead row while the first GET /leads/ runs. Same cells and paddings as a real row, and the first cell keeps a real row's avatar and two line boxes, so the table keeps its height when the answer lands.
         const SKELETON_ROW = '<tr class="skeleton-row" aria-hidden="true"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="skeleton-bar h-10 w-10 shrink-0 rounded-xl bg-slate-200"></div><div class="min-w-0"><p class="text-sm"><span class="skeleton-bar inline-block h-3 w-48 rounded bg-slate-200 align-middle"></span></p><p class="mt-1 text-[11px]"><span class="skeleton-bar inline-block h-2.5 w-28 rounded bg-slate-200 align-middle"></span></p></div></div></td><td class="px-4 py-4 text-sm"><span class="skeleton-bar inline-block h-3 w-14 rounded bg-slate-200 align-middle"></span></td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5"><span class="skeleton-bar h-5 w-12 rounded-md bg-slate-200"></span><span class="skeleton-bar h-5 w-16 rounded-md bg-slate-200"></span></div></td><td class="px-4 py-4 text-center"><span class="skeleton-bar inline-block h-6 w-9 rounded-full bg-slate-200 align-middle"></span></td><td class="px-5 py-4 text-right"><span class="skeleton-bar inline-block h-7 w-14 rounded-lg bg-slate-200 align-middle"></span></td></tr>';
         let allLeads = [];
@@ -288,6 +291,9 @@
         let toastTimer;
         let syncedTimer;
         let firstLoad = true;
+        let loadsOut = 0; // loads that have started and not yet ended
+        let loadsStarted = 0; // each load takes the next number when it starts
+        let shownLoad = 0; // the number of the newest load whose answer is on the screen; 0 until there is one
         let skeletonShown = false;
         let everLoaded = false; // a good answer has arrived at least once; a failed load after that leaves the table as it is
         const counters = {};
@@ -487,33 +493,62 @@
             $('next-page').disabled = currentPage >= totalPages || totalPages === 0;
         }
 
+        // Q37: gives a piece of work a time limit. `work` gets a signal for its fetch; when the time is up, the fetch or the body read that is
+        // still out rejects, and the caller's own failure path runs. Built from AbortController and a timer, not from AbortSignal.timeout:
+        // one path in every browser that has fetch, and the timer is gone as soon as the work ends.
+        async function withTimeLimit(ms, work) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), ms);
+            try { return await work(controller.signal); } finally { clearTimeout(timer); }
+        }
+
+        // Q26b: the refresh button shows work exactly while a load is out. Loads overlap (a refresh during the first load or during a sync's reload),
+        // so the class follows the count and not whichever load ends first. The button stays enabled: a disabled button drops keyboard focus,
+        // and a second refresh is harmless.
+        function trackLoad(change) {
+            loadsOut += change;
+            $('refresh-button').classList.toggle('loading', loadsOut > 0);
+        }
+
+        // Q36: loads overlap and end in any order, so the screen never goes back to an older request. A load that is older than the answer on the
+        // screen changes nothing and says nothing, whether it brought a good answer or failed. The comparison is with the newest answer shown,
+        // not the newest load started: when the newer load fails, an older good answer is still the best there is. The error row waits for
+        // the last load out, because one that is still out may yet bring rows.
         async function loadLeads(showError = true) {
             const first = firstLoad;
             firstLoad = false;
-            $('refresh-button').classList.add('loading');
+            const mine = ++loadsStarted;
+            trackLoad(1);
             try {
                 if (first) showSkeleton();
-                const response = await fetch(`${API_BASE}/leads/`, { headers: { Accept: 'application/json' } });
-                if (!response.ok) throw new Error(`API returned ${response.status}`);
-                const leads = await response.json();
+                // The limit covers the whole request, the body too: a server can send its headers and then stall.
+                const leads = await withTimeLimit(LOAD_LIMIT_MS, async (signal) => {
+                    const response = await fetch(`${API_BASE}/leads/`, { headers: { Accept: 'application/json' }, signal });
+                    if (!response.ok) throw new Error(`API returned ${response.status}`);
+                    return response.json();
+                });
                 // Stored only once it is known to be a list: anything else would make every later filter change throw, and would cost the last good list.
                 if (!Array.isArray(leads)) throw new Error('API answer is not a list');
                 if (!leads.every(isLead)) throw new Error('API answer holds an element that is not a lead');
+                if (mine < shownLoad) return;
                 allLeads = leads;
                 renderStats();
-                // An answer counts once it is shown: if its render throws, the claim is taken back here. Nothing waits between this read and the end of the render, so the value put back cannot be stale.
+                // An answer counts once it is shown: if its render throws, the claim (the flag and this load's number) is taken back here. Nothing waits between these reads and the end of the render, so the values put back cannot be stale.
                 const before = everLoaded;
+                const shownBefore = shownLoad;
                 everLoaded = true;
+                shownLoad = mine;
                 skeletonShown = false;
                 // The first rows take the placeholders' place as they are: the section's own entrance (Q22) may still be running, and a second fade inside it would overlap. Later loads bring rows in with the row entrance (Q23).
-                try { applyFilters(!first); } catch (error) { everLoaded = before; throw error; }
+                try { applyFilters(!first); } catch (error) { everLoaded = before; shownLoad = shownBefore; throw error; }
                 $('last-updated').textContent = `Updated ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date())}`;
             } catch (error) {
                 console.error('LeadSense API error:', error);
+                if (mine < shownLoad) return;
                 // The table always shows the last good answer, so a failed refresh changes nothing in it and the toast is the only sign. The error row is for a table that never had an answer.
-                if (!everLoaded) { setRows('<tr><td colspan="5" class="px-5 py-14 text-center text-sm font-semibold text-rose-500">Backend unavailable. Start FastAPI and refresh.</td></tr>'); setFooter('Could not load opportunities'); }
+                if (!everLoaded && loadsOut === 1) { setRows('<tr><td colspan="5" class="px-5 py-14 text-center text-sm font-semibold text-rose-500">Backend unavailable. Start FastAPI and refresh.</td></tr>'); setFooter('Could not load opportunities'); }
                 if (showError || first) showToast('Could not connect to the LeadSense API.');
-            } finally { $('refresh-button').classList.remove('loading'); }
+            } finally { trackLoad(-1); }
         }
 
         // Q26: after a sync that worked the button shows a tick for --motion-hold, then drops it by itself. The tick is for the eye only
@@ -537,9 +572,11 @@
             button.disabled = true;
             button.querySelector('span').textContent = 'Syncing GitHub…';
             try {
-                const response = await fetch(`${API_BASE}/leads/sync?keyword=fastapi`, { method: 'POST', headers: { Accept: 'application/json' } });
-                if (!response.ok) throw new Error(`Sync returned ${response.status}`);
-                const added = await response.json();
+                const added = await withTimeLimit(SYNC_LIMIT_MS, async (signal) => {
+                    const response = await fetch(`${API_BASE}/leads/sync?keyword=fastapi`, { method: 'POST', headers: { Accept: 'application/json' }, signal });
+                    if (!response.ok) throw new Error(`Sync returned ${response.status}`);
+                    return response.json();
+                });
                 await loadLeads(false);
                 showToast(`${added.length} new opportunit${added.length === 1 ? 'y' : 'ies'} added.`);
                 worked = true;

@@ -1,8 +1,22 @@
+import re
 from typing import Annotated
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator
+from pydantic import AfterValidator, BeforeValidator, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+# The token goes into a request header, so no line break or control character may get that far. GitHub's tokens
+# fit; one pasted with quotes or with `Bearer ` in front is refused at start-up, not by GitHub an hour later.
+TOKEN_PATTERN = r"[A-Za-z0-9_-]{0,255}"
+
+def hide_token(value):
+    return SecretStr(value) if isinstance(value, str) else value
+
+def plain_token(secret: SecretStr) -> SecretStr:
+    token = secret.get_secret_value().strip()
+    if not re.fullmatch(TOKEN_PATTERN, token):
+        raise ValueError("GITHUB_TOKEN may hold only ASCII letters, digits, _ and -, at most 255 of them")
+    return SecretStr(token)
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "LeadSense"
@@ -12,6 +26,10 @@ class Settings(BaseSettings):
     SCHEDULER_ENABLED: bool = True
     # The floor protects the GitHub search quota from a mistyped value.
     SYNC_INTERVAL_MINUTES: int = Field(default=60, ge=5)
+    # Optional, empty means none: with one, GitHub's search allows 30 requests a minute and not 10.
+    # pydantic repeats a refused value in its error the way the failing check received it. `hide_token` is the
+    # outer of the two and runs first, so `plain_token` receives it hidden; in the other order the error shows it.
+    GITHUB_TOKEN: Annotated[SecretStr, AfterValidator(plain_token), BeforeValidator(hide_token)] = SecretStr("")
     # Largest request body the API accepts, in bytes. The floor keeps every valid lead accepted
     # when the value is mistyped: the fullest one is about 22 KB in its longest JSON spelling.
     MAX_BODY_BYTES: int = Field(default=65_536, ge=32_768)

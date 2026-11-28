@@ -82,6 +82,7 @@ Settings are read from the environment or from a `.env` file in the folder the s
 | `Database_URL` | `sqlite+aiosqlite:///./leadsense.db` | Database location |
 | `CORS_ORIGINS` | ports 5500 and 8000 on `127.0.0.1` and `localhost` | Comma-separated pages allowed to call the API |
 | `SYNC_INTERVAL_MINUTES` | `60` | Minutes between background fetches (minimum 5) |
+| `GITHUB_TOKEN` | empty | Optional GitHub token; with one, GitHub's search allows 30 requests a minute and not 10. Use a fine-grained token with no repository permissions and keep it in `.env`, which Git ignores |
 | `MAX_BODY_BYTES` | `65536` | Largest request body accepted, in bytes; a larger one gets 413 (minimum 32768) |
 | `BODY_TIMEOUT_SECONDS` | `30` | Seconds a request body may take to arrive in full; a slower one gets 408 (minimum 5) |
 | `SCHEDULER_ENABLED` | `true` | Set to `false` to run the API without the background fetch |

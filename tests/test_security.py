@@ -8,8 +8,10 @@ from types import SimpleNamespace
 
 import aiohttp
 import pytest
-from pydantic import ValidationError
+from multidict import CIMultiDict, CIMultiDictProxy
+from pydantic import SecretStr, ValidationError
 from uvicorn.main import main as uvicorn_command
+from yarl import URL
 
 from datetime import datetime, timedelta
 
@@ -23,7 +25,7 @@ from app.db.session import engine
 from app.main import app, build_scheduler, hide_input_in_validation_errors
 from app.schemas.lead import TEXT_MAX_LENGTH, LeadResponse
 from app.services.automation import auto_sync_github_gigs
-from app.services.github import GitHubProvider, ProviderError, RateLimitError
+from app.services.github import HEADERS, GitHubProvider, ProviderError, RateLimitError
 
 ALLOWED = settings.CORS_ORIGINS[0]
 EVIL = "https://evil.example"
@@ -160,17 +162,11 @@ REQUEST_FAILED = "GitHub request failed"
 @pytest.fixture(params=[
     (asyncio.TimeoutError(OUTSIDE), "get"),
     (aiohttp.ClientConnectionError(f"Cannot connect to host {OUTSIDE}:443"), "get"),
-    (aiohttp.ClientPayloadError(f"{OUTSIDE} ended the answer early"), "json"),
+    (aiohttp.ClientPayloadError(f"{OUTSIDE} ended the answer early"), "read"),
 ], ids=["timeout", "connection", "reading"])
 def broken_github(fake_github, request):
     error, raised_by = request.param
-
-    async def json():
-        raise error
-
-    github = fake_github(error=error if raised_by == "get" else None)
-    if raised_by == "json":
-        github.json = json
+    github = fake_github(error=error) if raised_by == "get" else fake_github(body=[b'{"items": [', error])
     return github, error
 
 
@@ -210,12 +206,19 @@ def test_github_refusals_are_not_wrapped_again(fake_github, status, error, messa
 
 # S4b: the request says who asks and which API version it wants, and no redirect is followed: an answer comes from
 # the address in the code or it is refused.
-def test_github_request_names_itself_and_follows_no_redirect(fake_github):
+# S4c adds the one header a token brings, and nothing when there is none.
+TOKEN = "github_pat_made-up_0123456789"
+
+
+@pytest.mark.parametrize("token, added", [("", {}), (TOKEN, {"Authorization": f"Bearer {TOKEN}"})], ids=["no token", "token"])
+def test_github_request_names_itself_and_follows_no_redirect(fake_github, monkeypatch, token, added):
+    monkeypatch.setattr(settings, "GITHUB_TOKEN", SecretStr(token))
     github = fake_github()
     asyncio.run(GitHubProvider().fetch_leads("fastapi"))
     assert github.session_kwargs["headers"] == {
-        "Accept": "application/vnd.github+json", "User-Agent": "LeadSense", "X-GitHub-Api-Version": "2022-11-28",
+        "Accept": "application/vnd.github+json", "User-Agent": "LeadSense", "X-GitHub-Api-Version": "2022-11-28", **added,
     }
+    assert "Authorization" not in HEADERS  # what every request shares never holds the token
     ((_, kwargs),) = github.calls
     assert kwargs["allow_redirects"] is False
     # Nothing else is passed, so the TLS checks stay as aiohttp ships them: on.
@@ -231,6 +234,203 @@ def test_redirect_is_refused(client, fake_github, issue, status):
     response = client.post("/leads/sync")
     assert (response.status_code, response.json()) == (502, {"detail": "Could not fetch leads from GitHub."})
     assert len(github.calls) == 2 and client.get("/leads/").json() == []  # one request for each try, nothing stored
+
+
+# S4d: at most 1 MB of GitHub's answer is held in memory. An answer that declares more is refused unread; no other
+# declared length is believed, the bytes are counted as they arrive. Only an answer that calls itself JSON is read.
+ANSWER_LIMIT = 1_000_000
+ANSWER_TOO_LARGE = "GitHub answer is too large"
+NOT_JSON = "GitHub answer is not JSON"
+FLOOD = [b" " * 65_536] * 64  # 4 MB to whoever reads it all, 64 KiB here
+
+
+def refusal(github):
+    """The sentence GitHub's answer is refused with, and how many bytes of the answer were read."""
+    with pytest.raises(ProviderError) as raised:
+        asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    assert (type(raised.value), raised.value.__cause__) == (ProviderError, None)
+    return str(raised.value), github.content.handed_out
+
+
+@pytest.mark.parametrize("declared", ["1000001", "0001000001", "9" * 5000])  # the last is too long for `int()`
+def test_answer_that_declares_too_much_is_refused_unread(fake_github, issue, declared):
+    assert refusal(fake_github([issue(1)], headers={"Content-Length": declared})) == (ANSWER_TOO_LARGE, 0)
+
+
+# The last is seven digits that are not ASCII: a number to `str.isdigit`, and above the limit when compared as text.
+@pytest.mark.parametrize("declared", [None, "10", "0000000010", "1000000", "", "-1", "+1000001", "many", "\u0661" * 7])
+def test_answer_that_sends_too_much_is_refused_while_it_is_read(fake_github, declared):
+    github = fake_github(body=FLOOD, headers={"Content-Length": declared})
+    assert refusal(github) == (ANSWER_TOO_LARGE, ANSWER_LIMIT + 1)
+    assert github.content.largest_ask <= 2**18  # asked for more at once, aiohttp raises its own buffer limits
+
+
+@pytest.mark.parametrize("declares, read_when_over", [(False, ANSWER_LIMIT + 1), (True, 0)])
+def test_answer_limit_is_exact(fake_github, issue, declares, read_when_over):
+    def github(size):
+        body = json.dumps({"items": [issue(1)]}).encode().ljust(size)  # JSON allows spaces after the value
+        return fake_github(body=body, headers={"Content-Length": str(size) if declares else None})
+
+    at_limit = github(ANSWER_LIMIT)
+    assert len(asyncio.run(GitHubProvider().fetch_leads("fastapi"))) == 1
+    assert at_limit.content.handed_out == ANSWER_LIMIT
+    assert refusal(github(ANSWER_LIMIT + 1)) == (ANSWER_TOO_LARGE, read_when_over)
+
+
+def test_answer_that_arrives_in_pieces_is_put_together(fake_github, issue):
+    body = json.dumps({"items": [issue(1, title="Größe")]}, ensure_ascii=False).encode()
+    cut = body.index("ö".encode()) + 1  # between the two bytes of one character
+    fake_github(body=[body[:10], body[10:cut], body[cut:]])
+    (lead,) = asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    assert lead.title == "Größe"
+
+
+@pytest.mark.parametrize("content_type", ["application/json", "Application/JSON; charset=utf-8", "application/vnd.github+json"])
+def test_json_answer_is_read(fake_github, issue, content_type):
+    fake_github([issue(1)], headers={"Content-Type": content_type})
+    assert len(asyncio.run(GitHubProvider().fetch_leads("fastapi"))) == 1
+
+
+@pytest.mark.parametrize("content_type", ["text/html; charset=utf-8", "application/x-json", "xapplication/json", "", None])
+def test_answer_that_is_not_json_is_refused_unread(fake_github, issue, content_type):
+    assert refusal(fake_github([issue(1)], headers={"Content-Type": content_type})) == (NOT_JSON, 0)
+
+
+# S4f: an answer that cannot be parsed, or is not an object with a list of `items`, is refused with one fixed sentence.
+# The parser's own error holds the whole answer (`doc`, `object`), so it is the cause only; its text names a position.
+MALFORMED = "GitHub answer is malformed"
+MARKER = "kept-out-of-sight"
+
+
+@pytest.mark.parametrize("body, headers, sentence", [
+    (None, {"Content-Length": "1000001"}, ANSWER_TOO_LARGE),
+    (FLOOD, None, ANSWER_TOO_LARGE),
+    (None, {"Content-Type": "text/html"}, NOT_JSON),
+    (f'{{"items": [{{"title": "{MARKER}'.encode(), None, MALFORMED),
+    (f'{{"items": [], "note": "{MARKER} Größe"}}'.encode("latin-1"), None, MALFORMED),
+    (f'{{"items": [], "{MARKER}": {"9" * 5000}}}'.encode(), None, MALFORMED),
+    (f'{{"message": "{MARKER}"}}'.encode(), None, MALFORMED),
+], ids=["declared", "counted", "not json", "cut off", "not utf-8", "number too long", "no items"])
+def test_refused_answer_gets_the_fixed_502_and_nothing_is_stored(client, fake_github, issue, caplog, capsys, body, headers, sentence):
+    fake_github([issue(1)], body=body, headers=headers)
+    response = client.post("/leads/sync", params={"keyword": "fastapi"})
+    assert (response.status_code, response.json()) == (502, {"detail": "Could not fetch leads from GitHub."})
+    assert sentence in caplog.text
+    assert asyncio.run(auto_sync_github_gigs()) is None
+    printed = "".join(capsys.readouterr())
+    assert f"Background Task Failed: {sentence}\n" in printed
+    assert MARKER not in response.text + caplog.text + printed
+    assert client.get("/leads/").json() == []
+
+
+# The last is as deep as the size limit allows: a million levels fit no usual stack (about 130,000 fit 16 MB).
+@pytest.mark.parametrize("body, cause", [
+    (b"<html>Bad gateway</html>", json.JSONDecodeError),
+    (b'{"items": [{"title": "cut', json.JSONDecodeError),
+    (b"", json.JSONDecodeError),
+    ('{"items": [], "note": "Größe"}'.encode("latin-1"), UnicodeDecodeError),
+    (b'{"items": [], "total_count": ' + b"9" * 5000 + b"}", ValueError),
+    (b"[" * ANSWER_LIMIT, RecursionError),
+], ids=["not json", "cut off", "empty", "not utf-8", "number too long", "too deep"])
+def test_answer_that_cannot_be_parsed_gets_the_fixed_error(fake_github, body, cause):
+    fake_github(body=body)
+    with pytest.raises(ProviderError) as raised:
+        asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    assert (type(raised.value), raised.value.args, type(raised.value.__cause__)) == (ProviderError, (MALFORMED,), cause)
+
+
+@pytest.mark.parametrize("body", [
+    b"null", b"[]", b"7", b'"items"', b"{}",
+    b'{"items": null}', b'{"items": {}}', b'{"items": "none"}', b'{"items": 0}',
+])
+def test_answer_of_another_shape_gets_the_fixed_error(fake_github, body):
+    assert refusal(fake_github(body=body))[0] == MALFORMED
+
+
+@pytest.mark.parametrize("body, leads", [
+    (b'{"total_count": 1, "incomplete_results": false, "items": [%s]}', 1),
+    (b'{"items": []}', 0),
+    (b'\xef\xbb\xbf{"items": [%s]}', 1),
+], ids=["search answer", "no issues", "byte order mark"])
+def test_good_answer_still_passes(fake_github, issue, body, leads):
+    fake_github(body=body.replace(b"%s", json.dumps(issue(1)).encode()))
+    assert len(asyncio.run(GitHubProvider().fetch_leads("fastapi"))) == leads
+
+
+# S4c: an optional GITHUB_TOKEN raises GitHub's search limit. It is sent to GitHub's address only, shown nowhere,
+# and a value that is not plain token text is refused when the settings are built, without being repeated.
+def test_no_token_is_set_by_default_or_in_the_tests(defaults):
+    assert defaults.GITHUB_TOKEN.get_secret_value() == settings.GITHUB_TOKEN.get_secret_value() == ""
+
+
+@pytest.mark.parametrize("value", [TOKEN, f"  {TOKEN}\n", "x" * 255, "   "])
+def test_plain_token_is_taken_without_the_whitespace_around_it(monkeypatch, value):
+    monkeypatch.setenv("GITHUB_TOKEN", value)
+    assert Settings(_env_file=None).GITHUB_TOKEN.get_secret_value() == value.strip()
+
+
+def test_token_is_shown_nowhere_in_the_settings(monkeypatch):
+    monkeypatch.setenv("GITHUB_TOKEN", TOKEN)
+    loaded = Settings(_env_file=None)
+    assert loaded.GITHUB_TOKEN.get_secret_value() == TOKEN
+    assert TOKEN not in f"{loaded!r} {loaded} {loaded.model_dump()} {loaded.model_dump_json()}"
+
+
+@pytest.mark.parametrize("value", [
+    f"{TOKEN}\nX-Other: 1", f"{TOKEN} more", f'"{TOKEN}"', f"Bearer {TOKEN}", f"{TOKEN}é", f"{TOKEN}\x7f", TOKEN * 9,
+], ids=["line break", "space", "quotes", "bearer", "not ascii", "control character", "too long"])
+def test_token_that_is_not_plain_is_refused_and_not_repeated(value):
+    with pytest.raises(ValidationError) as raised:
+        Settings(_env_file=None, GITHUB_TOKEN=value)
+    shown = f"{raised.value} {raised.value!r} {raised.value.errors()} {raised.value.json()}"
+    assert "GITHUB_TOKEN may hold only" in shown and TOKEN not in shown
+
+
+def test_token_goes_to_github_only_and_follows_no_redirect(fake_github, monkeypatch):
+    monkeypatch.setattr(settings, "GITHUB_TOKEN", SecretStr(TOKEN))
+    github = fake_github(status=302, headers={"Location": f"https://{OUTSIDE}/search/issues"})
+    with pytest.raises(ProviderError, match="302"):
+        asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    assert [(url, kwargs["allow_redirects"]) for url, kwargs in github.calls] == [("https://api.github.com/search/issues", False)]
+
+
+# What aiohttp raises for an answer it will not take. It carries the request, and with it the token.
+GITHUB_URL = URL("https://api.github.com/search/issues")
+RESPONSE_ERROR = aiohttp.ClientResponseError(
+    aiohttp.RequestInfo(GITHUB_URL, "GET", CIMultiDictProxy(CIMultiDict(Authorization=f"Bearer {TOKEN}")), GITHUB_URL),
+    (), status=500, message="Server Error",
+)
+
+
+def test_response_error_shows_the_token_in_its_repr_only():
+    assert TOKEN in repr(RESPONSE_ERROR) and TOKEN not in str(RESPONSE_ERROR)
+
+
+@pytest.mark.parametrize("github, status", [
+    ({"error": asyncio.TimeoutError()}, 502),
+    ({"error": aiohttp.ClientConnectionError("Cannot connect")}, 502),
+    ({"body": [b'{"items": [', aiohttp.ClientPayloadError("ended early")]}, 502),
+    ({"error": RESPONSE_ERROR}, 502),
+    ({"error": RuntimeError("anything else")}, 502),
+    ({"status": 401}, 502),
+    ({"status": 403, "headers": {"X-RateLimit-Remaining": "0"}}, 429),
+    ({"status": 302, "headers": {"Location": f"https://{OUTSIDE}/search/issues"}}, 502),
+    ({"body": FLOOD}, 502),
+    ({"headers": {"Content-Type": "text/html"}}, 502),
+    ({"body": b"<html>Bad gateway</html>"}, 502),
+    ({"body": b"[]"}, 502),
+], ids=["timeout", "connection", "reading", "response error", "other error", "401", "rate limit", "redirect",
+        "too large", "not json", "unparsable", "other shape"])
+def test_token_is_in_no_error_answer_log_or_printed_line(client, fake_github, monkeypatch, caplog, capsys, github, status):
+    monkeypatch.setattr(settings, "GITHUB_TOKEN", SecretStr(TOKEN))
+    github = fake_github(**github)
+    with pytest.raises(Exception) as raised:
+        asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    response = client.post("/leads/sync")
+    assert response.status_code == status
+    assert asyncio.run(auto_sync_github_gigs()) is None
+    assert github.session_kwargs["headers"]["Authorization"] == f"Bearer {TOKEN}" and len(github.calls) == 3
+    assert TOKEN not in f"{raised.value} {raised.value!r} {response.text} {caplog.text} {''.join(capsys.readouterr())}"
 
 
 # S5: the scheduled job cannot hammer GitHub

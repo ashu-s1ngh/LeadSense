@@ -5,6 +5,7 @@ Q23: lead rows get their entrance class only on renders that bring fresh rows.
 Q24: placeholder rows during the first load only (behaviour was checked in Node).
 Q25: stat numbers count up in script, opt-in, with the duration and curve read from the CSS tokens (behaviour was checked in Node).
 Q26: the sync button shows work, then a tick that leaves by itself; the toast's curves are pinned (behaviour was checked in Node).
+Q26b: the refresh button's icon shows work exactly while a load is out, by a count; the button is never disabled (behaviour was checked in Node).
 Q27a: one keyboard focus ring for every focusable element, which no utility class can switch off.
 Q27b: enabled buttons press, stat cards lift where a pointer hovers; both opt-in, transform only, shadow fixed.
 Q27c: no Tailwind transition utility; links, buttons and fields fade their colours through one token-driven default.
@@ -12,6 +13,9 @@ Q30: the footer says "Loading" under the placeholders only, and the error row br
 Q34: an answer is stored only after it is known to be a list (behaviour was checked in Node).
 Q33: the table keeps the last good answer; the error row is only for a table that never had one (behaviour was checked in Node).
 Q35: what is stored can be shown: every element is checked before the answer is stored (behaviour was checked in Node).
+Q36: loads are numbered; one that is older than the answer on the screen changes nothing and says nothing, and the error row waits for the last
+     load out (behaviour was checked in Node).
+Q37: both requests run inside a time limit that covers the fetch and the body, and end on the failure path that exists (behaviour was checked in Node).
 """
 import re
 from pathlib import Path
@@ -176,8 +180,8 @@ def test_skeleton_is_for_the_first_load_only_and_every_way_out_removes_it():
     assert "const first = firstLoad;" in load and SCRIPT.count("firstLoad = false;") == 1
     # Success: the answer releases the placeholders, and the first rows swap in without the row entrance.
     assert re.search(r"skeletonShown = false;\n(\s*//.*\n)?\s*try \{ applyFilters\(!first\); \}", load)
-    # Failure: the error row replaces them even on a silent load. Meanwhile a filter change leaves them alone.
-    assert "if (!everLoaded) { setRows('<tr>" in load
+    # Failure: the error row replaces them even on a silent load, once no other load is out (Q36). Meanwhile a filter change leaves them alone.
+    assert "if (!everLoaded && loadsOut === 1) { setRows('<tr>" in load
     assert re.search(r"function renderTable\(enter = false\) \{\s*(//.*\n\s*)?if \(skeletonShown \|\| !everLoaded\) return;", SCRIPT)
 
 
@@ -248,6 +252,51 @@ def test_tick_follows_a_sync_that_worked_and_leaves_by_itself_after_the_hold_tok
     # No tick without a real hold time, and every sync ends with the button usable and its normal label.
     assert "if (!(hold > 0)) return;" in sync
     assert re.search(r"finally \{\s*button\.classList\.remove\('loading'\); button\.disabled = false; button\.querySelector\('span'\)\.textContent = 'Force sync now';", sync)
+
+
+# Q26b: the refresh button shows work while a load is out
+
+def touched(member):
+    """Ids of the elements whose `member` (a regex) the script uses; a variable counts through its one `const name = $('id');`."""
+    ids = set()
+    for target, name in re.findall(rf"(?:\$\('([\w-]+)'\)|\b(\w+))\.{member}", SCRIPT):
+        if name:
+            (target,) = set(re.findall(rf"const {name} = \$\('([\w-]+)'\);", SCRIPT))
+        ids.add(target)
+    return ids
+
+
+def test_every_element_the_script_marks_as_loading_holds_an_icon_that_shows_it():
+    marked = touched(r"classList\.(?:add|toggle)\('loading'")
+    assert {"refresh-button", "sync-button"} <= marked
+    # The finder sees every way the class is given: the script names it only in classList calls, and the markup never starts with it.
+    assert len(re.findall(r"classList\.\w+\('loading'", SCRIPT)) == SCRIPT.count("loading") and not re.search(r'class="[^"]*\bloading\b', PAGE)
+    for control in marked:
+        element = re.search(rf'<(\w+) id="{control}".*?</\1>', PAGE, re.S).group(0)
+        assert re.search(r'<svg class="(?:[^"]* )?sync-icon[ "]', element), control
+    # Nothing hides that icon on the refresh button: `.synced` goes on in showSynced only, which is called for the sync button only.
+    sync = SCRIPT[SCRIPT.index("async function forceSync("):]
+    assert len(re.findall(r"showSynced\(", SCRIPT)) == 2 and "const button = $('sync-button');" in sync and "showSynced(button);" in sync
+
+
+def test_refresh_button_is_never_disabled_so_a_keyboard_user_keeps_focus_on_it():
+    disabled = touched(r"disabled\s*=(?!=)")
+    assert "sync-button" in disabled and "refresh-button" not in disabled
+    assert not re.search(r"Attribute\('disabled'", SCRIPT)
+    assert not re.search(r"\bdisabled\b", re.search(r'<button id="refresh-button"[^>]*>', PAGE).group(0))
+
+
+def test_refresh_button_shows_work_through_one_switch_that_follows_the_count_of_loads_out():
+    switches = re.findall(r"\$\('refresh-button'\)\.classList\.\w+\(([^;]*)\);", SCRIPT)
+    assert len(switches) == 1 and "'loading'" in switches[0] and "loadsOut > 0" in switches[0]
+    track = re.search(r"function trackLoad\(change\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    assert switches[0] in track and track.index("loadsOut += change;") < track.index(switches[0])
+    assert re.findall(r"\bloadsOut\s*([-+*/]?=(?!=)|\+\+|--)\s*([^;]*);", SCRIPT) == [("=", "0"), ("+=", "change")]
+    # One step up before the try, with nothing waited for in between, and one step down in its finally: success and failure both give the step back.
+    load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
+    assert re.findall(r"trackLoad\(([^)]*)\)", SCRIPT) == ["change", "1", "-1"] and load.count("finally") == 1
+    assert re.search(r"trackLoad\(1\);\n\s*try \{", load) and "await" not in load[:load.index("trackLoad(1);")]
+    assert re.search(r"\} finally \{ trackLoad\(-1\); \}\n        \}\n", load)
 
 
 # Q27a: keyboard focus ring
@@ -388,7 +437,7 @@ def test_footer_says_loading_only_while_the_placeholders_are_up():
 def test_error_row_brings_its_own_footer_text_and_no_page_to_turn_to():
     load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
     # Inside the same condition as the error row: a refresh that fails keeps the old rows (Q33), so it keeps their count too.
-    assert re.search(r"if \(!everLoaded\) \{ setRows\('<tr>[^;]*'\); setFooter\('Could not load opportunities'\); \}", load)
+    assert re.search(r"if \(!everLoaded && loadsOut === 1\) \{ setRows\('<tr>[^;]*'\); setFooter\('Could not load opportunities'\); \}", load)
     footer = re.search(r"function setFooter\(text\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
     assert "$('pagination-info').textContent = text;" in footer and "$('prev-page').disabled = $('next-page').disabled = true;" in footer
     # Two callers and the definition; the only other writer of the footer is renderTable, with the count.
@@ -400,7 +449,8 @@ def test_error_row_brings_its_own_footer_text_and_no_page_to_turn_to():
 def test_an_answer_is_stored_only_after_it_is_known_to_be_a_list():
     load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
     attempt = load[load.index("try {"):load.index("} catch")]
-    assert re.search(r"const leads = await response\.json\(\);\n(\s*//.*\n)?\s*if \(!Array\.isArray\(leads\)\) throw new Error\([^;]*\);\n(.*\n)?\s*allLeads = leads;", attempt)
+    # Between the list check and the store sit the element check (Q35) and the way out for an answer older than the screen (Q36), nothing else.
+    assert re.search(r"const leads = await withTimeLimit\(LOAD_LIMIT_MS, async \(signal\) => \{\n.*\n.*\n\s*return response\.json\(\);\n\s*\}\);\n(\s*//.*\n)?\s*if \(!Array\.isArray\(leads\)\) throw new Error\([^;]*\);\n\s*if \(!leads\.every\(isLead\)\) throw [^\n]*\n\s*if \(mine < shownLoad\) return;\n\s*allLeads = leads;", attempt)
     assert load.count("response.json()") == 1
     # The start value and the checked answer: nothing else is ever put into the list the page filters.
     assert re.findall(r"\ballLeads\s*=(?!=)\s*([^;]*);", SCRIPT) == ["[]", "leads"]
@@ -412,9 +462,11 @@ def test_an_answer_counts_once_shown_and_only_its_own_attempt_takes_the_claim_ba
     assert re.findall(r"\beverLoaded\s*=(?!=)\s*([^;]*);", SCRIPT) == ["false", "true", "before"]
     load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
     # After the list check and the stats, which throw on a bad answer: read, claim, render, and the take-back if that render throws.
+    # The claim is the flag and the number of the load now on the screen (Q36): both are read, set and put back side by side.
     block = re.search(r"allLeads = leads;\n\s*renderStats\(\);\n(.*?)\n\s*\$\('last-updated'\)", load, re.S).group(1)
     code = " ".join(line.strip() for line in block.splitlines() if not line.strip().startswith("//"))
-    assert code == "const before = everLoaded; everLoaded = true; skeletonShown = false; try { applyFilters(!first); } catch (error) { everLoaded = before; throw error; }"
+    assert code == "const before = everLoaded; const shownBefore = shownLoad; everLoaded = true; shownLoad = mine; skeletonShown = false; try { applyFilters(!first); } catch (error) { everLoaded = before; shownLoad = shownBefore; throw error; }"
+    assert re.findall(r"\bshownLoad\s*=(?!=)\s*([^;]*);", SCRIPT) == ["0", "mine", "shownBefore"]
     # A value read before an await could be stale when it is put back, so the read sits after the last one.
     assert "await" not in code and "await" not in load[load.index("allLeads = leads;"):] and "everLoaded" not in load[:load.index("allLeads = leads;")]
 
@@ -423,7 +475,7 @@ def test_a_failed_load_writes_the_error_row_only_into_a_table_that_never_had_an_
     load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
     failure = load[load.index("} catch (error) {\n"):]  # the outer catch; the render's own one stays on its line
     # The toast keeps its own condition, so a refresh the user asked for still says that it failed.
-    assert re.search(r"if \(!everLoaded\) \{ setRows\('<tr>[^;]*Backend unavailable[^;]*'\); setFooter\([^;]*\); \}\n\s*if \(showError \|\| first\) showToast\(", failure)
+    assert re.search(r"if \(!everLoaded && loadsOut === 1\) \{ setRows\('<tr>[^;]*Backend unavailable[^;]*'\); setFooter\([^;]*\); \}\n\s*if \(showError \|\| first\) showToast\(", failure)
     assert [failure.count(call) for call in ("setRows(", "setFooter(", "showToast(", "last-updated")] == [1, 1, 1, 0]
     # Until then a filter or page change leaves that row alone; these are the only two places that ask.
     assert re.search(r"function renderTable\(enter = false\) \{\s*(//.*\n\s*)?if \(skeletonShown \|\| !everLoaded\) return;", SCRIPT)
@@ -434,7 +486,7 @@ def test_a_failed_load_writes_the_error_row_only_into_a_table_that_never_had_an_
 
 def test_every_element_is_checked_before_the_answer_is_stored():
     load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
-    assert re.search(r"const leads = await response\.json\(\);\n(\s*//.*\n)?\s*if \(!Array\.isArray\(leads\)\) throw new Error\([^;]*\);\n\s*if \(!leads\.every\(isLead\)\) throw new Error\([^;]*\);\n\s*allLeads = leads;\n\s*renderStats\(\);", load)
+    assert re.search(r"const leads = await withTimeLimit\(LOAD_LIMIT_MS, async \(signal\) => \{\n.*\n.*\n\s*return response\.json\(\);\n\s*\}\);\n(\s*//.*\n)?\s*if \(!Array\.isArray\(leads\)\) throw new Error\([^;]*\);\n\s*if \(!leads\.every\(isLead\)\) throw new Error\([^;]*\);\n\s*if \(mine < shownLoad\) return;\n\s*allLeads = leads;\n\s*renderStats\(\);", load)
     assert SCRIPT.count("function isLead(value) {") == 1 and SCRIPT.count("isLead") == 2
     is_lead = re.search(r"function isLead\(value\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
     assert "Object.prototype.toString.call(value) === '[object Object]'" in is_lead and "(!value.source || typeof value.source === 'string')" in is_lead
@@ -450,3 +502,68 @@ def test_tag_reader_gives_a_list_for_every_value():
     reader = re.search(r"function techStack\(lead\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
     assert "if (Array.isArray(lead.tech_stack)) return lead.tech_stack;" in reader and SCRIPT.count("JSON.parse(") == 1
     assert "return Array.isArray(parsed) ? parsed : [parsed]; } catch { return lead.tech_stack ? [lead.tech_stack] : []; }" in reader
+
+
+# Q36: the screen never goes back to an older request
+
+OLDER = "if (mine < shownLoad) return;"  # the one comparison: with the newest answer shown, not with the newest load started
+WRITES = re.compile(r"allLeads\s*=|renderStats\(|applyFilters\(|renderTable\(|setRows\(|setFooter\(|showToast\(|textContent|innerHTML")
+
+
+def test_each_load_takes_its_number_when_it_starts_before_anything_is_waited_for():
+    load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
+    assert re.findall(r"\bloadsStarted\b[^;]*;", SCRIPT) == ["loadsStarted = 0;", "loadsStarted;"] and SCRIPT.count("++loadsStarted") == 1
+    assert "await" not in load[:load.index("const mine = ++loadsStarted;")]
+    # The number is read where it was taken, in the two ways out and in the claim, and is never changed.
+    assert len(re.findall(r"\bmine\b", SCRIPT)) == 4 and load.count(OLDER) == 2 and load.count("shownLoad = mine;") == 1
+
+
+def test_a_load_older_than_the_answer_on_the_screen_changes_nothing_and_says_nothing():
+    load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
+    attempt, failure = load[load.index("try {"):load.index("} catch (error) {\n")], load[load.index("} catch (error) {\n"):load.index("} finally")]
+    # A good answer: every write of the attempt (store, stats, rows, time) sits behind the comparison; before it only the first load's placeholders go up.
+    assert attempt.count(OLDER) == 1 and WRITES.findall(attempt[:attempt.index(OLDER)]) == [] and "if (first) showSkeleton();" in attempt
+    assert len(WRITES.findall(attempt[attempt.index(OLDER):])) == 4
+    # A failure: the log line, then the comparison, then the error row and the toast.
+    assert re.search(r"\} catch \(error\) \{\n\s*console\.error\([^;]*\);\n\s*" + re.escape(OLDER) + r"\n", failure)
+    assert WRITES.findall(failure[:failure.index(OLDER)]) == [] and len(WRITES.findall(failure[failure.index(OLDER):])) == 3
+    # Both ways out are inside the try, so the load still ends in the finally and the count of loads out stays true (Q26b).
+    assert re.search(r"\} finally \{ trackLoad\(-1\); \}\n        \}\n", load) and (attempt + failure).count("return;") == 2
+
+
+def test_error_row_waits_for_the_last_load_out():
+    load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
+    failure = load[load.index("} catch (error) {\n"):]
+    # In the catch this load still counts as out, so "no other load out" is a count of one. The toast does not wait.
+    assert re.search(r"\n\s*if \(!everLoaded && loadsOut === 1\) \{ setRows\([^;]*\); setFooter\([^;]*\); \}\n\s*if \(showError \|\| first\) showToast\(", failure)
+    assert failure.index("loadsOut === 1") < failure.index("trackLoad(-1)") and len(re.findall(r"\bloadsOut\b", SCRIPT)) == 4
+
+
+# Q37: every request has a time limit
+
+def test_every_request_runs_inside_a_time_limit_with_its_signal_on_the_fetch_and_its_body_read_inside():
+    limited = re.findall(r"const (\w+) = await withTimeLimit\((\w+), async \(signal\) => \{\n(.*?)\n\s*\}\);\n", SCRIPT, re.S)
+    assert [(result, limit) for result, limit, _ in limited] == [("leads", "LOAD_LIMIT_MS"), ("added", "SYNC_LIMIT_MS")]
+    for _, _, work in limited:
+        lines = [line.strip() for line in work.splitlines()]
+        # The signal goes into the fetch, and the body is read before the work ends: a server that sends headers and then stalls is inside the limit too.
+        assert len(lines) == 3 and re.fullmatch(r"const response = await fetch\(`[^`]*`, \{ [^;]*, signal \}\);", lines[0])
+        assert re.fullmatch(r"if \(!response\.ok\) throw new Error\([^;]*\);", lines[1]) and lines[2] == "return response.json();"
+    # No request and no body read outside those two: the helper is named in its definition and at the two calls, nowhere else.
+    assert SCRIPT.count("fetch(") == 2 == SCRIPT.count(".json()") and SCRIPT.count("withTimeLimit(") == 3
+
+
+def test_time_limit_helper_aborts_by_a_timer_that_it_clears_however_the_work_ends():
+    helper = re.search(r"async function withTimeLimit\(ms, work\) \{\n(.*?)\n        \}", SCRIPT, re.S).group(1)
+    code = " ".join(line.strip() for line in helper.splitlines())
+    assert code == "const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), ms); try { return await work(controller.signal); } finally { clearTimeout(timer); }"
+    assert SCRIPT.count("new AbortController(") == 1 and SCRIPT.count(".abort(") == 1
+
+
+def test_both_limits_are_named_constants_and_a_sync_may_take_longer_than_a_load():
+    limits = dict(re.findall(r"const (\w+_LIMIT_MS) = (\d+);", SCRIPT))
+    assert limits == {"LOAD_LIMIT_MS": "10000", "SYNC_LIMIT_MS": "20000"} and int(limits["LOAD_LIMIT_MS"]) < int(limits["SYNC_LIMIT_MS"])
+    # Each name is read once, by its own request, and no bare number stands in for one.
+    assert all(len(re.findall(rf"\b{name}\b", SCRIPT)) == 2 for name in limits) and not re.search(r"withTimeLimit\(\d", SCRIPT)
+    load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
+    assert "withTimeLimit(LOAD_LIMIT_MS, " in load and "withTimeLimit(SYNC_LIMIT_MS, " in SCRIPT[SCRIPT.index("async function forceSync("):]

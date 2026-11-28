@@ -1,0 +1,80 @@
+# LeadSense: the owner's rules and preferences
+
+Every rule and preference the owner has given for this project, in one place. They hold for every session, every checkout and every agent. Where a rule had to be interpreted, the reading is written next to it. Dated history is in `PROJECT_JOURNAL.md`; open work is in `TODO_CHECKLIST.md`.
+
+Last updated: 2026-11-28 (session 9, checkout `leadsense-v2-alt`).
+
+How to keep this file: a new rule is added here in the same turn it is given, with its date. A rule the owner changes is rewritten in place, with the date of the change. Nothing is removed without the owner saying so.
+
+## 1. The four opening rules (given at the start of every checkout since 2026-11-27)
+
+1. **Tests and workspace.** Always write concise, offline tests with `pytest`. Mock every external network, API and hardware or I/O call. Keep `.venv` and `TMPDIR` strictly inside the repo root; read and create nothing outside it. Keep replies concise and offer no unsolicited future actions.
+2. **Living docs.** Keep `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md` and `PROJECT_WALKTHROUGH_AND_LESSONS.md` continuously updated in detail: architectural decisions, trade-offs, debugging steps and lessons learned, so that anyone can follow the whole project lifecycle and the builder's learning journey. Create them if they are missing.
+3. **Small steps.** Never attempt a large or multi-part task in a single turn. Break it into small, atomic subtasks, log them in `TODO_CHECKLIST.md`, and complete only the immediate scoped step.
+4. **Next steps at the end.** Whenever a reply promises or mentions a next task or follow-up step, it goes in its own clearly named section at the very end of the reply.
+
+The first turn in a new checkout is setup only: read the dependency files, build `.venv`, install the dependencies with `pytest`, read the three docs, inspect the code, edit no source file, and end the reply with a 3-bullet next-steps list.
+
+## 2. Tests
+
+- Concise, offline `pytest` tests. No real network, tokens, logins, microphones or other hardware: everything external is mocked (here: `aiohttp` against `api.github.com`).
+- Run the full suite after every code change.
+- Every new defence gets a mutation check: switch it off, see a test fail, switch it back on (agreed working method, 2026-11-27).
+
+## 3. Workspace
+
+- Work strictly inside the repo root. `.venv` lives there; `TMPDIR` is `.venv/tmp`. Scratch files go under `.venv/tmp/` only.
+- No tool that keeps a cache in the home folder (`uv`); `pip` runs with `--no-cache-dir` and `PIP_CONFIG_FILE=/dev/null`.
+- Other checkout folders are not read unless the owner asks.
+
+## 4. Replies
+
+- Concise explanations and short replies (restated 2026-11-26): under five bullets where possible.
+- No unsolicited offers or recommendations of what to do next. Recommendations are given when the owner asks for them, and are then written into the checklist as proposals; the owner picks.
+- Promises and next steps only in their own named section at the very end, and only when there really is one (2026-11-27). A promise is something the assistant has said it will do; the list of the agents' next tasks is information and is kept apart from it (2026-11-28).
+- Pending decisions are shown as one table: plain-word meaning, the options, and the recommended pick (2026-11-28). Not one question at a time.
+
+## 5. Size of the work
+
+- No heavy or long tasks in one go (2026-11-27). A task that is too long is split into smaller items in `TODO_CHECKLIST.md` first, and one is done per turn; the rest wait for later turns.
+- Checklist items are self-contained: why, files, steps, tests, done-when (2026-11-27).
+- Security is the top priority: security work comes first, every change is reviewed for its security impact, and the security phase stays at the top of the checklist (2026-11-27).
+
+## 6. Agents
+
+- Never more than two agents, ever: `backend` and `frontend` (2026-11-28). "Two" is a cap on the agents that exist, not on how many run at once.
+- The same two are reused for every later round; no new ones are started.
+- Each agent has a role and gets exactly one task at a time. A task that grows too large is split into smaller items in the todo list, and each agent takes one.
+- Roles in this checkout: `backend` owns `app/**`, `tests/conftest.py`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_sync.py`; `frontend` owns `frontend/index.html` and `tests/test_dashboard.py`. Neither edits the docs or runs a Git command that writes.
+- Announce first (2026-11-28, session 9): before the agents get anything, the owner is told which task each agent will get, every round. This is information, not a promise (made clear by the owner the same day): the named tasks are not owed, they are not counted when the owner asks about open promises, and they are listed under a heading that says "info", never under "Promises".
+- The agents get more work only when the owner asks ("continue", or by naming the tasks).
+- Every rule in this file is passed on to the agents in their briefs.
+
+## 7. History
+
+- Never rewrite the history or contaminate it (2026-11-28, said three times). Read as:
+  - no rewriting of Git history: no amend, rebase, reset, squash or force-push;
+  - no commit, stash or branch change unless the owner asks; commits are the owner's;
+  - nothing unrelated mixed into a change, no stray or scratch files in the repo;
+  - the journal and other records are append-only: new entries are added, old ones stay as written.
+
+## 8. Online lookups
+
+- Never pull AI model details or benchmarks of any kind off the internet (2026-11-28, said three times). This covers web search, web pages, docs sites and MCP lookups, for the main session and for every agent. Model choices are the owner's.
+- Other research (for example a library's official documentation) is done by the main session, never by the agents, who work offline; the source and date are written into the checklist item.
+
+## 9. Background work
+
+- Nothing is left running in the background (2026-11-28): no routine, monitor, server, background task or working agent after the work of a round is finished.
+- A routine is created only when the owner asks for one, and is kept easy to remove.
+
+## 10. Design and decisions
+
+- Design is delegated (2026-11-28): design questions are decided by the main session, the reason is written down, and tests are added where they help. Rights, publishing, commits and scope stay with the owner.
+- Anything that needs the owner's credentials, real hardware or personal details is parked without asking again until the owner brings it up.
+- Product decisions the owner has made are recorded in `TODO_CHECKLIST.md` (D1: a true 0 to 5 score; D2: an API key on write endpoints, but not yet; D3: dashboard CSS approach, still open).
+
+## 11. The docs
+
+- The three living docs stay at the repo root and are updated with every task, in as much relevant detail as possible (restated 2026-11-27).
+- This file was asked for on 2026-11-28 (session 9) as the fourth: the rules themselves, kept apart from the history.

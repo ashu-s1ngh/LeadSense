@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import socket
 import tempfile
@@ -19,6 +20,8 @@ os.environ["SCHEDULER_ENABLED"] = "true"
 os.environ["SYNC_INTERVAL_MINUTES"] = "60"
 os.environ["MAX_BODY_BYTES"] = "65536"
 os.environ["BODY_TIMEOUT_SECONDS"] = "30"
+# Empty beats a token in the developer's shell or `.env`: no test may send a real one.
+os.environ["GITHUB_TOKEN"] = ""
 
 import pytest
 from multidict import CIMultiDict
@@ -95,11 +98,39 @@ def issue():
     return make
 
 
-class FakeGitHub:
-    """Stands in for `aiohttp.ClientSession` and records how it was used."""
+class FakeBody:
+    """Stands in for `response.content`. Like the real one, a read may hand out less than was asked for: here
+    never more than half of the piece at hand, so a body of two bytes or more takes more than one read."""
 
-    def __init__(self, items, status, headers, error):
-        self.items, self.status, self.headers, self.error = items, status, CIMultiDict(headers or {}), error
+    def __init__(self, pieces):
+        self.pieces, self.pending = iter(pieces), b""
+        self.handed_out = self.largest_ask = 0
+
+    async def read(self, n):
+        assert n > 0, "the body must be read in pieces of a known size"
+        self.largest_ask = max(self.largest_ask, n)
+        self.pending = self.pending or next(self.pieces, b"")
+        if isinstance(self.pending, Exception):
+            raise self.pending
+        size = min(n, (len(self.pending) + 1) // 2)
+        piece, self.pending = self.pending[:size], self.pending[size:]
+        self.handed_out += len(piece)
+        return piece
+
+
+class FakeGitHub:
+    """Stands in for `aiohttp.ClientSession` and the response it gives, and records how it was used.
+    It has no `json()`: the body is only to be had through `content`."""
+
+    def __init__(self, items, status, headers, error, body):
+        self.items, self.status, self.error = items, status, error
+        # No length is declared unless a test declares one. A header given as None is left out.
+        headers = {"Content-Type": "application/json; charset=utf-8", **(headers or {})}
+        self.headers = CIMultiDict({name: value for name, value in headers.items() if value is not None})
+        if body is None:
+            body = json.dumps({"items": list(items)}).encode()
+        self.body = [body] if isinstance(body, bytes) else body
+        self.content = None  # the body of the latest request
         self.session_kwargs = None
         self.calls = []
 
@@ -117,16 +148,16 @@ class FakeGitHub:
         self.calls.append((url, kwargs))
         if self.error:
             raise self.error
+        self.content = FakeBody(self.body)
         return self
-
-    async def json(self):
-        return {"items": list(self.items)}
 
 
 @pytest.fixture
 def fake_github(monkeypatch):
-    def install(items=(), status=200, headers=None, error=None):
-        fake = FakeGitHub(items, status, headers, error)
+    """`body` is the bytes of the answer, or an iterable of its pieces; an exception among them is raised by the read."""
+
+    def install(items=(), status=200, headers=None, error=None, body=None):
+        fake = FakeGitHub(items, status, headers, error, body)
         monkeypatch.setattr("app.services.github.aiohttp.ClientSession", fake)
         return fake
 
