@@ -4,6 +4,28 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-28, session 5 (checkout `leadsense-core`): setup and read-only survey
+
+**Asked:** the four standing rules again (offline mocked tests with `.venv` and `TMPDIR` inside the repo; the three docs kept current; one small step per turn; next steps in their own closing section). Then: read the dependency files, build `.venv`, install the dependencies with `pytest`, read the three docs, inspect the code, change no source file, and end the reply with three next steps.
+
+**Where this checkout stands:** commit `787fe01` ("Sync LeadSense updates from leadsense-Base"), tree clean. That commit carries everything session 4 left uncommitted in `leadsense-base`: S7b (no user name or password in a lead URL), S38 (`aiohttp` 3.14.4), S7d (unknown fields refused) and the docs of the review and documentation passes. So for the first time since session 3 nothing is waiting in another folder.
+
+**Setup**
+- Dependency files: `requirements.txt` (UTF-16 LE with CRLF, 72 pins, read through `iconv`), `requirements-dev.txt` (UTF-8: the runtime file plus `pytest==9.2.0` and `httpx2==2.16.2`). No `pyproject.toml`, `setup.py` or `setup.cfg`.
+- `python3 -m venv .venv`, then `pip install -r requirements-dev.txt` with `TMPDIR=$PWD/.venv/tmp`, `PIP_CONFIG_FILE=/dev/null` and `PIP_NO_CACHE_DIR=1`, so no cache or temporary file lands outside the repo. Run in the background (several packages compile on Python 3.15.2); log in `.venv/tmp/pip-install.log`, exit 0.
+- `.venv/bin/python -m pytest`: **97 passed in 0.33 s**, no warnings. The number equals the one the docs name.
+
+**Survey (read only)**
+- Docs against code: `extra="forbid"` and both URL validators are in `app/schemas/lead.py`, `aiohttp==3.14.4` is pinned, `app/services/leads.py` is the single writer for the route and the job, `temp.py` is gone. The checklist's ticks were counted: 21 done, 73 open, as its header says.
+- Still as the open items describe: `/health` answers a fixed `not_connected` (B9), the job reports with `print` and its keyword is fixed to `fastapi` (B10), `created_at` uses a default computed once at import (B3), manual leads get no score (B6) and the score is a sum (B5), the GitHub client has no timeout or headers (S4), `leads` is imported twice in `app/main.py`.
+- `.gitignore` has no `.ink/` line; the five Ink worktrees under `.ink/worktrees.noindex/` are hidden only by `.git/info/exclude` (sub-point of B11, unchanged).
+
+**Order found in the checklist:** S7e and S7c each wait for a choice by the owner; S37 says S36 should come first or with it; S16 is marked "split when started". Nothing was started.
+
+**State:** no source file changed. Edited: this entry and the header lines of the other two docs. 97 tests pass. Docs edits uncommitted on top of `787fe01`.
+
+---
+
 ## 2026-11-28, session 4, sixth pass: check that nothing is left in the background; open promises checked
 
 **Asked:** close or delete any background task or automation that might be running; if any promise was made, go ahead with it.
