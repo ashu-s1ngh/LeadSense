@@ -1,12 +1,15 @@
 """One short test per defence. Each was checked by switching the defence off and seeing it fail."""
 import asyncio
 import json
+import re
 import selectors
 from pathlib import Path
 from types import SimpleNamespace
 
+import aiohttp
 import pytest
 from pydantic import ValidationError
+from uvicorn.main import main as uvicorn_command
 
 from datetime import datetime, timedelta
 
@@ -20,7 +23,7 @@ from app.db.session import engine
 from app.main import app, build_scheduler, hide_input_in_validation_errors
 from app.schemas.lead import TEXT_MAX_LENGTH, LeadResponse
 from app.services.automation import auto_sync_github_gigs
-from app.services.github import GitHubProvider
+from app.services.github import GitHubProvider, ProviderError, RateLimitError
 
 ALLOWED = settings.CORS_ORIGINS[0]
 EVIL = "https://evil.example"
@@ -146,6 +149,88 @@ def test_sync_accepts_plain_keywords(client, fake_github, keyword):
     github = fake_github()
     assert client.post("/leads/sync", params={"keyword": keyword}).status_code == 200
     assert github.calls[0][1]["params"]["q"] == f'"{keyword}" state:open type:issue'
+
+
+# S4a: GitHub gets ten seconds, not aiohttp's five minutes, and a network error leaves the client as a fixed sentence.
+# Its own text names the URL and the host; the job prints whatever text reaches it.
+OUTSIDE = "secret-host.example"
+REQUEST_FAILED = "GitHub request failed"
+
+
+@pytest.fixture(params=[
+    (asyncio.TimeoutError(OUTSIDE), "get"),
+    (aiohttp.ClientConnectionError(f"Cannot connect to host {OUTSIDE}:443"), "get"),
+    (aiohttp.ClientPayloadError(f"{OUTSIDE} ended the answer early"), "json"),
+], ids=["timeout", "connection", "reading"])
+def broken_github(fake_github, request):
+    error, raised_by = request.param
+
+    async def json():
+        raise error
+
+    github = fake_github(error=error if raised_by == "get" else None)
+    if raised_by == "json":
+        github.json = json
+    return github, error
+
+
+def test_github_session_has_a_ten_second_limit(fake_github):
+    github = fake_github()
+    asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    assert github.session_kwargs["timeout"] == aiohttp.ClientTimeout(total=10)
+
+
+def test_network_error_becomes_a_fixed_provider_error(broken_github):
+    github, error = broken_github
+    with pytest.raises(ProviderError) as raised:
+        asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    assert (type(raised.value), raised.value.args, raised.value.__cause__) == (ProviderError, (REQUEST_FAILED,), error)
+    assert len(github.calls) == 1
+
+
+def test_network_error_text_reaches_the_log_only(client, broken_github, caplog, capsys):
+    response = client.post("/leads/sync")
+    assert (response.status_code, response.json()) == (502, {"detail": "Could not fetch leads from GitHub."})
+    assert OUTSIDE in caplog.text  # the cause is logged with the fixed sentence
+    assert asyncio.run(auto_sync_github_gigs()) is None
+    assert OUTSIDE not in "".join(capsys.readouterr())
+    assert len(broken_github[0].calls) == 2 and client.get("/leads/").json() == []
+
+
+@pytest.mark.parametrize("status, error, message", [
+    (500, ProviderError, "Failed to fetch leads from GitHub: 500"),
+    (429, RateLimitError, "GitHub rate limit reached: 429"),
+])
+def test_github_refusals_are_not_wrapped_again(fake_github, status, error, message):
+    fake_github(status=status)
+    with pytest.raises(ProviderError) as raised:
+        asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    assert (type(raised.value), str(raised.value), raised.value.__cause__) == (error, message, None)
+
+
+# S4b: the request says who asks and which API version it wants, and no redirect is followed: an answer comes from
+# the address in the code or it is refused.
+def test_github_request_names_itself_and_follows_no_redirect(fake_github):
+    github = fake_github()
+    asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    assert github.session_kwargs["headers"] == {
+        "Accept": "application/vnd.github+json", "User-Agent": "LeadSense", "X-GitHub-Api-Version": "2022-11-28",
+    }
+    ((_, kwargs),) = github.calls
+    assert kwargs["allow_redirects"] is False
+    # Nothing else is passed, so the TLS checks stay as aiohttp ships them: on.
+    assert (set(github.session_kwargs), set(kwargs)) == ({"timeout", "headers"}, {"params", "allow_redirects"})
+
+
+@pytest.mark.parametrize("status", [301, 302, 307])
+def test_redirect_is_refused(client, fake_github, issue, status):
+    github = fake_github([issue(1)], status=status, headers={"Location": f"https://{OUTSIDE}/search/issues"})
+    with pytest.raises(ProviderError) as raised:
+        asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    assert (type(raised.value), str(raised.value)) == (ProviderError, f"Failed to fetch leads from GitHub: {status}")
+    response = client.post("/leads/sync")
+    assert (response.status_code, response.json()) == (502, {"detail": "Could not fetch leads from GitHub."})
+    assert len(github.calls) == 2 and client.get("/leads/").json() == []  # one request for each try, nothing stored
 
 
 # S5: the scheduled job cannot hammer GitHub
@@ -653,9 +738,9 @@ def test_limit_passed_after_the_answer_began_cannot_become_a_413(catches, messag
     (pieces(2 * LIMIT), {}, 413, True),  # counted too large
     (pieces(100), {}, 200, False),
     ([b"{}"], {}, 422, False),
-    (pieces(100), {"Origin": EVIL}, 403, False),
+    (pieces(100), {"Origin": EVIL}, 403, True),  # S16h, below
 ])
-def test_only_the_413_closes_the_connection(client, body, headers, status, closes):
+def test_only_the_413_and_the_foreign_403_close_the_connection(client, body, headers, status, closes):
     answer = call_app(body, headers)
     assert (answer.status, answer.headers.get(b"connection")) == (status, b"close" if closes else None)
 
@@ -760,3 +845,42 @@ def test_answer_after_part_of_the_body_closes_with_one_header(own):
 
     answer = call_app(SMALL, target=BodyLimitMiddleware(reads_one_piece))
     assert (answer.status, answer.asked, answer.connection) == (200, 1, CLOSE)
+
+
+# S16h: the 403 for another site's write is given outside the layer that closes for an unread body, so it closes
+# the connection itself. That site's page can make the browser send a body of any length behind the request.
+@pytest.mark.parametrize("method, headers, body", [
+    ("POST", CHUNKED, pieces(2 * LIMIT)),
+    ("POST", {"Content-Length": "100"}, pieces(100)),
+    ("POST", {"Content-Length": str(LIMIT + 1)}, []),  # the 403 comes before the 413
+    ("POST", {}, []),  # no body: closed all the same, a refused origin gains nothing from a kept connection
+    ("DELETE", {}, []),
+])
+def test_refused_foreign_write_closes_the_connection_and_reads_nothing(client, method, headers, body):
+    answer = call_app(body, {"Origin": EVIL, **headers}, method=method)
+    assert (answer.status, answer.asked, answer.connection) == (403, 0, CLOSE)
+    assert client.get("/leads/").json() == []
+
+
+@pytest.mark.parametrize("method, origin, body", [
+    ("POST", ALLOWED, pieces(100)),
+    ("GET", ALLOWED, []),
+    ("GET", EVIL, []),  # a safe method is not refused
+])
+def test_allowed_origin_and_safe_methods_keep_their_connection(client, method, origin, body):
+    answer = call_app(body, {"Origin": origin}, method=method)
+    assert (answer.status, answer.asked, answer.connection) == (200, len(body), [])
+
+
+# S16g, S17: neither the app nor uvicorn ends a connection that is slow before the body, and the API has no login.
+# How the server is run decides both, so the README's run advice is checked, and it may name only options uvicorn has.
+def test_readme_run_advice_names_only_real_uvicorn_options():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    run_section = readme.split("### 3. Run the API Engine")[1].split("\n##")[0]
+    commands = [line for line in readme.splitlines() if line.strip().startswith("uvicorn ")]
+    named = set(re.findall(r"--[a-z][a-z0-9-]*", "\n".join([run_section, *commands])))
+    real = {name for option in uvicorn_command.params for name in (*option.opts, *option.secondary_opts)}
+    assert named - real == set()
+    assert {"--reload", "--host", "--limit-concurrency"} <= named
+    assert "127.0.0.1" in run_section and "reverse proxy" in run_section
+    assert "0.0.0.0" in run_section and not any("0.0.0.0" in command for command in commands)

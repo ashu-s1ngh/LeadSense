@@ -56,7 +56,9 @@ async def reject_foreign_origin_writes(request: Request, call_next):
     # CORS only hides the answer from other sites; the browser still sends the request.
     origin = request.headers.get("origin")
     if request.method not in SAFE_METHODS and origin is not None and origin.lower() not in settings.CORS_ORIGINS:
-        return JSONResponse(status_code=403, content={"detail": "Origin not allowed"})
+        # This answer never reaches the body-limit layer, and that site's page may still be sending a body:
+        # left open, the server would take in the rest of it, however long.
+        return JSONResponse(status_code=403, content={"detail": "Origin not allowed"}, headers={"Connection": "close"})
     return await call_next(request)
 
 # Error types whose message is a fixed sentence or holds only our own limits. Any other type gets a fixed

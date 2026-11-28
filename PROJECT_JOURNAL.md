@@ -4,6 +4,243 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-28, session 8, ninth pass: open promises checked again, none
+
+**Asked:** "any promises left?"
+
+**Answer:** none. Nothing was promised in the seventh or eighth pass (a check of promises, then the deletion of the hourly routine), and the three promises made before that were kept in their own passes. Nothing is scheduled, nothing is running, both agents are idle. No file changed except this entry; 259 tests pass at the last run, counts 47 done and 79 open.
+
+---
+
+## 2026-11-28, session 8, eighth pass: the hourly routine deleted; nothing left in the background
+
+**Asked:** "close or delete any background tasks or automations that might be there or running in the background, i dont want anything in the background".
+
+**Checked one by one, and what was done**
+- Routines: one in the whole account, the hourly check of the fifth pass (id `aa07764702285bfc15e11d39625c0a44`). **Deleted.** A second listing of the account shows none. It had run twice, at 12:02 by hand and at 12:07 by itself, both green; its two lines are in `.venv/tmp/hourly-checks.log`.
+- Background shell tasks and monitors of this conversation: none.
+- Agents: `backend` and `frontend` both finished their last task and are idle. An idle agent is a saved conversation, not a process; nothing of theirs runs. They were not removed, since the owner asked for these two to be reused.
+- Processes of this repo: none. No `uvicorn`, no dashboard server, no Node check, nothing listening on ports 8000 or 5500.
+- Seen and left alone: one `pytest` process on the machine started with the system Python, not this repo's `.venv`. It is another project's and not this conversation's to stop.
+
+**What this changes in the docs:** the checklist and the walkthrough no longer say that a routine runs; the commands for the same check by hand stay. The fifth-pass entry below stays as written: it records what was set up at the time.
+
+**State:** no source file changed. 259 tests pass; counts 47 done, 79 open. Nothing is scheduled and nothing is running.
+
+---
+
+## 2026-11-28, session 8, seventh pass: open promises checked, none found
+
+**Asked:** "any promises left? if yes then go ahead with them".
+
+**Checked, reply by reply**
+- Passes three, four and six each ended with one promise under "Promises": read both diffs, re-run the suite and the mutations, update the three docs once both agents had reported. Each was kept in the same pass; the entries below show the runs and the docs.
+- The follow-up rounds on Q33 and Q35 were part of those items and are finished; no version of either is waiting for a decision.
+- The "Not checked by anyone" lines (a real browser, a real server, a real request to GitHub) are records on Q15, not undertakings. The open items named as "next" in the checklist (S4d, S4c, S4e, Q26b, Q31, Q32, Q12, Q28) are the order of work, not promises; none was started.
+- The hourly check is a standing routine the owner asked for, not a promise. It goes on and is quiet while green.
+
+**State:** nothing to do, nothing started, no file changed except this entry. Both agents idle, no process of this repo running (one `pytest` seen on the machine names a test file this repo does not have, so it belongs to another project and was left alone). 259 tests pass; counts 47 done, 79 open.
+
+---
+
+## 2026-11-28, session 8, sixth pass: the same two agents: S4b (the GitHub request names itself and follows no redirect) and Q35 (what is stored can be shown), the second in three steps
+
+**Asked:** "continue".
+
+**Before the briefs**
+- S4b needs the text of GitHub's API version, and agents have no network. The main session read GitHub's page "API Versions" (docs.github.com): supported are `2026-03-10` and `2022-11-28` (until 2028-03-10); no header means `2022-11-28`; an unsupported version gets 410. Decision: pin `2022-11-28`, the version the code already gets. This lookup is documentation of an API the code calls; it is not the kind the owner has ruled out (AI model details, benchmarks).
+- Q35 had its choice written on the item in the fourth pass: check the elements before storing.
+- The hourly routine ran at 12:07 and was green; it wrote its log line and nothing else. Both briefs told the agents about it and to keep mutations on a copy.
+
+**Backend, S4b**
+- `HEADERS` with exactly three entries on the session, `allow_redirects=False` on the `get`. Two tests (4 cases); the whole headers dict and the exact argument names are pinned. Six mutations.
+- A 3xx and a 410 leave as a plain `ProviderError` through the branch that was already there. New item S4e: move to a newer version before 2028-03-10.
+
+**Frontend, Q35: three steps**
+1. As briefed ("as loose as the readers allow"): the agent listed, field by field, what makes a reader throw, and built `isLead` on "converts to text without throwing". It stopped at a lead with a score of `'high'`: no throw, counted, never drawn, average "NaN".
+2. The main session changed the bar from "does not throw" to "can be shown": a finite score, and printed fields that are text, numbers or booleans, as a list of allowed kinds. The agent built it, ran 3,000 random leads and stopped at the 24 no filter drew: all had negative scores.
+3. The score must be 0 or more. 5,000 random leads, 154 pass, all are drawn under "All scores", none fires Q33's take-back.
+- `techStack` now always returns a list. Two new tests; one changed pin (the Q34 pattern), one changed scratch scenario (`run_q33.js`), both reported.
+
+**How it was checked by the main session**
+- Both diffs read; `isLead` read against `scoreOf` and `techStack` for a null element, an object as `tech_stack` and a number as `tech_stack`.
+- `.venv/bin/python -m pytest`: **259 passed**, also with `-X dev -W error` (199 security, 40 dashboard, 10 smoke, 10 sync). Node: 17/17, 50/50, 33/33, 121/121.
+- Mutations repeated on the copies: `allow_redirects=False` removed (1 failed); the element check removed (1 pytest test fails, Node 43/121).
+- Processes: none left.
+
+**Decisions and trade-offs**
+- Pin the API version already in use; a newer one is a separate item with a date.
+- Refuse the whole answer for one bad element. Right only because the API never sends one; written down so the choice is looked at again if a second source of leads ever feeds the page.
+- A negative score is refused at the door; the filter was not changed to mean "no minimum".
+- A stricter, readable rule over the loosest exact one: "text, a number or a boolean" in place of "converts without throwing".
+
+**Not checked by anyone:** a real request with the three headers (GitHub accepting `User-Agent: LeadSense`), a real browser (Q15).
+
+**State:** S4b and Q35 ticked, S4e added. Counts 47 done, 79 open (35 security, 1 harness, 11 bugs, 26 quality, 6 features). Modified and uncommitted on top of `d3f949a`: `README.md`, `app/main.py`, `app/services/github.py`, `frontend/index.html`, `tests/test_dashboard.py`, `tests/test_security.py` and the three docs. New scratch in `.venv/tmp/`: `dash/run_q35.js`, `mut/s4b/`, `mut/q35/`, docs script `docs_s8_p6.py`. The hourly routine goes on.
+
+---
+
+## 2026-11-28, session 8, fifth pass: an hourly check of the tests, set up at the owner's request; first run done by hand
+
+**Asked:** "run a timed automation on 1 hour interval for the tests and all, run one rn".
+
+**The run now (12:02 PST, commit `d3f949a` plus the uncommitted work of this session):** `.venv/bin/python -m pytest` 253 passed; the same with `-X dev -W error` 253 passed; Node checks `run_q30.js` 17/17, `run_q33.js` 50/50, `run_q34.js` 33/33. Nothing failed, nothing was changed.
+
+**The routine**
+- A routine in this chat, id `aa07764702285bfc15e11d39625c0a44`, at minute 7 of every hour (Pacific time); first run 12:07. Minute 7 and not 0, so it does not start on the hour with everyone else's.
+- Each run does what the run above did: the full suite, the suite again with warnings as errors, and every `run_*.js` under `.venv/tmp/dash/`. It writes one line to `.venv/tmp/hourly-checks.log` (inside the repo, ignored by Git).
+- It is a check and nothing else: no edits, no fixes, no agents, no network, no Git writes. "The tests and all" was read as the suite plus the other checks that exist, not as permission to change anything.
+- Quiet when green. It sends a message and adds a journal entry only when something fails, cannot run, or the number of passed tests drops. Twenty-four "all passed" entries a day would bury this journal, so green runs go to the log file only.
+- Lifetime: Ink keeps a routine going while the owner uses this chat and stops it after about a week without use. It can be renewed or deleted by its id.
+
+**Trade-offs**
+- The owner said earlier that nothing should be left in the background; this routine is the exception the owner asked for, and it is the only one. Between runs nothing is running.
+- The Node checks are scratch files. If `.venv/` is rebuilt they are gone; the routine then logs them as missing and does not count that as a failure (keeping them in the repo is still the open question on Q10).
+- A run that starts while the two agents are in the middle of an edit can see a red test that is not a real fault. If that happens the message will say which test, and the next run will show whether it was real.
+
+**State:** no file of the project changed except this entry and one line each in the other two docs. 253 tests pass. Counts unchanged: 45 done, 80 open.
+
+---
+
+## 2026-11-28, session 8, fourth pass: S4 split into four; the same two agents: S4a (a 10 s limit and a fixed error for the GitHub request) and Q33 (the table shows the last good answer), the second in three steps
+
+**Asked:** "continue and keep the docs updated. also fulfil any promises left".
+
+**Promises:** none was open. The one made in the third pass (read the diffs, re-run the suite and the mutations, update the docs once both agents report) was kept in that pass. The same promise was made again for this round, under "Promises" in the reply, and is kept by this entry.
+
+**Split before starting**
+- "Next in order" named S4 with the note "to be split when it starts". It held four jobs in one file, so it became S4a (timeout and error wrapping), S4b (request headers, no redirects), S4c (optional token), S4d (cap on the answer's size). The original item's text and notes stay under S4a. Only S4a was assigned.
+- For the frontend, Q33 offered two options. Design is left to the main session, so the brief carried one rule in their place: the table always shows the last good answer; only when there has never been one does it show the error row.
+
+**Backend, S4a**
+- `app/services/github.py`: `TIMEOUT_SECONDS = 10` on the session; a timeout or any aiohttp error becomes `ProviderError("GitHub request failed")` with the original as its cause. The route and the job were not touched: the route already answers a fixed 502 and logs the error, and the job's `print` now shows only the fixed sentence.
+- The agent found that the total timeout raises `asyncio.TimeoutError`, which is not a `ClientError`, and caught both. It also read what the installed aiohttp raises for answers that are not proper JSON; the ones that are not `ClientError` stay unwrapped and are written into S4d.
+- Tests: 4 new (9 cases) in `tests/test_security.py` with the fixture `broken_github`. No existing expectation changed. 5 mutations.
+
+**Frontend, Q33: three steps**
+1. As briefed: state `everLoaded`, the gate in `renderTable`, the error row only `if (!everLoaded)`. The agent reported it green and stopped at one false case it had run: a first answer that the stats accept but the table cannot draw left the placeholders up for good, because `everLoaded` is set before the render it lets through.
+2. The main session decided: remember the value at the start of the attempt, put it back in the `catch`. The agent built it, kept everything green, and stopped again with a new false case run in Node: a refresh started while the first load is out saves "nothing loaded"; the first load succeeds and shows 20 rows; the refresh fails and puts the stale value back; the error row replaces good rows. It proposed the cure: take the claim back only in the attempt that made it, in a block that does not wait.
+3. That version: `const before = everLoaded; everLoaded = true; skeletonShown = false; try { applyFilters(!first); } catch (error) { everLoaded = before; throw error; }`. All listed cases hold, and both orders of two loads at once. No false case found.
+- The mistake in step 2 was the main session's, not the agent's. It is in the walkthrough as a lesson.
+- Existing expectations changed on purpose and reported each time: pins in the Q24 and Q30 tests, two checks in `run_q30.js`, four in `run_q34.js` (a failed refresh no longer shows the error row).
+
+**How it was checked by the main session**
+- Both diffs read; the final `loadLeads` read whole. `git diff -w` on `app/services/github.py` shows only the new lines.
+- `.venv/bin/python -m pytest`: **253 passed**, also with `-X dev -W error` (195 security, 38 dashboard, 10 smoke, 10 sync). Node: `run_q30.js` 17/17, `run_q33.js` 50/50, `run_q34.js` 33/33.
+- Mutations repeated on the copies: no timeout argument (1 failed), no wrapping (6 failed), take-back removed (the four undrawable-first-answer checks fail in Node, 46/50).
+- Processes: none left. The agents ran in the background of three turns in all; each report started the next turn.
+
+**Decisions and trade-offs**
+- Last good answer over error row: old leads stay readable while the backend is down; the price is one more piece of state and the question "when is an answer good", answered as "once shown".
+- Timeout as a constant, 10 s total. A fixed message with the cause chained: the log keeps the detail, nothing outside sees it.
+- Q35 will check list elements before storing; putting the old lists back on failure was considered and dropped (it catches only what the first page draws).
+
+**Not checked by anyone:** a real browser, a real GitHub that stalls (Q15). The 10 s is pinned as an argument; that aiohttp honours it is taken from aiohttp.
+
+**State:** S4a and Q33 ticked; S4b, S4c, S4d new. Counts 45 done, 80 open (35 security, 1 harness, 11 bugs, 27 quality, 6 features). Modified and uncommitted on top of `d3f949a`: `README.md`, `app/main.py`, `app/services/github.py`, `frontend/index.html`, `tests/test_dashboard.py`, `tests/test_security.py` and the three docs. New scratch in `.venv/tmp/`: `dash/run_q33.js`, `mut/s4a/`, `mut/q33/`, docs scripts `docs_s8_p4a.py` and `docs_s8_p4b.py`.
+
+---
+
+## 2026-11-28, session 8, third pass: two rules kept as preferences; the same two agents: S16g (run advice in the README) and Q34 (a non-list answer is refused before it is stored)
+
+**Asked:** "continue and keep the docs updated, also keep this in preferences that never pull any ai model details or any kind of benchmarks off the internet, also never change the history or contaminate it".
+
+**The two rules**
+- Both were already in the assistant's standing preferences from earlier projects; they are now marked as said again here, and both stand under "Standing rules" at the top of `TODO_CHECKLIST.md`, together with the two-agent rule of the second pass.
+- How "history" is read, since the owner did not say which: Git history is not rewritten (no amend, rebase, reset, force-push); no commit, stash or branch change unless the owner asks; nothing unrelated is mixed into a change; journal entries are only added, old ones stay as written (which is why older entries still name a test that has since been renamed).
+- Both rules went into both agent briefs again, in full.
+
+**How the round ran**
+- No new agent. `backend` and `frontend` each got one message with one item. A message to an existing agent runs it in the background, so the turn ended while they worked and their reports started the next turns; the reply said so under "Promises". Nothing was running once both had reported.
+- Items: "Next in order" named S16g for the backend. For the frontend Q34 was taken before Q33 because it needs no choice and Q33's answer depends on what Q34 leaves behind.
+
+**Backend, S16g**
+- Six lines in the README's run section: keep the default `127.0.0.1`, do not pass `--host 0.0.0.0`, add `--limit-concurrency 20`, put a reverse proxy in front of anything reachable from another machine. For this item the agent's files were that README section and one test; nothing under `app/` changed.
+- The item's own description of `--limit-concurrency` was wrong, and the agent found it by reading the installed uvicorn before writing: the limit is checked when a request's headers are complete and counts open connections, so held connections are never refused or closed and count against everyone else. The README describes what the code does. A no-socket probe with limit 3 showed the same for both HTTP classes.
+- Test: `test_readme_run_advice_names_only_real_uvicorn_options`. This also completes the README half of S17 (noted there).
+
+**Frontend, Q34**
+- `loadLeads` reads the answer into `leads`, throws if it is not an array, and only then assigns `allLeads`. Test `test_an_answer_is_stored_only_after_it_is_known_to_be_a_list`; Node check `run_q34.js`, 33 of 33; `run_q30.js` still 17 of 17.
+- The agent corrected the item (a page turn never threw), described for Q33 what a filter change shows after a bad answer, and found the next gap: a list with a bad element (`[null]`, a `tech_stack` that is not a list) still breaks later filter changes. That is the new item Q35.
+
+**How it was checked by the main session**
+- Both diffs read. The quoted lines of `h11_impl.py` (227 to 235) read against the README sentence: they agree.
+- `.venv/bin/python -m pytest`: **242 passed**, also with `-X dev -W error` (186 security, 36 dashboard, 10 smoke, 10 sync). Both Node checks re-run.
+- Two mutations repeated on the copies: a misspelt flag in the README (the README test fails) and the list check removed (1 pytest test fails, Node 13 of 33). The limit probe re-run in its copy: 4 passed.
+- Processes: none left.
+
+**Decisions and trade-offs**
+- `--limit-concurrency 20` is advice with a price, and the README names it: while held connections fill the limit, the dashboard is turned away too. Kept because on `127.0.0.1` only local programs can hold connections, and because the alternative for a reachable API is the proxy, which the same section asks for.
+- The proxy sentence is a requirement ("a proxy with time limits for both"), not a claim about any product: nothing could be looked up, and nothing was.
+- Q34 does not check list elements. Doing so needs a choice (refuse the answer or drop the element), so it became Q35 instead of growing this item.
+
+**Not checked by anyone:** a real server started with the advised options, a real proxy, a real browser (Q15).
+
+**State:** S16g and Q34 ticked, Q35 added. Counts 43 done, 79 open (33 security, 1 harness, 11 bugs, 28 quality, 6 features). Modified and uncommitted on top of `d3f949a`: `README.md`, `app/main.py`, `frontend/index.html`, `tests/test_dashboard.py`, `tests/test_security.py` and the three docs. New scratch in `.venv/tmp/`: `dash/run_q34.js`, `mut/s16g/` (with `tests/test_probe_limit.py`), `mut/q34/`, docs script `docs_s8_p3.py`.
+
+---
+
+## 2026-11-28, session 8, second pass: two agents, one item each: S16h (the foreign-origin 403 closes the connection) and Q30 (the footer says what the table shows)
+
+**Asked:** "start two agents, one for frontend and one for backend and assign each one roles and tasks, they should not do more than one task each at a time. don't open more than two agents ever, reuse these two. if a task is too long split them into smaller ones and add them to the todo list and do only one task at a time".
+
+**How it was set up**
+- Exactly two agents were started, named `backend` and `frontend`. They are the only two of this conversation; later work goes to the same two by message.
+- Roles: `backend` owns `app/**` and the backend test files; `frontend` owns `frontend/index.html` and `tests/test_dashboard.py`. Neither edits the three docs or the README, neither writes to Git, neither uses the network, both keep scratch under `.venv/tmp/` and leave nothing running. Each brief carried the owner's rules (inside the repo, `TMPDIR`, offline tests, no AI model details or benchmarks from online, history untouched) and the instruction to stop and propose a split if the item grows.
+- Items were chosen before the briefs, after reading the code they touch: S16h for the backend (the first open security item that waits for nobody) and Q30 for the frontend (the smallest follow-up of a finished dashboard item; Q28, the next motion item, is larger and was left). Neither needed splitting; what the agents found beside their items became Q33 and Q34 and notes on Q10 and Q31.
+- Both ran in the foreground of one turn, at the same time, so nothing was left running when the turn ended.
+
+**Backend, S16h**
+- `reject_foreign_origin_writes` in `app/main.py` now answers its 403 with `Connection: close`. This answer is made outside `BodyLimitMiddleware`, so the closing rule of S16f never saw it; another site's page could make a browser send a body of any length behind the refused request, and the server would take it in.
+- Tests: `test_refused_foreign_write_closes_the_connection_and_reads_nothing` (5 cases) and `test_allowed_origin_and_safe_methods_keep_their_connection` (3 cases). One existing expectation changed and was reported: the 403 row of `test_only_the_413_closes_the_connection` expects the header now, and the test is called `test_only_the_413_and_the_foreign_403_close_the_connection`.
+- The item's last line asked for a check without a socket. The probe of S16d was gone with the old folder, so the agent wrote one again (in the copy only): both of uvicorn's HTTP classes, a foreign POST, then 160 pieces of 64 KB. Before the fix: 403, transport open, about 10.5 MB taken in and thrown away, keep-alive timer cancelled by the first piece. After: transport closed when the answer completes, nothing more taken in.
+
+**Frontend, Q30**
+- New `setFooter(text)` in `frontend/index.html`; `showSkeleton()` sets "Loading opportunities…", the error path sets "Could not load opportunities" next to the error row. The helper also switches the two page buttons off: the agent found them enabled under the placeholders and after a failed first load.
+- A silent refresh that fails keeps rows, count and buttons; a refresh the user asked for that fails shows the error row and its footer.
+- Tests: two text tests in `tests/test_dashboard.py`; Node check `.venv/tmp/dash/run_q30.js`, 17 of 17.
+
+**How it was checked by the main session**
+- Both diffs read line by line: `app/main.py` +3 −1, `tests/test_security.py` +27 −2, `frontend/index.html` +8 −1, `tests/test_dashboard.py` +19.
+- `.venv/bin/python -m pytest`: **240 passed**, also with `-X dev -W error` (185 security, 35 dashboard, 10 smoke, 10 sync). The Node check re-run: 17 of 17.
+- One mutation repeated by hand on the copy: header removed from the 403, 6 failed (the changed row and the 5 new refused-write cases), the probe file still green because it sets the header itself for its before and after runs.
+- Processes: none left (`pgrep` for `uvicorn`, `pytest`, the Node check).
+
+**Decisions and trade-offs**
+- The 403 closes with or without a body. The body-limit layer closes only when a body may be unread; copying that condition into a second place would be more code to keep in step for no gain, since a refused origin has no use for a kept connection.
+- The layers were not reordered. With the origin check inside the body layer one rule would cover everything, but the origin check is the cheapest refusal and belongs outermost.
+- The footer is not the place for the screen-reader announcement (the agent's view, written on Q31): it changes on every keystroke.
+
+**Not checked by anyone:** a real browser and a real server (Q15). The probe assumes a closed transport delivers no more data.
+
+**State:** S16h and Q30 ticked. Counts 41 done, 80 open (34 security, 1 harness, 11 bugs, 28 quality, 6 features). Four source files and the three docs are modified and uncommitted on top of `d3f949a`. Scratch kept in `.venv/tmp/`: `dash/run_q30.js`, `mut/s16h/` (with `tests/test_probe_403.py`), `mut/q30/`, docs script `docs_s8_p2.py`.
+
+---
+
+## 2026-11-28, session 8 (checkout `leadsense-v2`, new repository `LeadSense_v2`): setup and read-only survey
+
+**Asked:** the four standing rules again (offline mocked tests with `.venv` and `TMPDIR` inside the repo and short replies; the three docs kept current in detail; one small scoped step per turn; next steps in their own closing section). Then: read the dependency files, build `.venv`, install the dependencies with `pytest`, read the three docs, inspect the code, change no source file, and end the reply with three next steps.
+
+**Where this checkout stands:** commit `d3f949a` ("Sync LeadSense updates from leadsense-edit"), tree clean, 23 commits. The origin is a different GitHub repository than before, `ashu-s1ngh/LeadSense_v2`, but the history is the old one in full (`4f036ca` and everything before it are in the log). Two sync commits lie between `4f036ca` and here (`1527565`, then `d3f949a`). `git diff --stat 4f036ca HEAD` names 11 files: the three docs, `README.md`, the new `app/core/body_limit.py`, `app/core/config.py`, `app/main.py`, `frontend/index.html`, `tests/conftest.py`, `tests/test_dashboard.py` and `tests/test_security.py`. Those are the files the session 7 entries name (S37b, S16a, S16b, S16d, S16e, S16f; Q24 to Q27c), so all of that work arrived and nothing came along unexplained. Every "uncommitted" in the session 7 entries below is committed in `d3f949a`.
+
+**Setup**
+- Dependency files: `requirements.txt` (UTF-16 LE with CRLF, 70 pins, read through `iconv`; `aiohttp==3.14.4`) and `requirements-dev.txt` (UTF-8: the runtime file plus `pytest==9.2.0` and `httpx2==2.16.2`). No `pyproject.toml`, `setup.py` or `setup.cfg`.
+- `mkdir -p .venv/tmp` first, then `python3 -m venv .venv` and `pip install -r requirements-dev.txt` with `TMPDIR=$PWD/.venv/tmp`, `PIP_CONFIG_FILE=/dev/null`, `PIP_NO_CACHE_DIR=1` and `PIP_DISABLE_PIP_VERSION_CHECK=1`, so no cache or temporary file lands outside the repo. Run in the background on Python 3.15.2 (`httptools`, `MarkupSafe`, `pydantic_core` and `PyYAML` are compiled); log in `.venv/tmp/pip-install.log`, exit 0. The task ended in this turn; nothing is left running.
+- `.venv/bin/python -m pytest`: **230 passed in 0.58 s**, no warnings; again 230 with `-X dev -W error`. Same number as the docs name. Collected per file: 177 security, 33 dashboard, 10 smoke, 10 sync; 113 test functions (63, 33, 10, 7).
+
+**Survey (read only)**
+- Every file under `app/` was read again (536 lines). It matches the docs: `BodyLimitMiddleware` in `app/core/body_limit.py` with the one deadline, the counted bytes and `send_closing_if_unread`; it is added first in `app/main.py`, so it is the innermost layer; `MAX_BODY_BYTES` and `BODY_TIMEOUT_SECONDS` with their floors in `app/core/config.py`; the three URL validators and `extra="forbid"` in `app/schemas/lead.py`; `app/services/leads.py` as the single writer for the route and the job.
+- `frontend/index.html` (532 lines) holds `safeUrl()`, the `--motion-*` tokens, `row-enter`, `showSkeleton()`, `countTo()`, `showSynced()` and `--focus-ring`, as S24 and Q22 to Q27c describe.
+- Ticks counted in the checklist: 39 done, 80 open (35 security, 1 harness, 11 bugs, 27 quality, 6 features), as its header says.
+- Still as the open items describe: `/health` answers a fixed `not_connected` (B9); the job uses `print` and the fixed keyword `fastapi` (B10); `created_at` has a default computed once at import (B3); `POST /leads/` stores no score (B6) and the score is a sum (B5); the GitHub client has no timeout or headers (S4); `leads` is imported twice in `app/main.py` and `.gitignore` has no `.ink/` line, the Ink worktrees are hidden only by `.git/info/exclude` (B11); the foreign-origin 403 carries no `Connection: close` (S16h).
+- One new finding, written into Q14: the README's clone lines still name `https://github.com/ashu-s1ngh/LeadSense.git` and `cd LeadSense`, while this checkout's origin is `LeadSense_v2`. Which address is the lasting one is the owner's call, so nothing was changed.
+
+**Order found in the checklist:** unchanged. S7f waits for decision D8 and S7c for a choice between its two options. The first item that waits for nobody is S16h (one line in `app/main.py` plus tests), then S16g (README advice), then S4 (to be split when it starts). Next motion item: Q28. Nothing was started.
+
+**State:** no source file changed. Edited: this entry, the header lines of the other two docs, one sub-point on Q14, one lesson in the walkthrough. 230 tests pass. Docs edits uncommitted on top of `d3f949a`.
+
+---
+
 ## 2026-11-28, session 7, ninth pass: final report given; promises checked again, none open
 
 **Asked:** first "give me a final report of everything done", then "fulfil any promises that you made if any".

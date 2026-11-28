@@ -289,6 +289,7 @@
         let syncedTimer;
         let firstLoad = true;
         let skeletonShown = false;
+        let everLoaded = false; // a good answer has arrived at least once; a failed load after that leaves the table as it is
         const counters = {};
 
         const $ = (id) => document.getElementById(id);
@@ -304,7 +305,21 @@
 
         function techStack(lead) {
             if (Array.isArray(lead.tech_stack)) return lead.tech_stack;
-            try { return JSON.parse(lead.tech_stack || '[]'); } catch { return lead.tech_stack ? [lead.tech_stack] : []; }
+            // Always a list: text that parses to something else (a quoted word, a number) is one tag.
+            try { const parsed = JSON.parse(lead.tech_stack || '[]'); return Array.isArray(parsed) ? parsed : [parsed]; } catch { return lead.tech_stack ? [lead.tech_stack] : []; }
+        }
+
+        // What is stored can be shown: an element of the answer passes when the page can count, filter, sort and draw it. That takes a plain object;
+        // a source that is text or empty (the row template slices it); printed fields and tags that are text, numbers or booleans, never objects
+        // or lists (the tags as the readers get them, since text can parse into anything); and a score that reads as a finite number from 0 up,
+        // since "All scores" means a minimum of 0 and the average card needs a number. The score is read last: by then it cannot throw.
+        function isLead(value) {
+            const prints = (field) => ['string', 'number', 'boolean'].includes(typeof field);
+            return Object.prototype.toString.call(value) === '[object Object]'
+                && (!value.source || typeof value.source === 'string')
+                && [value.title, value.author, value.comfort_score, value.score, value.created_at].every((field) => field == null || prints(field))
+                && techStack(value).every(prints)
+                && Number.isFinite(scoreOf(value)) && scoreOf(value) >= 0;
         }
 
         function scoreOf(lead) { return Number(lead.comfort_score ?? lead.score ?? 0); }
@@ -422,6 +437,13 @@
             body.innerHTML = SKELETON_ROW.repeat(ROWS_PER_PAGE);
             body.setAttribute('aria-busy', 'true');
             skeletonShown = true;
+            setFooter('Loading opportunities…');
+        }
+
+        // The footer under a table that holds no leads to count (the placeholders, the error row): one text, and no page to turn to.
+        function setFooter(text) {
+            $('pagination-info').textContent = text;
+            $('prev-page').disabled = $('next-page').disabled = true;
         }
 
         function applyFilters(enter = false) {
@@ -444,7 +466,8 @@
         }
 
         function renderTable(enter = false) {
-            if (skeletonShown) return; // a filter change during the first load waits for the answer, which reads the filters itself
+            // Until the first good answer the table holds the placeholders or the error row, not leads: a filter or page change waits for that answer, which reads the filters itself.
+            if (skeletonShown || !everLoaded) return;
             const start = (currentPage - 1) * ROWS_PER_PAGE;
             const visible = filteredLeads.slice(start, start + ROWS_PER_PAGE);
             if (!visible.length) {
@@ -472,15 +495,24 @@
                 if (first) showSkeleton();
                 const response = await fetch(`${API_BASE}/leads/`, { headers: { Accept: 'application/json' } });
                 if (!response.ok) throw new Error(`API returned ${response.status}`);
-                allLeads = await response.json();
+                const leads = await response.json();
+                // Stored only once it is known to be a list: anything else would make every later filter change throw, and would cost the last good list.
+                if (!Array.isArray(leads)) throw new Error('API answer is not a list');
+                if (!leads.every(isLead)) throw new Error('API answer holds an element that is not a lead');
+                allLeads = leads;
                 renderStats();
+                // An answer counts once it is shown: if its render throws, the claim is taken back here. Nothing waits between this read and the end of the render, so the value put back cannot be stale.
+                const before = everLoaded;
+                everLoaded = true;
                 skeletonShown = false;
                 // The first rows take the placeholders' place as they are: the section's own entrance (Q22) may still be running, and a second fade inside it would overlap. Later loads bring rows in with the row entrance (Q23).
-                applyFilters(!first);
+                try { applyFilters(!first); } catch (error) { everLoaded = before; throw error; }
                 $('last-updated').textContent = `Updated ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date())}`;
             } catch (error) {
                 console.error('LeadSense API error:', error);
-                if (showError || first) { setRows('<tr><td colspan="5" class="px-5 py-14 text-center text-sm font-semibold text-rose-500">Backend unavailable. Start FastAPI and refresh.</td></tr>'); showToast('Could not connect to the LeadSense API.'); }
+                // The table always shows the last good answer, so a failed refresh changes nothing in it and the toast is the only sign. The error row is for a table that never had an answer.
+                if (!everLoaded) { setRows('<tr><td colspan="5" class="px-5 py-14 text-center text-sm font-semibold text-rose-500">Backend unavailable. Start FastAPI and refresh.</td></tr>'); setFooter('Could not load opportunities'); }
+                if (showError || first) showToast('Could not connect to the LeadSense API.');
             } finally { $('refresh-button').classList.remove('loading'); }
         }
 

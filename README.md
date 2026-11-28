@@ -67,6 +67,12 @@ Start the FastAPI server. The APScheduler background task fetches new GitHub iss
 uvicorn app.main:app --reload
 ```
 
+By default uvicorn listens on `127.0.0.1`, so only this machine can reach the API. When running it:
+
+- **Do not pass `--host 0.0.0.0`.** The API has no login, and that address opens it to every machine on the network.
+- **Add `--limit-concurrency 20`**, far more than one person's dashboard uses at once. While 20 connections are open or 20 requests are running, uvicorn answers every new request with 503 at once and does not call the app, so a flood cannot pile work onto it. It closes none of the open connections: a held one stays open, and while held ones fill the limit the dashboard gets 503 too.
+- **Put a reverse proxy in front of anything reachable from another machine.** Neither this app nor uvicorn ends a new connection that sends its request headers slowly or sends nothing at all (`BODY_TIMEOUT_SECONDS` starts only when the body is read), so that needs a proxy with time limits for both.
+
 ### Configuration
 
 Settings are read from the environment or from a `.env` file in the folder the server is started from.

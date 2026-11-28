@@ -8,6 +8,10 @@ Q26: the sync button shows work, then a tick that leaves by itself; the toast's 
 Q27a: one keyboard focus ring for every focusable element, which no utility class can switch off.
 Q27b: enabled buttons press, stat cards lift where a pointer hovers; both opt-in, transform only, shadow fixed.
 Q27c: no Tailwind transition utility; links, buttons and fields fade their colours through one token-driven default.
+Q30: the footer says "Loading" under the placeholders only, and the error row brings its own footer text (behaviour was checked in Node).
+Q34: an answer is stored only after it is known to be a list (behaviour was checked in Node).
+Q33: the table keeps the last good answer; the error row is only for a table that never had one (behaviour was checked in Node).
+Q35: what is stored can be shown: every element is checked before the answer is stored (behaviour was checked in Node).
 """
 import re
 from pathlib import Path
@@ -171,10 +175,10 @@ def test_skeleton_is_for_the_first_load_only_and_every_way_out_removes_it():
     assert SCRIPT.count("showSkeleton()") == 2 and re.search(r"try \{\s*if \(first\) showSkeleton\(\);", load)
     assert "const first = firstLoad;" in load and SCRIPT.count("firstLoad = false;") == 1
     # Success: the answer releases the placeholders, and the first rows swap in without the row entrance.
-    assert re.search(r"skeletonShown = false;\n(\s*//.*\n)?\s*applyFilters\(!first\);", load)
+    assert re.search(r"skeletonShown = false;\n(\s*//.*\n)?\s*try \{ applyFilters\(!first\); \}", load)
     # Failure: the error row replaces them even on a silent load. Meanwhile a filter change leaves them alone.
-    assert "if (showError || first) { setRows('<tr>" in load
-    assert re.search(r"function renderTable\(enter = false\) \{\s*if \(skeletonShown\) return;", SCRIPT)
+    assert "if (!everLoaded) { setRows('<tr>" in load
+    assert re.search(r"function renderTable\(enter = false\) \{\s*(//.*\n\s*)?if \(skeletonShown \|\| !everLoaded\) return;", SCRIPT)
 
 
 # Q25: stat count-up
@@ -371,3 +375,78 @@ def test_the_default_names_exactly_what_the_controls_change_between_states():
             assert utility in fades or utility in at_once, f"{utility}: decide whether this state change fades, then list it here"
             changed.add(fades.get(utility))
     assert changed - {None} == set(FADES.split(", "))
+
+
+# Q30: the footer says what the table shows
+
+def test_footer_says_loading_only_while_the_placeholders_are_up():
+    skeleton = re.search(r"function showSkeleton\(\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    assert "setFooter('Loading opportunities…');" in skeleton
+    assert len(re.findall(r"Loading", PAGE)) == 1, "neither the markup nor another function may say it"
+
+
+def test_error_row_brings_its_own_footer_text_and_no_page_to_turn_to():
+    load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
+    # Inside the same condition as the error row: a refresh that fails keeps the old rows (Q33), so it keeps their count too.
+    assert re.search(r"if \(!everLoaded\) \{ setRows\('<tr>[^;]*'\); setFooter\('Could not load opportunities'\); \}", load)
+    footer = re.search(r"function setFooter\(text\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    assert "$('pagination-info').textContent = text;" in footer and "$('prev-page').disabled = $('next-page').disabled = true;" in footer
+    # Two callers and the definition; the only other writer of the footer is renderTable, with the count.
+    assert SCRIPT.count("setFooter(") == 3 and SCRIPT.count("$('pagination-info').textContent = ") == 2
+
+
+# Q34: only a list is stored
+
+def test_an_answer_is_stored_only_after_it_is_known_to_be_a_list():
+    load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
+    attempt = load[load.index("try {"):load.index("} catch")]
+    assert re.search(r"const leads = await response\.json\(\);\n(\s*//.*\n)?\s*if \(!Array\.isArray\(leads\)\) throw new Error\([^;]*\);\n(.*\n)?\s*allLeads = leads;", attempt)
+    assert load.count("response.json()") == 1
+    # The start value and the checked answer: nothing else is ever put into the list the page filters.
+    assert re.findall(r"\ballLeads\s*=(?!=)\s*([^;]*);", SCRIPT) == ["[]", "leads"]
+
+
+# Q33: the table keeps the last good answer
+
+def test_an_answer_counts_once_shown_and_only_its_own_attempt_takes_the_claim_back():
+    assert re.findall(r"\beverLoaded\s*=(?!=)\s*([^;]*);", SCRIPT) == ["false", "true", "before"]
+    load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
+    # After the list check and the stats, which throw on a bad answer: read, claim, render, and the take-back if that render throws.
+    block = re.search(r"allLeads = leads;\n\s*renderStats\(\);\n(.*?)\n\s*\$\('last-updated'\)", load, re.S).group(1)
+    code = " ".join(line.strip() for line in block.splitlines() if not line.strip().startswith("//"))
+    assert code == "const before = everLoaded; everLoaded = true; skeletonShown = false; try { applyFilters(!first); } catch (error) { everLoaded = before; throw error; }"
+    # A value read before an await could be stale when it is put back, so the read sits after the last one.
+    assert "await" not in code and "await" not in load[load.index("allLeads = leads;"):] and "everLoaded" not in load[:load.index("allLeads = leads;")]
+
+
+def test_a_failed_load_writes_the_error_row_only_into_a_table_that_never_had_an_answer():
+    load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
+    failure = load[load.index("} catch (error) {\n"):]  # the outer catch; the render's own one stays on its line
+    # The toast keeps its own condition, so a refresh the user asked for still says that it failed.
+    assert re.search(r"if \(!everLoaded\) \{ setRows\('<tr>[^;]*Backend unavailable[^;]*'\); setFooter\([^;]*\); \}\n\s*if \(showError \|\| first\) showToast\(", failure)
+    assert [failure.count(call) for call in ("setRows(", "setFooter(", "showToast(", "last-updated")] == [1, 1, 1, 0]
+    # Until then a filter or page change leaves that row alone; these are the only two places that ask.
+    assert re.search(r"function renderTable\(enter = false\) \{\s*(//.*\n\s*)?if \(skeletonShown \|\| !everLoaded\) return;", SCRIPT)
+    assert SCRIPT.count("!everLoaded") == 2 and len(re.findall(r"\beverLoaded\b", SCRIPT)) == 6
+
+
+# Q35: what is stored can be shown
+
+def test_every_element_is_checked_before_the_answer_is_stored():
+    load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
+    assert re.search(r"const leads = await response\.json\(\);\n(\s*//.*\n)?\s*if \(!Array\.isArray\(leads\)\) throw new Error\([^;]*\);\n\s*if \(!leads\.every\(isLead\)\) throw new Error\([^;]*\);\n\s*allLeads = leads;\n\s*renderStats\(\);", load)
+    assert SCRIPT.count("function isLead(value) {") == 1 and SCRIPT.count("isLead") == 2
+    is_lead = re.search(r"function isLead\(value\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    assert "Object.prototype.toString.call(value) === '[object Object]'" in is_lead and "(!value.source || typeof value.source === 'string')" in is_lead
+    # Printed fields and tags are text, numbers or booleans (the tags as the readers get them); the score is read last, when it cannot throw.
+    assert "const prints = (field) => ['string', 'number', 'boolean'].includes(typeof field);" in is_lead
+    assert "[value.title, value.author, value.comfort_score, value.score, value.created_at].every((field) => field == null || prints(field))" in is_lead
+    assert re.search(r"&& techStack\(value\)\.every\(prints\)\n\s*&& Number\.isFinite\(scoreOf\(value\)\) && scoreOf\(value\) >= 0;", is_lead)
+    read = set(re.findall(r"\blead\.(\w+)", SCRIPT))
+    assert read == {"title", "author", "source", "url", "tech_stack", "comfort_score", "score", "created_at"}, "a new field is read: decide what isLead needs of it"
+
+
+def test_tag_reader_gives_a_list_for_every_value():
+    reader = re.search(r"function techStack\(lead\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    assert "if (Array.isArray(lead.tech_stack)) return lead.tech_stack;" in reader and SCRIPT.count("JSON.parse(") == 1
+    assert "return Array.isArray(parsed) ? parsed : [parsed]; } catch { return lead.tech_stack ? [lead.tech_stack] : []; }" in reader
