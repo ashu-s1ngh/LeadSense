@@ -30,7 +30,17 @@
         };
     </script>
     <style>
-        :root { color-scheme: light; }
+        :root {
+            color-scheme: light;
+            --motion-fast: 150ms;
+            --motion-base: 250ms;
+            --motion-slow: 400ms;
+            --motion-stagger: 40ms;
+            --motion-loop: 1s;
+            --motion-ease-enter: cubic-bezier(0, 0, .2, 1);
+            --motion-ease-exit: cubic-bezier(.4, 0, 1, 1);
+            --motion-ease-standard: cubic-bezier(.4, 0, .2, 1);
+        }
         * { box-sizing: border-box; }
         body { margin: 0; background: #eaf3fa; }
         .app-shell {
@@ -42,17 +52,41 @@
         .custom-scrollbar::-webkit-scrollbar { width: 7px; height: 7px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #d7e1e8; border-radius: 99px; }
-        .nav-item { color: #7f858a; transition: color .2s, background .2s; }
+        .nav-item { color: #7f858a; transition: color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }
         .nav-item:hover, .nav-item.active { color: #fff; }
         .nav-item.active::before { content: ''; position: absolute; left: -34px; top: 50%; width: 4px; height: 28px; border-radius: 0 5px 5px 0; background: #fff; transform: translateY(-50%); }
-        .table-row { transition: background .2s, transform .2s; }
+        .table-row { transition: background-color var(--motion-fast) var(--motion-ease-standard); }
         .table-row:hover { background: #f8fafb; }
         .score-pill { min-width: 34px; }
         .line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-        .toast { transform: translateY(20px); opacity: 0; pointer-events: none; transition: all .25s ease; }
-        .toast.visible { transform: translateY(0); opacity: 1; }
-        .loading .sync-icon { animation: spin 1s linear infinite; }
+        .toast { opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) var(--motion-ease-exit); }
+        .toast.visible { opacity: 1; transition-duration: var(--motion-base); transition-timing-function: var(--motion-ease-enter); }
+        .loading .sync-icon { animation: sync-pulse var(--motion-loop) var(--motion-ease-standard) infinite alternate; }
+        @keyframes sync-pulse { to { opacity: .35; } }
         @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
+        /* Movement is opt-in: with "reduce motion" set, nothing below applies and the page is static and fully visible. */
+        @media (prefers-reduced-motion: no-preference) {
+            .table-row { transition-property: background-color, transform; }
+            .toast { transform: translateY(12px); transition-property: opacity, transform; }
+            .toast.visible { transform: translateY(0); }
+            .loading .sync-icon { animation: spin var(--motion-loop) linear infinite; }
+            .rise-in { animation: rise-in var(--motion-base) var(--motion-ease-enter) backwards; animation-delay: calc(var(--motion-stagger) * var(--rise-step, 0)); }
+            .rise-1 { --rise-step: 1; }
+            .rise-2 { --rise-step: 2; }
+            .rise-3 { --rise-step: 3; }
+            .rise-4 { --rise-step: 4; }
+            .rise-5 { --rise-step: 5; }
+            .rise-6 { --rise-step: 6; }
+            .row-enter { animation: rise-in var(--motion-base) var(--motion-ease-enter) backwards; animation-delay: calc(var(--motion-stagger) * var(--row-step, 0)); }
+            .row-enter:nth-child(2) { --row-step: 1; }
+            .row-enter:nth-child(3) { --row-step: 2; }
+            .row-enter:nth-child(4) { --row-step: 3; }
+            .row-enter:nth-child(5) { --row-step: 4; }
+            .row-enter:nth-child(6) { --row-step: 5; }
+            .row-enter:nth-child(7) { --row-step: 6; }
+            .row-enter:nth-child(8) { --row-step: 7; }
+        }
         @media (max-width: 767px) {
             .main-panel { border-radius: 28px 0 0 28px; }
             .sidebar { width: 62px; }
@@ -94,7 +128,7 @@
 
         <main class="main-panel custom-scrollbar flex min-w-0 flex-1 flex-col overflow-y-auto rounded-l-[38px] bg-white" id="overview">
             <div class="mx-auto w-full max-w-[1440px] flex-1 px-5 py-6 sm:px-8 sm:py-8 lg:px-10">
-                <header class="mb-8 flex items-center justify-between gap-4">
+                <header class="rise-in mb-8 flex items-center justify-between gap-4">
                     <div>
                         <p class="mb-1 text-xs font-semibold uppercase tracking-[.18em] text-slate-400">Your command center</p>
                         <h1 class="font-display text-2xl font-bold tracking-tight sm:text-3xl">Overview</h1>
@@ -117,12 +151,12 @@
                 </header>
 
                 <section id="analytics" class="mb-9">
-                    <div class="mb-3 flex items-center justify-between">
+                    <div class="rise-in rise-1 mb-3 flex items-center justify-between">
                         <h2 class="font-display text-base font-bold sm:text-lg">Pipeline health</h2>
                         <span id="last-updated" class="text-xs font-medium text-slate-400">Waiting for sync</span>
                     </div>
                     <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                        <article class="soft-card relative min-h-[220px] overflow-hidden rounded-[25px] bg-mist p-5 sm:p-6 lg:col-span-6">
+                        <article class="rise-in rise-1 soft-card relative min-h-[220px] overflow-hidden rounded-[25px] bg-mist p-5 sm:p-6 lg:col-span-6">
                             <div class="relative z-10 flex items-start justify-between">
                                 <div>
                                     <p class="mb-2 text-sm font-medium text-slate-500">Total opportunities</p>
@@ -137,19 +171,19 @@
                         </article>
 
                         <div id="stack" class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:col-span-6">
-                            <article class="soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-lavender p-5">
+                            <article class="rise-in rise-2 soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-lavender p-5">
                                 <div><p class="mb-2 text-xs font-semibold text-slate-500">High matches</p><p id="high-score" class="font-display text-2xl font-bold">—</p></div>
                                 <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-violet-700 shadow-sm">4+</span><span class="text-xs font-bold text-violet-700">score</span></div>
                             </article>
-                            <article class="soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-sage p-5">
+                            <article class="rise-in rise-3 soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-sage p-5">
                                 <div><p class="mb-2 text-xs font-semibold text-slate-500">Avg. score</p><p id="average-score" class="font-display text-2xl font-bold">—</p></div>
                                 <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-emerald-700 shadow-sm">★</span><span class="text-xs font-bold text-emerald-700">/ 10</span></div>
                             </article>
-                            <article class="soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-butter p-5">
+                            <article class="rise-in rise-4 soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-butter p-5">
                                 <div><p class="mb-2 text-xs font-semibold text-slate-500">Sources</p><p id="source-count" class="font-display text-2xl font-bold">—</p></div>
                                 <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-amber-700 shadow-sm">↗</span><span class="text-xs font-bold text-amber-700">active</span></div>
                             </article>
-                            <article class="soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-slate-100 p-5">
+                            <article class="rise-in rise-5 soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-slate-100 p-5">
                                 <div><p class="mb-2 text-xs font-semibold text-slate-500">Top stack</p><p id="top-stack" class="line-clamp-1 font-display text-2xl font-bold">—</p></div>
                                 <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-slate-700 shadow-sm">⌘</span><span id="top-stack-count" class="text-xs font-bold text-slate-500">— leads</span></div>
                             </article>
@@ -157,7 +191,7 @@
                     </div>
                 </section>
 
-                <section id="opportunities" class="pb-10">
+                <section id="opportunities" class="rise-in rise-6 pb-10">
                     <div class="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                         <div>
                             <h2 class="font-display text-xl font-bold tracking-tight">Latest opportunities</h2>
@@ -195,7 +229,7 @@
                     </div>
                 </section>
 
-                <section class="relative overflow-hidden rounded-[25px] bg-ink p-6 text-white shadow-xl shadow-slate-300/30 sm:p-8">
+                <section class="rise-in rise-6 relative overflow-hidden rounded-[25px] bg-ink p-6 text-white shadow-xl shadow-slate-300/30 sm:p-8">
                     <div class="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
                         <div>
                             <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-300"><i class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400"></i> Engine active</div>
@@ -224,6 +258,11 @@
 
         function escapeHtml(value) {
             return String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+        }
+
+        // Lead URLs are untrusted: a strict prefix test, so nothing a browser would normalise into another scheme gets through.
+        function safeUrl(value) {
+            return typeof value === 'string' && /^https?:\/\//i.test(value) ? value : '#';
         }
 
         function techStack(lead) {
@@ -279,7 +318,7 @@
             $('top-stack-count').textContent = top ? `${top[1]} lead${top[1] === 1 ? '' : 's'}` : 'No data';
         }
 
-        function applyFilters() {
+        function applyFilters(enter = false) {
             const query = $('search-input')?.value.trim().toLowerCase() || '';
             const minimumScore = Number($('score-filter').value) || 0;
             const sort = $('sort-select').value;
@@ -295,10 +334,10 @@
                 return sort === 'oldest' ? aDate - bDate : bDate - aDate;
             });
             currentPage = 1;
-            renderTable();
+            renderTable(enter);
         }
 
-        function renderTable() {
+        function renderTable(enter = false) {
             const body = $('leads-table-body');
             const start = (currentPage - 1) * ROWS_PER_PAGE;
             const visible = filteredLeads.slice(start, start + ROWS_PER_PAGE);
@@ -309,8 +348,8 @@
                     const stack = techStack(lead);
                     const score = scoreOf(lead);
                     const title = escapeHtml(lead.title || 'Untitled opportunity');
-                    const url = escapeHtml(lead.url || '#');
-                    return `<tr class="table-row group"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-600">${escapeHtml((lead.source || 'L').slice(0, 2).toUpperCase())}</div><div class="min-w-0"><a href="${url}" target="_blank" rel="noopener noreferrer" class="line-clamp-1 text-sm font-bold text-slate-800 transition group-hover:text-blue-600">${title}</a><p class="mt-1 text-[11px] font-medium text-slate-400">By ${escapeHtml(lead.author || 'Unknown')} <span class="mx-1">·</span> ${formatDate(lead.created_at)}</p></div></div></td><td class="px-4 py-4 text-sm font-semibold text-slate-600">${escapeHtml(lead.source || '—')}</td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span class="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-500">${escapeHtml(item)}</span>`).join('') || '<span class="text-xs text-slate-400">Uncategorized</span>'}</div></td><td class="px-4 py-4 text-center"><span class="score-pill inline-flex justify-center rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone(score)}">${score}</span></td><td class="px-5 py-4 text-right"><a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:border-slate-900 hover:bg-slate-900 hover:text-white">View</a></td></tr>`;
+                    const url = escapeHtml(safeUrl(lead.url));
+                    return `<tr class="table-row group${enter ? ' row-enter' : ''}"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-600">${escapeHtml((lead.source || 'L').slice(0, 2).toUpperCase())}</div><div class="min-w-0"><a href="${url}" target="_blank" rel="noopener noreferrer" class="line-clamp-1 text-sm font-bold text-slate-800 transition group-hover:text-blue-600">${title}</a><p class="mt-1 text-[11px] font-medium text-slate-400">By ${escapeHtml(lead.author || 'Unknown')} <span class="mx-1">·</span> ${formatDate(lead.created_at)}</p></div></div></td><td class="px-4 py-4 text-sm font-semibold text-slate-600">${escapeHtml(lead.source || '—')}</td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span class="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-500">${escapeHtml(item)}</span>`).join('') || '<span class="text-xs text-slate-400">Uncategorized</span>'}</div></td><td class="px-4 py-4 text-center"><span class="score-pill inline-flex justify-center rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone(score)}">${score}</span></td><td class="px-5 py-4 text-right"><a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:border-slate-900 hover:bg-slate-900 hover:text-white">View</a></td></tr>`;
                 }).join('');
             }
             const totalPages = Math.ceil(filteredLeads.length / ROWS_PER_PAGE);
@@ -326,7 +365,7 @@
                 if (!response.ok) throw new Error(`API returned ${response.status}`);
                 allLeads = await response.json();
                 renderStats();
-                applyFilters();
+                applyFilters(true);
                 $('last-updated').textContent = `Updated ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date())}`;
             } catch (error) {
                 console.error('LeadSense API error:', error);
@@ -349,11 +388,11 @@
             finally { button.classList.remove('loading'); button.disabled = false; button.querySelector('span').textContent = 'Force sync now'; }
         }
 
-        $('search-input').addEventListener('input', applyFilters);
-        $('score-filter').addEventListener('change', applyFilters);
-        $('sort-select').addEventListener('change', applyFilters);
-        $('prev-page').addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderTable(); } });
-        $('next-page').addEventListener('click', () => { if (currentPage < Math.ceil(filteredLeads.length / ROWS_PER_PAGE)) { currentPage++; renderTable(); } });
+        $('search-input').addEventListener('input', () => applyFilters());
+        $('score-filter').addEventListener('change', () => applyFilters());
+        $('sort-select').addEventListener('change', () => applyFilters());
+        $('prev-page').addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderTable(true); } });
+        $('next-page').addEventListener('click', () => { if (currentPage < Math.ceil(filteredLeads.length / ROWS_PER_PAGE)) { currentPage++; renderTable(true); } });
         $('refresh-button').addEventListener('click', () => loadLeads());
         $('sync-button').addEventListener('click', forceSync);
         renderChart();

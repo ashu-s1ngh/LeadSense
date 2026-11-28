@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.api import leads
 from app.core.config import settings
@@ -52,6 +53,23 @@ async def reject_foreign_origin_writes(request: Request, call_next):
     if request.method not in SAFE_METHODS and origin is not None and origin.lower() not in settings.CORS_ORIGINS:
         return JSONResponse(status_code=403, content={"detail": "Origin not allowed"})
     return await call_next(request)
+
+# Error types whose message is a fixed sentence or holds only our own limits. Any other type gets a fixed
+# message: built-in texts can quote the server's pattern or a piece of the input.
+PLAIN_ERROR_TYPES = frozenset({
+    "missing", "extra_forbidden", "model_attributes_type", "json_invalid",
+    "string_type", "string_too_short", "string_too_long", "list_type", "too_long",
+    "url_type", "url_parsing", "url_scheme", "url_too_long", "url_not_https", "url_has_credentials",
+})
+
+@app.exception_handler(RequestValidationError)
+async def hide_input_in_validation_errors(request: Request, exc: RequestValidationError):
+    # The default answer repeats what was sent (`input`, `ctx`): as large as the request, passwords included.
+    errors = [
+        {"type": error["type"], "loc": error["loc"], "msg": error["msg"] if error["type"] in PLAIN_ERROR_TYPES else "Invalid value"}
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 app.include_router(leads.router)
 

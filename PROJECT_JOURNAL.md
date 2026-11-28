@@ -4,6 +4,139 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-28, session 6, fourth pass: S37 (deep JSON bodies: already fixed, now pinned) and Q23 (lead rows appear in a stagger)
+
+**Asked:** "continue". Same arrangement: the two existing agents, one item each, docs written here afterwards.
+
+**Picking the items**
+- Backend: S7f and S7c still wait for the owner, so S37. It had two cases left; to keep the step atomic the agent got case 1 only (deep nesting), with the instruction to reproduce it before choosing a defence.
+- Frontend: Q23, the next motion item.
+- Two rules were added to the backend brief after the last pass: probes run under pytest or with the GitHub client patched, never as a plain script that can reach the sync route; probe output kept short.
+
+**Backend: S37**
+- Reproduction changed the task. On a copy without the S36 handler: 500 levels 422, 1,000 and 5,000 levels `RecursionError`, raised in `fastapi/encoders.py` while the default 422 wrote the nested input back, not in the JSON parser as the item said. With the S36 handler: 422 up to about 130,000 levels; above that `json.loads` fails and FastAPI's own catch answers 400 with a fixed body.
+- So none of the three planned designs was built, and no app file changed. The agent added 3 regression tests (6 cases) and ran 2 mutation checks (S36 handler removed, handler repeats the input: 4 cases fail each).
+- The lone surrogate (case 3) was probed too: 422 since S36. No test yet, so it became S37b, a test-only item.
+- Changed here: the deep test cases went from 5,000 to 2,000 levels, so they do not depend on the size of the thread stack; mutation re-run in place at 2,000 levels: 4 fail. A depth limit is noted on S16 as optional.
+- Debugging note: the handler-removed run took 26 s here for four cases even with `--tb=no` (the agent measured 90 s with tracebacks); each `RecursionError` unwinds thousands of frames.
+
+**Frontend: Q23**
+- `renderTable(enter)` sets `row-enter` on the rows of renders that should have it; CSS reuses the Q22 keyframes with `:nth-child` steps for 8 rows; 530 ms in total.
+- Decision: page change is animated, filtering and sorting are not (that is Q28's question).
+- Bug caught before it existed: listeners that passed `applyFilters` itself would have handed it an Event as the new flag. Now arrow functions, and a mutation check for it.
+- Tests 3 (red first), Node check 19 renders, mutation checks 6. S24 check still green.
+- Not seen in a browser; what to look at is on Q15.
+
+**Checked here afterwards:** both diffs read; full suite plain and with `-X dev -W error`; Node checks for S24 and Q23 re-run; the S37 mutation re-run in place.
+
+**Checklist changes**
+- Ticked: S37 (cases 1 and 2), Q23. New: S37b. Sub-points: S16 (optional depth limit), Q24 (overlap of the two entrances), Q27 (unused row transition), Q15 (what to look at).
+- Counts: 27 done, 79 open (34 security, 1 harness, 11 bugs, 27 quality, 6 features).
+
+**State:** changed `frontend/index.html`, `tests/test_security.py`, `tests/test_dashboard.py`, the three docs (script `.venv/tmp/docs_s37_q23.py`). `app/` unchanged in this pass. **133 passed**, also under `-X dev -W error`. Nothing committed. Both agents have finished; nothing is running.
+
+---
+
+## 2026-11-28, session 6, third pass: the same two agents again: S36 (422 answers repeat nothing) and Q22 (motion foundation); animations researched and split
+
+**Asked:** carry on like this; keep splitting large tasks and adding them to the checklist; the frontend should get animations too, smooth ones befitting a SaaS app, with any MCP or research; make no new agents, use the two that exist.
+
+**Picking the items**
+- Backend: S7f and S7c still wait for the owner. S37 says "do S36 first or together", and S36 needs no decision, so S36.
+- Frontend: "animations" is a project, not a task. Research first, then a split into eight items (Q22 to Q29), then only the first one.
+
+**Research (motion)**
+- The three MCP servers of this chat did not connect ("error sending request"), so pages were read over HTTPS: web.dev (animations guide, basics of easing, prefers-reduced-motion), Chrome for Developers "Motion" guidance, MDN `prefers-reduced-motion`, Josh Collinsworth's ten tips. Scratch copies in `.venv/tmp/research/`.
+- What they agree on became seven rules, written above Q22 in the checklist and into both the agent's brief and the sources table at the end of the checklist: `opacity` and `transform` only; 150 to 400 ms; ease-out in, ease-in out; small distances; movement opt-in under `prefers-reduced-motion: no-preference`; no `will-change` up front, nothing endless or flashing; no library, CDN or inline style.
+- Debugging note: the first fetch of web.dev returned the page with every browser-support icon inlined as data, tens of thousands of characters of noise. After that, pages were fetched with `curl`, stripped to text by a ten-line script and read with `grep`.
+
+**Backend: S36**
+- `hide_input_in_validation_errors` in `app/main.py`: `type`, `loc`, `msg` only. Messages pass for 15 listed error types, everything else reads "Invalid value". The agent probed each type the app can produce before listing it.
+- Tests 2 (8 cases), mutation checks 6, all caught. One existing S7e test simplified.
+- Side effect: `NaN` and `Infinity` bodies now get 422, not 500 (S37 case 2). Recorded on S37.
+- Found by the probe and split off: unknown key names still come back in `loc`, so an answer can reach hundreds of kilobytes (S36b).
+
+**A rule was broken: one real request to GitHub**
+- The backend agent's first probe ran as a plain script, not under pytest, so the socket guard did not apply. It called `POST /leads/sync?keyword=a&keyword=b`, expecting a 422. FastAPI took the last value, `b` passed validation, and the app fetched from `api.github.com`: one unauthenticated search request. The answer was 500 because the probe's in-memory database has no table; nothing was stored, no file was written (checked: no `*.db` in the repo), no token exists to leak.
+- The agent removed the line and reported it unprompted. Recorded as a lesson, as a note in walkthrough section 7, and as a sub-point on 1.4.
+- Also reported: one oversized probe output was kept by the chat tool in its own storage outside the repo. Not a file the work created on purpose, but it is outside; later probes cut their output.
+
+**Frontend: Q22**
+- Eight custom properties, four existing rules moved onto them, `transition: all` gone, one opt-in block for everything that moves, entrance class `rise-in` on nine blocks (490 ms in total).
+- Decision recorded: under reduced motion the sync icon pulses its opacity, it does not freeze.
+- Tests 6 added (4 red first, 2 pins), mutation checks 6. S24 Node check still green, script block unchanged.
+- Honest limit: nobody has looked at it. The checks read CSS as text. What to look at is listed on Q15.
+- Noticed and filed: the "Engine active" dot pulses forever (Q13); the refresh button has no loading state (Q26); seven Tailwind `transition` classes left for Q27.
+
+**Checked here afterwards:** both diffs read; full suite plain and with `-X dev -W error`; backend mutation script re-run (same numbers); two frontend mutations re-run by hand (each 1 test red); S24 Node check re-run.
+
+**Checklist changes**
+- Ticked: S36, Q22. New: Q22 to Q29 (motion plan), S36b. Sub-points: S37, 1.4, Q13, Q26, Q15. Sources table for motion at the end.
+- Counts: 25 done, 80 open (34 security, 1 harness, 11 bugs, 28 quality, 6 features).
+
+**State:** changed `app/main.py`, `frontend/index.html`, `tests/test_security.py`, `tests/test_dashboard.py`, the three docs (scripts `.venv/tmp/docs_motion_plan.py`, `.venv/tmp/docs_s36_q22.py`). **124 passed**, also under `-X dev -W error`. Nothing committed. Both agents have finished; nothing is running.
+
+---
+
+## 2026-11-28, session 6, second pass: two agents, one item each: S7e (`https` only) and S24 (safe links on the dashboard)
+
+**Asked:** "continue": make two agents, one for the backend logic and one for the frontend and design; each handles exactly one checklist item, nothing more; if an item is too long, split it and put the parts in the checklist for later.
+
+**How the two items were picked**
+- Backend: S7e was first in "Next in order". It held two questions. The first (where the `https` rule lives) had a recorded proposal, `LeadCreate`, and is cheap to move later, so it was taken as proposed. The second (refuse `localhost` and private hosts) had no proposal and changes what the owner can store, so it was not built: it became S7f with decision D8. This is the split the owner asked for.
+- Frontend: the open dashboard items are S13 and S23 (both wait for D3), S24, Q10, Q12, Q13 (waits for choices, B3 and B9). Security first: S24, small, no decision needed. It is in tier 3, so it was taken out of tier order; the checklist says so.
+
+**How the work was arranged**
+- Both agents worked in this folder at the same time. Files were divided beforehand: backend `app/schemas/lead.py` and `tests/test_security.py`; frontend `frontend/index.html` and a new `tests/test_dashboard.py`. Neither could edit the three docs, commit, install anything or leave the repo. Each brief named what was out of scope and asked for tests first, mutation checks, and a short report.
+- Afterwards, here: both diffs read, the full suite run twice (plain and `-X dev -W error`), the backend mutation script and the frontend Node check run again. All as reported.
+
+**Backend: S7e**
+- `url_uses_https` in `LeadCreate`: `url.scheme != "https"` raises `PydanticCustomError("url_not_https", "URL should use the https scheme")`. It is the first of the three URL validators.
+- Order checked by mutation: with the validator moved to the last place, `http://user:pw@host/` is reported as a credentials fault and the over-long `http` URL as a length fault (2 cases fail). First place is kept; those two cases pin it.
+- Tests: 3 (10 cases), 7 red before the fix. Mutation checks: 7, all caught; the substring variant `"http://" in str(url)` is caught by one case only (`https://example.com/?next=http://a.example/`), which shows why that case is there.
+- Nothing else changed: the route did not need a line, and the provider's existing "skip what fails validation" covers GitHub items with an `http` link.
+
+**Frontend: S24**
+- `safeUrl(value)`: a string starting with `http://` or `https://` (any case) is returned, everything else gives `#`. Used once, where the row template builds its `url` constant, which feeds both links.
+- Choice: prefix test on the raw string, not `new URL`. Reasons in the checklist item and in the walkthrough lessons.
+- Checks: Node `vm` run of the page script, 4 kept and 33 refused, full row render, escaping, unchanged look; 3 pytest text checks, red first; 2 mutation checks.
+- Found while checking: the pytest text checks cannot see a broken helper body. Recorded as a limit in S24 and as a sub-point on Q10.
+
+**Checklist changes**
+- Ticked: S7e, S24. New: S7f (hosts, waits for D8), Q21 (a refused link shown as text), decision D8.
+- Sub-points from the frontend agent's reading, not fixed: B5 (`scoreTone` thresholds fit a 0 to 10 scale), B10 (the sync button sends the fixed keyword too), Q10 (non-string `source` breaks a row; Node check is not in the suite).
+- Counts: 23 done, 73 open (34 security, 1 harness, 11 bugs, 21 quality, 6 features).
+
+**Trade-offs accepted**
+- A lead on a plain-`http` site can no longer be stored. The dashboard still links to `http` rows that are already in the database.
+- The link rule exists twice, in Python and in JavaScript. Kept deliberately: the page should not depend on the API having been strict when a row was written.
+
+**State:** changed `app/schemas/lead.py`, `frontend/index.html`, `tests/test_security.py`; new `tests/test_dashboard.py`; the three docs (script `.venv/tmp/docs_s7e_s24.py`). **110 passed**, also under `-X dev -W error`. Nothing committed. Both agents have finished; nothing is running.
+
+---
+
+## 2026-11-28, session 6 (checkout `leadsense-try`): setup and read-only survey
+
+**Asked:** the four standing rules again (offline mocked tests with `.venv` and `TMPDIR` inside the repo; the three docs kept current; one small step per turn; next steps in their own closing section). Then: read the dependency files, build `.venv`, install the dependencies with `pytest`, read the three docs, inspect the code, change no source file, and end the reply with three next steps.
+
+**Where this checkout stands:** commit `8757fbe` ("Sync LeadSense updates from leadsense-core"), tree clean. `git diff --stat 787fe01 HEAD` lists only the three docs (session 5's entry and header lines), so the code is byte for byte the code of session 5. Nothing is waiting in another folder.
+
+**Setup**
+- Dependency files: `requirements.txt` (UTF-16 LE with CRLF, 70 pins counted here, session 5 wrote 72; read through `iconv`), `requirements-dev.txt` (UTF-8: the runtime file plus `pytest==9.2.0` and `httpx2==2.16.2`). No `pyproject.toml`, `setup.py` or `setup.cfg`.
+- `python3 -m venv .venv`, then `pip install -r requirements-dev.txt` with `TMPDIR=$PWD/.venv/tmp`, `PIP_CONFIG_FILE=/dev/null` and `PIP_NO_CACHE_DIR=1` (no cache or temporary file outside the repo). Run in the background on Python 3.15.2; log in `.venv/tmp/pip-install.log`, exit 0.
+- `.venv/bin/python -m pytest`: **97 passed in 0.27 s**, no warnings. Same number as the docs name.
+
+**Survey (read only)**
+- Every file under `app/` was read again (401 lines). It matches the docs: `extra="forbid"` and both URL validators in `app/schemas/lead.py`, `aiohttp==3.14.4` pinned, `app/services/leads.py` as the single writer for the route and the job, no `temp.py`.
+- Ticks counted in the checklist: 21 done, 73 open, as its header says.
+- Still as the open items describe: `/health` answers a fixed `not_connected` (B9); the job uses `print` and the fixed keyword `fastapi` (B10); `created_at` has a default computed once at import (B3); `POST /leads/` stores no score (B6) and the score is a sum (B5); the GitHub client has no timeout or headers (S4); `leads` is imported twice in `app/main.py` (B11); `.gitignore` has no `.ink/` line, the five Ink worktrees are hidden only by `.git/info/exclude` (B11).
+
+**Order found in the checklist:** unchanged. S7e waits for two answers (where the `https` rule lives; whether `localhost` and private hosts are refused) and S7c for one (fixed `manual` source, or refuse provider names). S37 wants S36 first or with it. S16 is the first open item of the alignment list and is marked "split when started". Nothing was started.
+
+**State:** no source file changed. Edited: this entry, the header lines of the other two docs, one lesson in the walkthrough (script `.venv/tmp/docs_s6.py`). 97 tests pass. Docs edits uncommitted on top of `8757fbe`.
+
+---
+
 ## 2026-11-28, session 5 (checkout `leadsense-core`): setup and read-only survey
 
 **Asked:** the four standing rules again (offline mocked tests with `.venv` and `TMPDIR` inside the repo; the three docs kept current; one small step per turn; next steps in their own closing section). Then: read the dependency files, build `.venv`, install the dependencies with `pytest`, read the three docs, inspect the code, change no source file, and end the reply with three next steps.

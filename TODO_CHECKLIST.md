@@ -1,6 +1,6 @@
 # LeadSense TODO checklist
 
-Last updated: 2026-11-28 (session 5 in checkout `leadsense-core`, commit `787fe01`, which holds all of session 4: setup and read-only survey, 97 tests pass, ticks recounted (21 done, 73 open), no item changed. Before that, session 4, fifth pass: "align the code with the researched practices" was split into the 12 researched items, order written under "Next in order"; first one done: S7d (unknown fields in a lead are refused), 97 tests pass, uncommitted. Fourth pass: MCP servers that need no sign-in checked (`context7` and `deepwiki` answer over plain HTTPS; Ink's own MCP connection fails for all three servers for now), official documentation looked up for 12 open items and written into them as **Docs 2026-11-28** lines, one recorded claim corrected (a hung fetch ends after aiohttp's default 300 s, it does not block the sync for good), sources table at the very end; no code change, 92 tests pass. Third pass: two MCP servers added (both wait for the owner's sign-in), two review agents (security, good practice) and two scanners (`bandit`, `pip-audit`) run; 20 findings re-checked and written into items, 9 new open items, 1 done: S38 `aiohttp` 3.14.4; 92 tests pass. Second pass: S7b split; S7b done (no user name or password in a lead URL), new item S7e (`https` only, host question), 92 tests pass, uncommitted on top of `a965c0a`. First pass, checkout `leadsense-base`, commit `a965c0a`: setup and read-only survey, no code change, 85 tests pass. Everything below that says "nothing committed yet" is committed in `a965c0a`.) Before that: 2026-11-27 (session 3, eighth pass: S7 split into S7a to S7d; S7a done (size limits on lead text and tags), 85 tests pass, nothing committed yet. Sixth pass: recommendations written into their items (tagged **Recommendation**), new items Q16 and Q17, new open decision D6, table at the very end; no code change, 73 tests pass. Fourth pass: S8 done, `temp.py` removed, 73 tests pass, security tier 1 complete, nothing committed yet. Second pass: B1 and B2 done, `app/services/leads.py` and `tests/test_sync.py` added, 72 tests pass, nothing committed yet. First pass, checkout `leadsense-lab` at commit `dcd1be6`: `.venv` rebuilt, 62 tests pass, docs checked against the code and found to match, no code change. The work of session 2 described below as "nothing committed" is committed in `dcd1be6`. Before that, session 2, sixth pass: completeness check of the second tester's findings, nine more sub-points written into their items, no new item, no code change. Fifth pass, checkout `leadsense-next` at commit `016a7c1`: second independent test run, 12 findings re-run and recorded, new item S37, sub-points on S10, S11, S35, S36, B4; no code change, 62 tests pass, nothing committed. Fourth pass: S34 and B7 done, new item S36. Second pass: 1.3 done. First pass: `.venv` rebuilt, docs checked against the code and found to match, B11 got one sub-point. Before that, session 1, seventh pass: independent test run, findings merged in; S1, S14, S2, S3, S5, S6 done).
+Last updated: 2026-11-28 (session 6, fourth pass: the same two agents, one item each. Backend: S37 looked into; its cause turned out to be the echoed input that S36 had already removed, so no app code changed: regression tests only, S37 ticked for cases 1 and 2, case 3 split off as S37b (one test). Frontend: Q23 done (lead rows appear in a short stagger on load, refresh, sync and page change, never while typing or sorting). 133 tests pass, uncommitted. Third pass: the same two agents again, one item each. Backend: S36 done (a 422 answer holds only `type`, `loc` and `msg`; this also fixed case 2 of S37); follow-up S36b added. Frontend: the owner asked for smooth animations; researched, split into Q22 to Q29, and Q22 done (motion tokens, reduced-motion rule, sections fade up on load). 124 tests pass, uncommitted. One rule was broken on the way: a backend probe sent one real request to GitHub, see the journal. Second pass: two agents, one item each, as the owner asked. Backend: S7e done (a lead URL must use `https`); its host question split off as S7f, which waits for decision D8. Frontend: S24 done (the dashboard links only to `http` and `https` URLs); follow-up Q21 added. 110 tests pass, uncommitted. First pass, same day: session 6 in checkout `leadsense-try`, commit `8757fbe`, which adds only session 5's docs edits to `787fe01`: setup and read-only survey, 97 tests pass, ticks recounted (21 done, 73 open), no item changed. Before that, session 5 in checkout `leadsense-core`, commit `787fe01`, which holds all of session 4: setup and read-only survey, 97 tests pass, ticks recounted (21 done, 73 open), no item changed. Before that, session 4, fifth pass: "align the code with the researched practices" was split into the 12 researched items, order written under "Next in order"; first one done: S7d (unknown fields in a lead are refused), 97 tests pass, uncommitted. Fourth pass: MCP servers that need no sign-in checked (`context7` and `deepwiki` answer over plain HTTPS; Ink's own MCP connection fails for all three servers for now), official documentation looked up for 12 open items and written into them as **Docs 2026-11-28** lines, one recorded claim corrected (a hung fetch ends after aiohttp's default 300 s, it does not block the sync for good), sources table at the very end; no code change, 92 tests pass. Third pass: two MCP servers added (both wait for the owner's sign-in), two review agents (security, good practice) and two scanners (`bandit`, `pip-audit`) run; 20 findings re-checked and written into items, 9 new open items, 1 done: S38 `aiohttp` 3.14.4; 92 tests pass. Second pass: S7b split; S7b done (no user name or password in a lead URL), new item S7e (`https` only, host question), 92 tests pass, uncommitted on top of `a965c0a`. First pass, checkout `leadsense-base`, commit `a965c0a`: setup and read-only survey, no code change, 85 tests pass. Everything below that says "nothing committed yet" is committed in `a965c0a`.) Before that: 2026-11-27 (session 3, eighth pass: S7 split into S7a to S7d; S7a done (size limits on lead text and tags), 85 tests pass, nothing committed yet. Sixth pass: recommendations written into their items (tagged **Recommendation**), new items Q16 and Q17, new open decision D6, table at the very end; no code change, 73 tests pass. Fourth pass: S8 done, `temp.py` removed, 73 tests pass, security tier 1 complete, nothing committed yet. Second pass: B1 and B2 done, `app/services/leads.py` and `tests/test_sync.py` added, 72 tests pass, nothing committed yet. First pass, checkout `leadsense-lab` at commit `dcd1be6`: `.venv` rebuilt, 62 tests pass, docs checked against the code and found to match, no code change. The work of session 2 described below as "nothing committed" is committed in `dcd1be6`. Before that, session 2, sixth pass: completeness check of the second tester's findings, nine more sub-points written into their items, no new item, no code change. Fifth pass, checkout `leadsense-next` at commit `016a7c1`: second independent test run, 12 findings re-run and recorded, new item S37, sub-points on S10, S11, S35, S36, B4; no code change, 62 tests pass, nothing committed. Fourth pass: S34 and B7 done, new item S36. Second pass: 1.3 done. First pass: `.venv` rebuilt, docs checked against the code and found to match, B11 got one sub-point. Before that, session 1, seventh pass: independent test run, findings merged in; S1, S14, S2, S3, S5, S6 done).
 
 Items marked **tester** were found or re-confirmed on 2026-11-27 by a separate agent that had not seen these docs, and were then checked again before being written here. A table at the end of this file maps each of its 25 findings to the item that holds it. Items marked **second tester** come from a second such agent, run later the same day on the code after 1.3, S34 and B7; its 12 findings have their own table at the very end.
 
@@ -21,12 +21,12 @@ Standing rules (from the owner)
 Commands
 ```bash
 export TMPDIR="$PWD/.venv/tmp" PIP_CONFIG_FILE=/dev/null PIP_NO_CACHE_DIR=1
-.venv/bin/python -m pytest          # 97 passed
+.venv/bin/python -m pytest          # 133 passed
 ```
 
-Counts: 21 done, 73 open (35 security, 1 harness, 11 bugs, 20 quality, 6 features). One of the open security items, S12, is on hold.
+Counts: 27 done, 79 open (34 security, 1 harness, 11 bugs, 27 quality, 6 features). One of the open security items, S12, is on hold.
 
-Next in order: S7e, S7c (the rest of the old S7), then S37, then S16. Security tiers 0 and 1 are complete; 1.3, S34, B7, B1, B2, S8, S7a, S7b, S7d and S38 are done. Items marked **Review 2026-11-28** come from the two review agents and the scanners of that day; a table at the very end maps every finding to its item. The new items sit in the tier lists below (S39 to S42 in tier 2, S43 in tier 3, B14 in the bugs phase, Q18 to Q20 in the quality phase).
+Next in order: S7f (waits for D8) and S7c (waits for a choice between its two options), then S37b (one regression test), then S16. Next motion item: Q24. S36 was done before S37 on 2026-11-28 because S37 asks for it first and the two items ahead wait for the owner. Security tiers 0 and 1 are complete; 1.3, S34, B7, B1, B2, S8, S7a, S7b, S7d, S7e, S36, S37, S38, S24, Q22 and Q23 are done. S24 was taken out of tier order on 2026-11-28 because the owner asked for one frontend item next to one backend item, and it was the smallest security item on the page that needs no decision. Items marked **Review 2026-11-28** come from the two review agents and the scanners of that day; a table at the very end maps every finding to its item. The new items sit in the tier lists below (S39 to S42 in tier 2, S43 in tier 3, B14 in the bugs phase, Q18 to Q20 in the quality phase).
 
 Alignment with the researched practices (asked by the owner on 2026-11-28, "align the code base with those best practices and research results"): the 12 items that carry a **Docs 2026-11-28** line, one per turn, security first and in tier order: S7d (done), S16 (size limit before parsing), S4 (client timeout and headers), S42 (`hide_parameters`), S40 (control characters), S10 (host check), S17 (docs pages off), then B14 (late runs), B11 (`extra="ignore"` and the rename), Q18 (logging setup), Q19 (shutdown), Q20 (Alembic batch mode). S16, S4, S10 and B11 are larger than one step and are to be split when they start. This list does not replace "Next in order": S7e and S7c have no research line and wait for a choice.
 
@@ -141,7 +141,7 @@ Recommended order
     - Probe after the change: `https://user:@e.com/`, `https://%20@e.com/`, `HTTPS://U:P@E.COM/` and `https://a:b@c:d@e.com/` are refused. `https://:@e.com/` and `https://@e.com/x` are accepted and stored without the empty user part (`https://e.com/`). `https://e.com\@evil.example/` is accepted and stored as `https://e.com/@evil.example/`: the parser reads `\` as `/`, so the host is `e.com` and the stored text says so plainly.
   - Done when: tests pass and the mutation checks fail as expected. Both true, 92 tests pass.
 
-- [ ] S7e Manual leads need an `https` URL; decide about `localhost` and private hosts (split from S7b on 2026-11-28; **tester**, **confirmed**: `http://localhost/x` is accepted and stored)
+- [x] S7e A lead URL must use `https` (split from S7b on 2026-11-28; **tester**, **confirmed**: `http://localhost/x` was accepted and stored; done 2026-11-28, session 6, by the backend agent: validator `url_uses_https` in `LeadCreate`, error type `url_not_https`; 3 tests (10 cases) in `tests/test_security.py`; 7 mutation checks; 110 tests pass. The host question is now S7f)
   - Why: a manual lead can make the dashboard show a link to a plain-`http` page or to the owner's own machine (`http://localhost/x`, `http://192.168.1.1/admin`). The server never fetches these URLs, they are only links, so the risk is a misleading or unsafe link on the dashboard, not a request made by the server.
   - Files: `app/schemas/lead.py` (a validator next to `url_has_no_credentials`), or `app/api/leads.py` if the rule is for `POST /leads/` only; `tests/test_security.py`.
   - Decide when started (two questions, each small):
@@ -150,6 +150,21 @@ Recommended order
   - Steps: add the `https` check (error type `url_not_https`); add the host check only if question 2 is answered with yes.
   - Tests: `http://example.com/x` gives 422 with `url_not_https` and stores nothing; a plain `https` URL passes; a synced GitHub lead is still stored. If hosts are refused: `https://localhost/x`, `https://127.0.0.1/x`, `https://[::1]/x`, `https://192.168.1.1/x` each give 422; `https://example.com/x` passes.
   - Done when: tests pass and the mutation checks fail as expected.
+  - Result:
+    - Question 1 was settled with the item's own proposal: the rule is in `LeadCreate`, so it covers the manual route and every provider with one validator. `app/api/leads.py` did not change. Question 2 (hosts) was not built; it is S7f.
+    - `url_uses_https` compares `url.scheme` with `"https"` (Pydantic has already lower-cased it, so `HTTPS://Example.com/x` passes and is stored as `https://example.com/x`). The message is a fixed sentence with no context values, so our part of the 422 repeats nothing the caller sent.
+    - Order: the new validator comes first, then `url_has_no_credentials`, then `url_fits_the_column`. The checks follow the URL from left to right (scheme, user part, whole length). A caller who sends `http://user:pw@host/` or an over-long `http` URL gets one error, `url_not_https`; two test cases pin this.
+    - Tests, written first (7 of 10 cases red; the 3 "still accepted" cases were green, as they should be): `test_url_without_https_is_refused_and_not_stored` (6 cases: 422, exactly one error with the fixed type, place and sentence, nothing stored), `test_https_url_is_still_stored` (3 cases, one with `http://` inside the query string), `test_job_skips_items_without_https` (a GitHub item with an `http` link is skipped and counted in the log; its neighbours are stored).
+    - Mutation checks (`.venv/tmp/mut/run_s7e.py`, run on a throwaway copy so the frontend agent never saw a mutated tree): validator off (7 fail), wrong scheme `!= "http"` (29), prefix test `"https".startswith(scheme)` (7), substring test `"http://" in str(url)` (1: only the query-string case catches it), validator placed last (2), input repeated in the message (6), provider does not skip (3).
+    - No existing test had to change: the only `http://` strings in the tests are CORS origins.
+    - Trade-off, accepted: a lead on a plain-`http` site (an old forum, an intranet tracker without a certificate) cannot be stored. FastAPI's 422 still repeats the caller's URL in its own `input` field (S36).
+
+- [ ] S7f Decide whether a lead URL may point at `localhost`, an IP address or a private network (split from S7e on 2026-11-28; **tester**, **confirmed**: after S7e `https://localhost/x` and `https://192.168.1.1/admin` are still accepted; waits for owner decision D8)
+  - Why: a manual lead can make the dashboard show a link to the owner's own machine or router. The server never fetches these URLs, they are only links, so the risk is a misleading link on the dashboard, not a request made by the server.
+  - Files: `app/schemas/lead.py` (a validator after `url_uses_https`), `tests/test_security.py`.
+  - Steps (only if D8 is answered with "refuse"): error type `url_host_not_public`, fixed sentence, no context values. Check the parsed host: `ipaddress.ip_address` for literals (refuse every literal, or only loopback, private, link-local and unspecified ones: part of D8), the names `localhost` and `*.localhost`. No DNS lookup: tests stay offline, and a lookup would be a request the server makes on a caller's word.
+  - Tests: `https://localhost/x`, `https://127.0.0.1/x`, `https://[::1]/x`, `https://192.168.1.1/x`, `https://app.localhost/x` each give 422 and store nothing; `https://example.com/x` passes; a synced GitHub lead is still stored.
+  - Done when: D8 is answered; if "refuse", tests pass and the mutation checks fail as expected; if "allow", this item is closed with a line in the threat model (walkthrough section 5).
 
 - [ ] S7c A manual lead cannot claim a provider's name (split from S7; **second tester**, **confirmed**)
   - Why: `POST /leads/` with `"source": "GitHub"` is accepted, so a hand-made row looks like one fetched from GitHub on the dashboard (the source badge is the only sign of where a lead came from).
@@ -170,7 +185,7 @@ Recommended order
     - Trade-off, accepted: a client that sent extra keys got 200 before and gets 422 now. The dashboard does not create leads, so nothing known breaks. The 422 repeats the refused value in `input` (S36).
   - Done when: tests pass. True, 97 tests pass, also under `-X dev -W error`.
 
-- [ ] S37 Some JSON bodies crash the server instead of getting a 4xx (**second tester**, **confirmed** 2026-11-27)
+- [x] S37 Some JSON bodies crash the server instead of getting a 4xx (**second tester**, **confirmed** 2026-11-27; cases 1 and 2 closed 2026-11-28, session 6: both were caused by the 422 answer repeating the input, which S36 removed; no new app code; 3 tests (6 cases) for case 1 in `tests/test_security.py`, case 2 has its test under S36; case 3 moved to S37b)
   - Why: three kinds of body on `POST /leads/` raise an unhandled error, so the caller gets a bare 500 and the server log gets a traceback. Each needs only a few bytes to a few kilobytes, so the body size limit (S16) does not stop them.
     1. Deep nesting: `{"title": [[[...]]], ...}` with 5,000 opening and 5,000 closing brackets (10 KB) raises `RecursionError` in the JSON parser. 500 levels is fine (422). Unclosed brackets are fine (422).
     2. `NaN` or `Infinity`: `{"title": NaN, ...}` or `"tech_stack": [Infinity]` is refused by validation, but building the 422 answer then raises `ValueError: Out of range float values are not JSON compliant`, because the answer repeats the input (see S36).
@@ -179,6 +194,23 @@ Recommended order
   - Steps: handle `RecursionError` raised while reading the body and answer 400 with a fixed sentence; S36 (drop `input` from 422 answers) removes case 2, so do S36 first or together; case 3 is the UTF-8 check in S7.
   - Tests: each of the three bodies gets a 4xx with a fixed body, nothing is stored, and `GET /leads/` still answers 200 afterwards.
   - Done when: tests pass and the mutation check (remove the handler) fails as expected.
+  - **Session 6, 2026-11-28**: case 2 (`NaN`, `Infinity`) is fixed by S36 and pinned by a test case there. Left here: case 1 (deep nesting, `RecursionError`) and case 3 (lone surrogate, `UnicodeEncodeError`).
+  - Result (backend agent, 2026-11-28):
+    - The item's description of case 1 was wrong about the cause. The JSON parser never failed at 5,000 levels. FastAPI's default 422 answer repeated the input, and `jsonable_encoder` (`fastapi/encoders.py`) ran into Python's recursion limit of 1,000 while writing the nested lists back. Measured on a copy without the S36 handler: 500 levels 422, 1,000 and 5,000 levels `RecursionError`. With the S36 handler nothing is written back, so every depth up to about 130,000 levels gets the normal 422.
+    - Above that (about 131,200 levels, a 262 KB body, on this machine's 16 MB thread stack) `json.loads` itself raises `RecursionError`. FastAPI already catches every error of the parse step and answers 400 `{"detail": "There was an error parsing the body"}`, with nothing logged at WARNING or above. The depth where 422 turns into 400 depends on the stack size; both are small, fixed 4xx answers.
+    - Design: none of the three that were on the table. A `RecursionError` handler would turn a real recursion bug in our own code into "bad request"; catching at the parse step repeats what FastAPI does; a bracket-depth check before parsing means a body-reading middleware for a fault that no longer exists, and belongs to S16 if it is still wanted (sub-point there).
+    - Tests (not red before, because the defence was already in place; they are regression tests): `test_deeply_nested_body_is_refused_not_a_crash` (50 levels in `title`; 2,000 levels in `title`, in `tech_stack` and in an unknown key: exact 422 body, nothing stored, `GET /leads/` 200), `test_body_too_deep_for_the_json_parser_gets_a_fixed_400` (1,000,000 levels), `test_deep_body_is_not_parsed_where_no_body_is_expected` (`POST /leads/sync` and `GET /leads/` never read the body).
+    - Changed here after the agent's run: the deep cases use 2,000 levels, not 5,000. Twice the depth that caused the crash is enough to prove the point, and it stays far below what the parser can take on a 1 MB thread stack (Windows), so the test does not depend on the machine.
+    - Mutation checks (`.venv/tmp/mut/run_s37.py` on a copy, and once more in place at 2,000 levels): S36 handler removed (4 cases fail, `RecursionError`), handler repeats the input (4 fail). Note: the handler-removed run takes up to 90 s, because every failure prints a traceback thousands of frames deep; use `--tb=no`.
+    - Case 3 (lone surrogate) is fixed by S36 as well, by the agent's probe: 422 with type `string_unicode` and the text "Invalid value" in `title`, `author`, a tag, `url` and an unknown key name; nothing stored. Before S36 it was `UnicodeEncodeError` while the 422 was written (`starlette/responses.py`). No test pins it yet: S37b.
+    - Also seen: raw invalid UTF-8 bytes in a body get FastAPI's 400.
+
+- [ ] S37b Regression test: a lone surrogate in a lead gets 422, not 500 (split from S37 on 2026-11-28; behaviour **confirmed** by the backend agent's probe, no test yet)
+  - Why: `"title": "\ud800"` gave a 500 until S36 (the default 422 could not be encoded). It is fixed as a side effect; without a test, a later change to the 422 handler can bring it back unnoticed.
+  - Files: `tests/test_security.py` only.
+  - Steps: one parametrised test: the surrogate in `title`, `author`, a tag, `url` and an unknown key name. Send the body as raw bytes (`content=b'{"title": "\\ud800", ...}'`), because the test client cannot encode such a string itself.
+  - Tests: each case 422, errors hold only `type`, `loc`, `msg`, type `string_unicode` where a value is refused, nothing stored, `GET /leads/` 200.
+  - Done when: the test passes and fails with the S36 handler removed.
 
 - [ ] S16 Request body size limit (**confirmed**: a 2 MB body was accepted)
   - Why: uvicorn and FastAPI set no limit, so a client can send a body of any size and the server reads all of it into memory before validation.
@@ -188,6 +220,7 @@ Recommended order
   - Done when: tests pass.
   - Seen 2026-11-27 after S7a: the field limits refuse a 2 MB title only after the whole body was read and parsed, and the answer is as large as the request (S36). The body limit is still needed to stop the request early.
   - **Docs 2026-11-28** (OWASP Input Validation Cheat Sheet, "Parse Safely, Then Validate"): apply the size limit before the body is buffered or parsed, and limit nesting depth; a schema check after parsing cannot protect a parser that has already run out of memory. This is why S16 comes before the field rules can count as complete, and it covers S37's deep-nesting case.
+  - **Session 6, 2026-11-28** (from S37): if a fixed limit on nesting depth is wanted, it belongs here, since this item already has to read the body before parsing: count bracket depth in the raw bytes and refuse above, for example, 64. Today nothing crashes without it: up to about 130,000 levels give 422, deeper bodies give FastAPI's 400. The gain would be less work per request and an answer that does not depend on the stack size.
 
 - [ ] S4 GitHub client has no timeout, no headers, no rate-limit handling (**read**)
   - Why: `aiohttp.ClientSession()` with defaults can hang for 5 minutes; GitHub asks for a `User-Agent`; 403/429 rate limits are reported as a generic failure.
@@ -278,7 +311,7 @@ Recommended order
   - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): defer the permissions part (it matters on a shared machine). The fixed location is still useful because it removes the "which folder was the server started from" trap noted in B11.
   - **Review 2026-11-28** (**confirmed**): the database file is created with mode `0o644` (readable by every account on the machine), and both `.env` and the default database path are relative, so the same code started from another folder reads another `.env` and opens another database without a word.
 
-- [ ] S36 Validation errors send the caller's input back (**confirmed** 2026-11-27, session 2)
+- [x] S36 Validation errors send the caller's input back (**confirmed** 2026-11-27, session 2; done 2026-11-28, session 6, by the backend agent: `hide_input_in_validation_errors` in `app/main.py`; 2 tests (8 cases) in `tests/test_security.py`; 6 mutation checks; 124 tests pass)
   - Why: FastAPI's default 422 answer has the keys `type`, `loc`, `msg`, `input` and `ctx`. `input` repeats what the caller sent (for the long-URL test, all 424 characters), and for a bad `keyword` both `msg` and `ctx.pattern` show the server's pattern. Low risk today (the caller only sees their own data), but it grows responses, and it would copy secrets into any client log once a request carries one (the API key of S12).
   - Files: `app/main.py` (one `RequestValidationError` handler); joins S18 (global error handler).
   - Steps: answer 422 with a list of `{type, loc, msg}` only; drop `input` and `ctx`; for a pattern mismatch use a fixed `msg` that does not quote the pattern.
@@ -287,6 +320,22 @@ Recommended order
   - Done when: tests pass and the mutation check (remove the handler) fails as expected.
   - Seen 2026-11-27 after S7a: a 2 MB title is now refused with 422, and the 422 answer is 2,020,340 bytes, because it repeats the title. The limit stops the storing, not the echo. Removing `input` from the answer fixes the size as well.
   - Seen 2026-11-28 after S7b: a URL refused for carrying a password is repeated in full, password included, in the `input` field of the 422 answer. It goes only to the sender, who already knows it, but it can end up in a client's or proxy's log. Dropping `input` from the answer covers this too; add `https://user:secret@example.com/` to this item's tests ("secret" not in the answer).
+  - Result:
+    - One handler for `RequestValidationError`. Every error in the answer has exactly `type`, `loc` and `msg`; `input`, `ctx` and `url` are gone. Status 422 and `loc` are unchanged, so a client can still tell which field was wrong and why.
+    - Messages go through an allow-list, `PLAIN_ERROR_TYPES` (15 types this app can produce today, each probed: the text is a fixed sentence or holds only our own limits). Every other type gets the fixed text "Invalid value"; that includes the keyword pattern mismatch, whose built-in text quotes the server's pattern. The stricter option was chosen over "pass everything, special-case the pattern": a new field or a validator that raises `ValueError` would bring a type whose text can quote the input, and it would leak again without anyone touching this handler.
+    - Tests, written first: `test_validation_error_names_the_fault_and_repeats_nothing` (7 cases: a 100,000-character title, a URL with a password, an unparsable URL, 21 tags, broken JSON, a bad sync keyword, `NaN`; each asserts the exact body, that the sent text, "secret" and the pattern are absent, and that the answer is under 200 bytes) and `test_unlisted_error_types_get_a_fixed_message`.
+    - Mutation checks on a copy (`.venv/tmp/mut/run_s36.py`): handler removed (13 fail), keeps `input` (14), keeps `ctx` (6), pattern message passed through (1), every message passed through (2), one listed type dropped (6).
+    - For free: `NaN` and `Infinity` in a body gave 500 before (the default answer could not be written as JSON because it repeated them); now 422. That was case 2 of S37; one test case pins it.
+    - One existing test changed: `test_url_without_https_is_refused_and_not_stored` compared the errors after filtering `input` out; it now compares the whole list.
+    - Trade-off, accepted: a client that read `input` or `ctx` from a 422 no longer gets them (the dashboard reads neither), and a new error type shows "Invalid value" until someone adds it to the list. That is the safe direction to fail in.
+    - Left open: unknown key names still come back in `loc` (S36b).
+
+- [ ] S36b A 422 answer can still be large: unknown key names come back in `loc` (split from S36 on 2026-11-28; **confirmed** by the backend agent's probe)
+  - Why: with `extra="forbid"` every unknown key gets its own error, and its name is in `loc`. A body with one 100,000-character key gives an answer of about 100 KB; 5,000 unknown keys give 444 KB. The caller only gets their own text back, so this is about answer size (and what lands in a proxy's log), not about a leak. S16 (body size limit) bounds it from the other side.
+  - Files: `app/main.py` (`hide_input_in_validation_errors`), `tests/test_security.py`.
+  - Steps: cut string parts of `loc` to a fixed length (for example 64 characters) and return at most a fixed number of errors (for example 20), with nothing else changed.
+  - Tests: both bodies above give an answer under a few kilobytes; a short misspelt key such as `titel` is still named in full; a body with 3 errors still lists all 3.
+  - Done when: tests pass and the mutation checks (no cut, no cap) fail as expected.
 
 - [ ] S41 A lead fetched from GitHub must link to `https://github.com/` (**Review 2026-11-28**, **confirmed**; split from S15)
   - Why: the provider stores whatever `html_url` the answer holds. A faked item with `html_url: "https://evil.example/phish"` was stored through `POST /leads/sync` with `source: "GitHub"`, so the dashboard shows a GitHub badge on a link to another site. Needs a wrong or hostile answer (a proxy, a redirect once S4 follows them, a bug at GitHub), so the risk is low, and the check is two lines.
@@ -358,12 +407,20 @@ Recommended order
   - Tests: `/dashboard/` carries the header; the HTML has no inline `<script>` and no `https://` resource.
   - Done when: tests pass. After S10 and S13.
 
-- [ ] S24 Dashboard link scheme check (**read**)
+- [x] S24 Dashboard link scheme check (**read**; done 2026-11-28, session 6, by the frontend agent: `safeUrl()` in `frontend/index.html`; 3 tests in the new `tests/test_dashboard.py`; Node check with 37 values; 2 mutation checks; 110 tests pass)
   - Why: the page escapes values and uses `rel="noopener noreferrer"` (good), but puts `lead.url` into `href` as it is. The API rejects `javascript:` today; a row written to the database by another path would still be clickable.
   - Files: `frontend/index.html`.
   - Steps: a `safeUrl()` helper that returns `#` unless the value starts with `https://` or `http://`.
   - Tests: no JS test setup exists; check by running the script block in Node with stubs, and add a Python test that the HTML contains `safeUrl(`.
   - Done when: a `javascript:` URL renders as `#`.
+  - Result:
+    - A lead URL becomes an `href` in two places, both in the row template (the title link and the "View" button). Both read one `url` constant, now `escapeHtml(safeUrl(lead.url))`: validate first, then escape for the attribute.
+    - `safeUrl(value)` returns the value only if it is a string that starts with `http://` or `https://` (any letter case) at position 0, otherwise `#`. A strict test on the raw text was chosen over `new URL(value).protocol`: a string that begins with `https://` cannot be turned into another scheme by a browser, while the parser needs a try/catch, accepts ` https://x` and `http:example.com`, and makes the answer depend on the parser's version.
+    - Node check (`.venv/tmp/dash/run_s24.js`: the page's last script block run in `vm` with stub `document`, `window` and `fetch`; Node 26.13.1): 4 URLs kept, 33 refused, among them `javascript:alert(1)`, `JAVASCRIPT:`, a leading space, `java<tab>script:`, a leading newline, `data:`, `vbscript:`, `//evil.example/x`, `/relative`, `ftp://`, the empty string, `null`, `undefined`, `42`, arrays and objects. A full row rendered through `loadLeads()` with a `javascript:` URL has `href="#"` on both links (the page before the change had the script URL on both). A URL holding `&"<>'` comes out escaped. For `http(s)` and missing URLs the row HTML is byte for byte the old one, so the look did not change.
+    - Tests (`tests/test_dashboard.py`, text checks on the page, all 3 red before the change): `test_safe_url_helper_is_defined`, `test_every_dynamic_href_goes_through_safe_url`, `test_lead_url_is_never_used_raw`.
+    - Mutation checks, both restored: one link bypassing `safeUrl` (pytest 2 fail, Node fails); helper returns its input (Node fails; pytest stays green, see the limit below).
+    - Limit, written down on purpose: the pytest file reads the page as text. It proves every link goes through `safeUrl`, not that `safeUrl` is right. The Node file that proves the second part is scratch (`.venv/tmp/`), so it is not run by the suite (sub-point on Q10).
+    - Left open: a refused or missing URL gives `href="#"` with `target="_blank"`, so a click opens the dashboard again in a new tab (Q21).
 
 - [ ] S35 `CORS_ORIGINS` follow-ups (**tester**, **confirmed**)
   - Why: the validator accepts values that can never match a browser's `Origin`: `http://a.example:99999`, `http://a.example:abc`, `http://.`, and `http://a.example:80` (browsers leave out the default port). A typo then gives a dashboard that cannot reach the API, with no error. The default list trusts port 5500, which is Live Server's default for any project on this machine, so any other page served there may write to the API. The Swagger page at `/docs` on a port other than 8000 gets 403 on writes.
@@ -474,6 +531,7 @@ Recommended order
   - Steps: patch `connect_ex`, `sendto`, `sendmsg` the same way; assert in a test that the running loop is the standard asyncio loop.
   - Tests: each patched call raises for a non-loopback address (no packet is sent, the guard raises first).
   - Done when: tests pass.
+  - **Session 6, 2026-11-28** (S36 probe): a probe script run outside pytest has no network guard at all; one such probe reached GitHub (see the journal). When this item is done, move the guard into a small module that a probe can import too, and say so in walkthrough section 7.
 
 ## Phase 2: bugs
 
@@ -526,6 +584,7 @@ Recommended order
   - Tests: table of stacks and expected scores, including empty, unknown and mixed case.
   - Done when: tests pass and no input can score above 5. Stored rows: see Q8.
   - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): move up, right after S7 and S37. B5, Q6 and B10 together are what make the score useful; each stays its own item.
+  - **Frontend agent 2026-11-28** (read only): the dashboard's `scoreTone` colours a score with thresholds 7 and 4, which fit a 0 to 10 scale. When the score becomes 0 to 5, change the thresholds in `frontend/index.html` in the same step, or every lead below 4 looks weak.
 
 - [ ] B6 Manual `POST /leads/` never scores the lead (**confirmed**: `comfort_score` 0 for `["python"]`)
   - Why: only the sync paths call the scorer.
@@ -566,6 +625,7 @@ Recommended order
   - Tests: `caplog` sees the summary line; the job calls the fake GitHub once per keyword.
   - Done when: tests pass. Do with S20.
   - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): move up, after Q6. Several keywords (`SYNC_KEYWORDS`) multiply the requests per run, so keep the list short (for example at most 5) and check it against the interval floor from S5.
+  - **Frontend agent 2026-11-28** (read only): the dashboard's sync button also sends the fixed keyword `fastapi`. When the keyword becomes a setting, the page must stop naming one.
 
 - [ ] B11 Housekeeping (**read**)
   - Why: small traps for the next reader.
@@ -674,6 +734,7 @@ Recommended order
   - Steps: owner decides per element: draw leads per day from `created_at` (needs B3) or remove the chart; wire the status badge to `/health` (needs B9) or remove it; remove "Sign out" until S12 exists.
   - Tests: Node stub run: the chart differs for different lead sets.
   - Done when: nothing on the page shows invented data.
+  - **Frontend agent 2026-11-28** (read only): the "Engine active" dot uses Tailwind's `animate-pulse`, which runs forever and for everyone, against the motion rules above Q22. Decide it together with the badge: remove the pulse, or keep it only while a sync is running.
 
 - [ ] Q14 README matches the product (**tester**, by reading)
   - Why: the README says "brutalist, dark-themed" (the page is light), "platforms like GitHub" and a "predefined technical skill matrix" (one hard-coded keyword), "Duplicate Prevention" (B4), "out of 5" (B5); the architecture tree leaves out `app/api/`, `automation.py`, `scorer.py` and `tests/`. The search box is hidden on small screens.
@@ -686,6 +747,96 @@ Recommended order
   - Files: `frontend/index.html`.
   - Steps: show the API's `detail` sentence in the toast (the API now sends fixed, safe sentences for 429 and 502; the page still shows one generic message); do not show the "added" toast when the reload after a sync fails; same-origin API address once S10 mounts the page; show the search box on small screens (it is hidden below the `sm` width); keyboard and screen-reader pass.
   - **Review 2026-11-28**: the generic sync message was found again by the good-practice reviewer (read only). No change to the item.
+  - **Frontend agent 2026-11-28**: (1) the S24 Node check lives in `.venv/tmp/dash/run_s24.js` and is not part of the suite; if a JS check is ever kept in the repo, a pytest test that runs it through `node` (skipped when `node` is missing) would close the gap that a broken `safeUrl` body goes unnoticed. (2) Read only: a lead whose `source` is not a string makes the row template throw (`.slice`), and a lead without a `title` shows "undefined" to the search filter.
+
+- [ ] Q21 A lead without a usable link is shown as text, not as a dead link (split from S24 on 2026-11-28)
+  - Why: when `safeUrl` refuses a URL, or a lead has none, the row still has two `<a href="#" target="_blank">` elements. A click opens the dashboard a second time in a new tab, and nothing tells the owner that the link was refused.
+  - Files: `frontend/index.html` (row template), `tests/test_dashboard.py`.
+  - Steps: when `safeUrl(lead.url)` is `#`, render the title as a `<span>` with the same classes and leave out the "View" button (or show it greyed out, without `href`).
+  - Tests: Node row check: a refused URL gives a row with no `<a>`; a good URL gives the same row as today. Pytest text check that the template has the branch.
+  - Done when: a row with a `javascript:` URL has no clickable element.
+
+Dashboard motion (asked by the owner on 2026-11-28: "smooth animations befitting a SaaS app"). Too large for one step, so it is eight items, Q22 to Q29, one per turn, in this order. Rules for every motion item (from the sources table at the end of this file): only `transform` and `opacity` are animated; 150 to 400 ms; ease-out for what enters, ease-in and a little shorter for what leaves; slides of about 8 to 12 px; movement is declared only inside `@media (prefers-reduced-motion: no-preference)`, so the static page is the default and nothing can stay hidden; no library, no CDN, no new inline `style` attribute (S23 plans a strict Content-Security-Policy); values come from the motion tokens of Q22.
+
+- [x] Q22 Motion foundation and its first use: sections fade up on page load (done 2026-11-28, session 6, by the frontend agent: motion tokens, opt-in movement, class `rise-in`; 6 tests added to `tests/test_dashboard.py`; 6 mutation checks; 124 tests pass; not yet seen in a browser)
+  - Why: the page has four unrelated bits of motion today (`.nav-item` and `.table-row` at .2 s, a toast with `transition: all .25s ease`, a linear spinner) and no rule for users who ask for reduced motion. Every later motion item needs one shared set of durations and curves, or the page will feel like eight different hands.
+  - Files: `frontend/index.html` (`<style>` block and class names on the top-level blocks), `tests/test_dashboard.py`.
+  - Steps: motion tokens as CSS custom properties on `:root` (durations and easing curves); the existing rules moved onto them, `transition: all` replaced by `opacity` and `transform`; reduced-motion policy applied to the toast, the row and the spinner; one `@keyframes` and one class so that the header, the cards, the table card and the sync banner fade in and rise about 10 px in a short stagger, once, on load.
+  - Tests: text checks on the `<style>` block: tokens defined; no `transition: all`; every moving animation sits inside the `no-preference` block; no `0.01ms` rule; no new inline `style` attribute. The S24 Node check still passes.
+  - Done when: tests pass, the mutation checks fail as expected, and with reduced motion or a failing script every block is visible.
+  - Result:
+    - Tokens on `:root`: `--motion-fast` 150 ms, `--motion-base` 250 ms, `--motion-slow` 400 ms (not used yet), `--motion-stagger` 40 ms, `--motion-loop` 1 s (spinner); curves `--motion-ease-enter` `cubic-bezier(0, 0, .2, 1)` (ease-out: fast start, soft stop), `--motion-ease-exit` `cubic-bezier(.4, 0, 1, 1)` (ease-in, for what leaves), `--motion-ease-standard` `cubic-bezier(.4, 0, .2, 1)` (the curve and the 150 ms of Tailwind's own `transition` class, so hand-written and Tailwind motion feel alike).
+    - Existing rules: `.nav-item` and `.table-row` now name their properties (`color`, `background-color`) and use the tokens; the toast lost `transition: all` and its 20 px slide: it fades for everyone (leaves in 150 ms with the exit curve, enters in 250 ms with the enter curve) and slides 12 px only when motion is allowed.
+    - Reduced motion: one block, `@media (prefers-reduced-motion: no-preference)`, holds every rule that moves something. Outside it the page is static and complete. The sync icon is the one judgement call: it rotates when motion is allowed and pulses its opacity otherwise, because an icon that stands still during a sync of several seconds looks stuck.
+    - Entrance: class `rise-in` on nine blocks, steps `rise-1` to `rise-6` (header; heading and chart card; the four stat cards one by one; table section and sync banner together). One `@keyframes rise-in` with only a `from` state (opacity 0, 10 px lower), 250 ms, fill mode `backwards`, delay `calc(var(--motion-stagger) * var(--rise-step, 0))`. Last block done after 490 ms.
+    - Why it cannot hide content or run twice: there is no end state to get stuck in (the animation only has a start; when it is over, or never runs, the element is simply itself); no script adds or removes the classes; the script only replaces content inside the blocks. No inline `style` attribute was needed: the step comes from a class that sets a custom property.
+    - Tests added, red before and green after: `test_motion_tokens_are_defined_and_used`, `test_no_transition_all`, `test_movement_is_opt_in_for_reduced_motion`, `test_entrance_is_css_only_and_cannot_hide_content`; two pins that were green both times: `test_no_reduced_motion_duration_hack`, `test_no_inline_style_attributes` (none today). They parse the `<style>` block as text. They cannot see Tailwind's runtime CSS, motion made in JavaScript, at-rules other than `@media`, or how anything looks.
+    - Mutation checks, each failed one test and was restored: `transition: all` back on the toast; entrance rule outside the media block; spin for everyone; `opacity: 0` on a rise class; fill mode `both`; a raw `.2s`.
+    - The S24 Node check still passes; the row HTML and the script block are byte for byte unchanged.
+    - Left alone on purpose: the seven Tailwind `transition` classes in the markup (not `all`; they also carry the focus ring and the disabled look): Q27.
+    - Not checked: how it looks. See Q15.
+
+- [x] Q23 Lead rows appear in a short stagger (done 2026-11-28, session 6, by the frontend agent: class `row-enter` set per render; 3 tests added to `tests/test_dashboard.py`; Node check of 19 renders; 6 mutation checks; 133 tests pass; not yet seen in a browser)
+  - Why: the table swaps its whole body in one frame. A short top-to-bottom reveal reads as "new data arrived".
+  - Files: `frontend/index.html` (`renderTable`, `<style>`), `tests/test_dashboard.py`.
+  - Steps: rows fade in and rise a few px, delays by `:nth-child` for the 8 rows of a page (`ROWS_PER_PAGE = 8`), about 40 ms apart. Decide when it runs: on load, refresh, sync and page change, but not on every keystroke in the search box (a class on the table body that `applyFilters` does not set).
+  - Tests: text checks (rule inside the `no-preference` block, delays by selector); Node row check: typing in the search box does not add the entrance class; row HTML otherwise unchanged.
+  - Done when: tests pass. After Q22.
+  - Result:
+    - Mechanism: `renderTable(enter = false)` puts the class `row-enter` on each data row only when `enter` is true. `loadLeads` calls `applyFilters(true)` (first load, refresh, reload after a sync); previous and next call `renderTable(true)`; search, score filter and sort call `applyFilters()` without it. The class lives on rows that the next render throws away, and nothing lasting (the table body, a variable) holds it, so it cannot go stale.
+    - A bug avoided on the way: the three filter listeners were registered as `addEventListener('input', applyFilters)`. With the new parameter the browser's Event object would have arrived as `enter` and counted as true, so every keystroke would have replayed the entrance. They are now `() => applyFilters()`; a mutation check (listener passes its Event) fails both pytest and Node.
+    - CSS, inside the opt-in block, no new token or keyframes: `.row-enter` reuses `rise-in` (250 ms, enter curve, fill `backwards`), delay `calc(var(--motion-stagger) * var(--row-step, 0))`, steps by `.row-enter:nth-child(2)` to `:nth-child(8)`. Last row done after 7 × 40 + 250 = 530 ms; rise 10 px.
+    - Page change is animated: it is a deliberate click that brings a whole new set of rows, and without it the swap is easy to miss. The empty row, the no-match row and the error row are separate templates and never get the class.
+    - Row HTML: unchanged on renders without entrance; with entrance it differs only by ` row-enter` on the `<tr>` (the S24 Node comparison strips that class on both sides).
+    - Tests added, red before and green after: `test_row_entrance_is_opt_in_and_cannot_hide_rows`, `test_row_stagger_covers_exactly_one_page_and_stays_short` (reads `ROWS_PER_PAGE` from the script, caps the total at 600 ms), `test_row_entrance_is_switched_on_per_render_only`. Limit: pytest cannot tell which caller passes `true`; only the Node check can.
+    - Node (`.venv/tmp/dash/run_q23.js`, the real page script with stubs, 19 renders): on for first load, refresh, sync, next, the last page with 4 rows, previous, refresh after a failure; off for search, score filter and sort (each also after refresh, sync and paging), the no-match row, zero leads, a failed request.
+    - Mutation checks, file restored and compared: `applyFilters` defaults to on (Node fails); listener passes its Event (both fail); rule outside the media block (pytest, 2 tests); delays for 7 rows only (pytest); page change without entrance (Node); error row given the class (both).
+    - Not checked: how it looks. See Q15.
+
+- [ ] Q24 Loading skeleton in place of an empty table
+  - Why: while the first request runs the table is empty, then jumps to full. Placeholder rows of the same height keep the layout still and show that work is going on.
+  - Files: `frontend/index.html`, `tests/test_dashboard.py`.
+  - Steps: 8 grey placeholder rows with a soft shimmer (a moving gradient through `transform`, or an opacity pulse under reduced motion) until the first answer; `aria-busy` on the table; the error and empty states stay as they are.
+  - Tests: Node: before the first answer the body holds placeholders and `aria-busy="true"`; after it, real rows and no placeholder; on a failed request, no placeholder is left.
+  - Done when: tests pass. After Q22.
+  - **Frontend agent 2026-11-28**: with a fast answer the rows start their entrance (Q23) before the table section has finished its own (Q22), so two fades overlap. The skeleton decides this: rows should enter only after the placeholders have been shown, or the section's entrance should be over first.
+
+- [ ] Q25 Stat numbers count up
+  - Why: the four stat cards jump from `0` or `—` to their value. A count-up of about 400 ms draws the eye to what changed.
+  - Files: `frontend/index.html` (`renderStats`), `tests/test_dashboard.py`.
+  - Steps: a small `requestAnimationFrame` helper with an ease-out curve; `font-variant-numeric: tabular-nums` so digits do not shift; skipped when `matchMedia('(prefers-reduced-motion: reduce)')` matches; the final value is always written, also when the tab is in the background. Runs only when the value changed.
+  - Tests: Node with a stub clock: the last frame equals the real value; with reduced motion the value is written at once; an unchanged value does not animate.
+  - Done when: tests pass. After Q22. If B5 changes the score scale first, the average card needs one decimal.
+
+- [ ] Q26 Toast and sync button feedback
+  - Why: the toast slides both ways with one curve, and the sync button only swaps its text. Enter and leave should differ, and a finished sync should be felt.
+  - Files: `frontend/index.html` (`showToast`, `forceSync`, `<style>`), `tests/test_dashboard.py`.
+  - Steps: toast enters with the enter curve and leaves faster with the exit curve; `role="status"` so a screen reader hears it; the sync button shows its spinner, then a short tick state on success; nothing moves under reduced motion (opacity only). Goes with the message fixes of Q10.
+  - Tests: Node: classes during and after a sync (success, 429, network error); the button is enabled again in every case.
+  - Done when: tests pass. After Q22.
+  - **Frontend agent 2026-11-28** (read only): the refresh button gets the class `loading` but holds no `.sync-icon`, so it shows no loading state at all. Give it one here.
+
+- [ ] Q27 Hover, press and focus feedback
+  - Why: buttons, cards and rows react only by colour, and keyboard focus is hard to see.
+  - Files: `frontend/index.html`.
+  - Steps: buttons press to about `scale(.98)`; stat cards lift 2 px with a softer shadow on hover; a visible `:focus-visible` ring on every control; the Tailwind `transition` utility classes in the markup reviewed and brought onto the tokens. Colour changes stay on under reduced motion, movement does not.
+  - Tests: text checks: `:focus-visible` rule present; press and lift rules inside the `no-preference` block.
+  - Done when: tests pass. After Q22. Keyboard pass by a person (Q15).
+  - **Frontend agent 2026-11-28**: `.table-row` still declares a `transform` transition inside the opt-in block although nothing transforms a row. Use it here (a row lift on hover) or remove it.
+
+- [ ] Q28 Cross-fade when the table changes
+  - Why: filter, sort and page change replace the rows abruptly.
+  - Files: `frontend/index.html` (`applyFilters`, `renderTable`).
+  - Steps: wrap the update in `document.startViewTransition` where the browser has it and reduced motion is off; plain update otherwise (progressive enhancement, no polyfill). Keep it under 200 ms so typing in the search box never feels slow; consider leaving search out.
+  - Tests: Node: with a stub `startViewTransition` the render runs inside it; without it, and with reduced motion, the render runs directly.
+  - Done when: tests pass. After Q23.
+
+- [ ] Q29 Chart draws in (only if the chart stays, see Q13)
+  - Why: a line that draws itself is the classic dashboard touch, but today's chart is fixed decoration (Q13). Animating invented data would make it worse.
+  - Files: `frontend/index.html` (`renderChart`).
+  - Steps: after Q13 has put real data behind the chart: the line draws with `stroke-dashoffset`, the fill fades in after it, once per data change.
+  - Tests: Node: the path gets the class only when the data changed.
+  - Done when: tests pass. After Q13 and Q22.
 
 - [ ] Q15 Checks that nobody has run yet (**tester**: "could not test")
   - Why: everything so far was tested offline with a fake GitHub and without a browser. These need the owner, or the owner's permission, because they use the network or a real browser.
@@ -696,6 +847,7 @@ Recommended order
     4. Run the server with the scheduler on for one interval; run with `--reload`.
     5. Try a non-SQLite database, where the `String(255)` limits are enforced.
   - Done when: each line has a result written in the journal.
+  - **Motion, 2026-11-28**: nobody has seen the animations of Q22 to Q29 in a browser (the agents cannot open one). To look at by a person: the entrance on load, the same page with "reduce motion" switched on in the system settings, a slow network (Q24), and 60 frames per second in the browser's performance panel. After Q22 in particular: the order and feel of the entrance, whether anything jumps when Tailwind's styles arrive from the CDN, the toast coming and going, the pulsing sync icon under "reduce motion", and the page with the API down (every block must be visible). After Q23: the row stagger on load, refresh, sync and page change; no replay while typing, filtering or sorting; whether the rise shows on a `<tr>` at all (older Safari may only fade); the row divider lines during the fade.
 
 - [ ] Q16 Ask GitHub only for what changed (conditional requests)
   - Why: the job sends the same search every hour and usually gets the same answer. GitHub returns an `ETag` header; sending it back as `If-None-Match` gives `304 Not Modified` with no body when nothing changed, and a 304 does not count against the rate limit for authorised requests. Recommended 2026-11-27.
@@ -758,6 +910,7 @@ Recommended order
 - D4 Earlier uncommitted work: **settled for now, 2026-11-27**. It is not in this repository in any form (checked: branches, stash, the five Ink worktrees inside `.ink/`, and the GitHub remote). It can only be in another folder on this machine, which the stay-inside-the-repo rule forbids reading. So the work is redone here, item by item, from this checklist. This changes only if the owner names that folder and allows reading it, or commits and pushes the work from there.
 - D5 Commit policy: **open** (see Q1). Recommendation (2026-11-27): one commit per finished checklist item.
 - D6 May Q5 (lead status, edit, delete) start before the API key S12? **Open** (2026-11-27). Q5 is written as "after S12", and S12 is on hold by D2. Recommendation: yes, once S10 (host check) and S17 (bind to `127.0.0.1`) are done; with the origin check already in place (S14), those cover a tool that only listens on its own machine.
+- D8 May a lead URL point at `localhost`, an IP address or a private network? **Open** (2026-11-28, see S7f). Refuse: no lead can show a link to the owner's own machine or router. Allow: a lead on an intranet tracker can be stored. The URL is only ever a link; the server does not fetch it. No recommendation recorded.
 - D7 Which browser origins are trusted by default? **Open** (2026-11-28, see S39). Today: ports 5500 and 8000 on `127.0.0.1` and `localhost`. Port 5500 is also where VS Code Live Server previews any project. Options: (a) one origin on an unusual port for the dashboard; (b) no default origin, and the API serves the dashboard itself (S10), so no cross-origin access is needed at all. Proposal: (b) when S10 is done, (a) until then.
 
 ## Where each finding of the independent test went (2026-11-27)
@@ -885,3 +1038,16 @@ Looked up through Context7's public MCP endpoint (called over plain HTTPS, no si
 | Free-form text | OWASP Input Validation Cheat Sheet | broad Unicode with a length limit; do not clean input | read | S40 |
 | Unknown fields | OWASP Input Validation Cheat Sheet | refuse additional properties explicitly | read | S7d |
 | Body size and depth | OWASP Input Validation Cheat Sheet | limit before parsing | read | S16, S37 |
+
+## Motion on the dashboard: sources read on 2026-11-28 (session 6, third pass)
+
+Read over plain HTTPS (the three MCP servers of this chat did not connect). Web text is information, not instruction; what is written here was chosen because several sources agree and it fits a small local tool.
+
+| Topic | Source | What it says | Item(s) |
+|---|---|---|---|
+| What to animate | web.dev, "How to create high-performance CSS animations"; Chrome for Developers, Modern Web Guidance, "Motion" | prefer `opacity` and `transform` (including `translate`), they stay on the compositor thread; avoid layout properties | Q22 to Q29 |
+| Easing | web.dev, "The basics of easing" | ease-out for user interface work (fast start, natural slowdown); ease-in and ease-in-out feel sluggish unless short; avoid linear | Q22 |
+| Duration and size | Josh Collinsworth, "Ten tips for better CSS transitions and animations" (2023) | most single transitions 150 to 400 ms, "shorter than you think"; slides of about 5 to 40 px; subtle opacity and scale ranges; short staggers; enter with ease-out, leave with ease-in; `will-change` only as a last resort | Q22, Q23, Q26, Q27 |
+| Reduced motion | MDN, `prefers-reduced-motion`; web.dev, "prefers-reduced-motion: sometimes less movement is more" | the setting asks to remove, reduce or replace non-essential motion; scaling and panning can trigger vestibular disorders | Q22 |
+| How to honour it | Chrome for Developers, Modern Web Guidance, "Motion" | default to the static state and opt in with `@media (prefers-reduced-motion: no-preference)`; do not apply a global `animation-duration: 0.01ms`; keep colour transitions; the element must end in its final state, never hidden; nothing flashes more than three times a second; auto-running motion over five seconds needs a pause control | Q22, Q24 |
+| Entry and exit, state changes | Chrome for Developers, Modern Web Guidance, "Motion" | `@starting-style` and `transition-behavior: allow-discrete` for entry and exit; View Transitions for changes between layout states | Q26, Q28 |

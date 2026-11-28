@@ -1,5 +1,6 @@
 """One short test per defence. Each was checked by switching the defence off and seeing it fail."""
 import asyncio
+import json
 from pathlib import Path
 
 import pytest
@@ -7,12 +8,13 @@ from pydantic import ValidationError
 
 from datetime import datetime, timedelta
 
+from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings, settings
 from app.db.models import Lead
 from app.db.session import engine
-from app.main import app, build_scheduler
+from app.main import app, build_scheduler, hide_input_in_validation_errors
 from app.schemas.lead import TEXT_MAX_LENGTH, LeadResponse
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import GitHubProvider
@@ -306,3 +308,105 @@ def test_known_lead_fields_are_all_still_accepted(client):
     created = client.post("/leads/", json={**LEAD, "author": "octocat", "tech_stack": ["python"]})
     assert created.status_code == 200
     assert (created.json()["author"], created.json()["tech_stack"]) == ("octocat", ["python"])
+
+
+# S7e: a lead URL must use https
+NOT_HTTPS = {"type": "url_not_https", "loc": ["body", "url"], "msg": "URL should use the https scheme"}
+
+
+@pytest.mark.parametrize("url", [
+    "http://example.com/x",
+    "HTTP://example.com/x",
+    "http://localhost/x",
+    "http://example.com:443/x",
+    "http://user:secret@example.com/x",  # the scheme is checked before the credentials
+    "http://example.com/".ljust(300, "a"),  # and before the length
+])
+def test_url_without_https_is_refused_and_not_stored(client, url):
+    response = client.post("/leads/", json={**LEAD, "url": url})
+    assert response.status_code == 422
+    assert response.json()["detail"] == [NOT_HTTPS]
+    assert client.get("/leads/").json() == []
+
+
+@pytest.mark.parametrize("url, stored", [
+    ("https://example.com/x", "https://example.com/x"),
+    ("HTTPS://Example.com/x", "https://example.com/x"),
+    ("https://example.com/?next=http://a.example/", "https://example.com/?next=http://a.example/"),
+])
+def test_https_url_is_still_stored(client, url, stored):
+    created = client.post("/leads/", json={**LEAD, "url": url})
+    assert (created.status_code, created.json()["url"]) == (200, stored)
+    assert [lead["url"] for lead in client.get("/leads/").json()] == [stored]
+
+
+def test_job_skips_items_without_https(client, fake_github, issue, caplog):
+    fake_github([issue(1), {**issue(2), "html_url": "http://github.com/acme/repo/issues/2"}, issue(3)])
+    with caplog.at_level("WARNING", logger="app.services.github"):
+        asyncio.run(auto_sync_github_gigs())
+    assert sorted(lead["url"] for lead in client.get("/leads/").json()) == [f"https://github.com/acme/repo/issues/{n}" for n in (1, 3)]
+    assert "skipped 1 item" in caplog.text
+
+
+# S36: a 422 answer names the field and the fault, and repeats nothing that was sent
+AS_JSON = {"Content-Type": "application/json"}
+
+
+@pytest.mark.parametrize("path, sent, error", [
+    ("/leads/", {"json": {**LEAD, "title": "SENT" * 25_000}}, ("string_too_long", ["body", "title"], "String should have at most 255 characters")),
+    ("/leads/", {"json": {**LEAD, "url": "https://user:secret@example.com/x"}}, ("url_has_credentials", ["body", "url"], "URL should not contain a user name or password")),
+    ("/leads/", {"json": {**LEAD, "url": "SENT not a url"}}, ("url_parsing", ["body", "url"], "Input should be a valid URL, relative URL without a base")),
+    ("/leads/", {"json": {**LEAD, "tech_stack": ["SENT"] * 21}}, ("too_long", ["body", "tech_stack"], "List should have at most 20 items after validation, not 21")),
+    ("/leads/", {"content": '{"title": "SENT", oops}', "headers": AS_JSON}, ("json_invalid", ["body", 18], "JSON decode error")),
+    ("/leads/sync", {"params": {"keyword": 'SENT" repo:x/y'}}, ("string_pattern_mismatch", ["query", "keyword"], "Invalid value")),
+    # S37, case 2: this was a 500, because `NaN` could not be written into the answer
+    ("/leads/", {"content": '{"title": NaN, "url": "https://example.com/1", "source": "manual"}', "headers": AS_JSON}, ("string_type", ["body", "title"], "Input should be a valid string")),
+])
+def test_validation_error_names_the_fault_and_repeats_nothing(client, fake_github, path, sent, error):
+    fake_github()
+    response = client.post(path, **sent)
+    assert response.status_code == 422
+    assert response.json() == {"detail": [dict(zip(("type", "loc", "msg"), error))]}  # no `input`, no `ctx`
+    assert not any(text in response.text for text in ("SENT", "secret", "A-Za-z"))
+    assert len(response.content) < 200
+
+
+def test_unlisted_error_types_get_a_fixed_message():
+    error = {"type": "value_error", "loc": ("body", "x"), "msg": "Value error, SENT", "input": "SENT", "ctx": {"error": ValueError("SENT")}}
+    response = asyncio.run(hide_input_in_validation_errors(None, RequestValidationError([error])))
+    assert json.loads(response.body) == {"detail": [{"type": "value_error", "loc": ["body", "x"], "msg": "Invalid value"}]}
+
+
+# S37, case 1: deep nesting is refused like any other wrong value.
+# It was a 500 while the 422 answer repeated the input: writing 1,000 nested lists into it raised `RecursionError`.
+# 2,000 levels: twice that, and still shallow enough for the JSON parser on a 1 MB thread stack.
+def nested(depth, key="title"):
+    return json.dumps({**LEAD, key: None}).replace("null", "[" * depth + "]" * depth)
+
+
+@pytest.mark.parametrize("depth, key, error", [
+    (50, "title", ("string_type", ["body", "title"], "Input should be a valid string")),
+    (2_000, "title", ("string_type", ["body", "title"], "Input should be a valid string")),
+    (2_000, "tech_stack", ("string_type", ["body", "tech_stack", 0], "Input should be a valid string")),
+    (2_000, "unknown", ("extra_forbidden", ["body", "unknown"], "Extra inputs are not permitted")),
+])
+def test_deeply_nested_body_is_refused_not_a_crash(client, depth, key, error):
+    response = client.post("/leads/", content=nested(depth, key), headers=AS_JSON)
+    assert response.status_code == 422
+    assert response.json() == {"detail": [dict(zip(("type", "loc", "msg"), error))]}
+    listed = client.get("/leads/")
+    assert (listed.status_code, listed.json()) == (200, [])
+
+
+def test_body_too_deep_for_the_json_parser_gets_a_fixed_400(client):
+    # The parser stops when the stack is full (about 131,000 levels on 16 MB); FastAPI answers for it.
+    response = client.post("/leads/", content=nested(1_000_000), headers=AS_JSON)
+    assert (response.status_code, response.json()) == (400, {"detail": "There was an error parsing the body"})
+    listed = client.get("/leads/")
+    assert (listed.status_code, listed.json()) == (200, [])
+
+
+def test_deep_body_is_not_parsed_where_no_body_is_expected(client, fake_github):
+    fake_github()
+    assert client.post("/leads/sync", content=nested(1_000_000), headers=AS_JSON).status_code == 200
+    assert client.request("GET", "/leads/", content=nested(1_000_000), headers=AS_JSON).status_code == 200

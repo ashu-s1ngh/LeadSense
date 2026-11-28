@@ -25,6 +25,14 @@ class LeadCreate(BaseModel):
 
     @field_validator("url")
     @classmethod
+    def url_uses_https(cls, url: HttpUrl) -> HttpUrl:
+        # A stored URL is shown as a link: over plain `http` the page behind it can be read or swapped on the way.
+        if url.scheme != "https":
+            raise PydanticCustomError("url_not_https", "URL should use the https scheme")
+        return url
+
+    @field_validator("url")
+    @classmethod
     def url_has_no_credentials(cls, url: HttpUrl) -> HttpUrl:
         # A stored URL is shown as a link: a password would be published, and a user name
         # such as `github.com@` makes another host look like GitHub.
