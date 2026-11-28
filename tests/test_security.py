@@ -259,3 +259,50 @@ def test_long_github_text_is_cut_not_dropped(client, fake_github, issue):
     asyncio.run(auto_sync_github_gigs())
     (lead,) = client.get("/leads/").json()
     assert (lead["title"], lead["author"]) == ("T" * 255, "L" * 255)
+
+
+# S7b: no user name or password in a lead URL
+@pytest.mark.parametrize("url", [
+    "https://user:secret@example.com/4",
+    "https://github.com@evil.example/a",  # the host is evil.example; github.com is only the user name
+    "https://:secret@example.com/4",
+])
+def test_url_with_credentials_is_refused_and_not_stored(client, url):
+    response = client.post("/leads/", json={**LEAD, "url": url})
+    assert response.status_code == 422
+    assert [error["type"] for error in response.json()["detail"]] == ["url_has_credentials"]
+    assert client.get("/leads/").json() == []
+
+
+@pytest.mark.parametrize("url, stored", [
+    ("https://example.com/a@b", "https://example.com/a@b"),
+    ("https://example.com/?to=a@b.c", "https://example.com/?to=a@b.c"),
+    ("https://@example.com/x", "https://example.com/x"),  # an empty user part is dropped by the URL parser
+])
+def test_at_sign_without_credentials_is_allowed(client, url, stored):
+    created = client.post("/leads/", json={**LEAD, "url": url})
+    assert (created.status_code, created.json()["url"]) == (200, stored)
+
+
+def test_job_skips_items_with_credentials_in_the_url(client, fake_github, issue, caplog):
+    fake_github([issue(1), {**issue(2), "html_url": "https://user:secret@github.com/acme/repo/issues/2"}, issue(3)])
+    with caplog.at_level("WARNING", logger="app.services.github"):
+        asyncio.run(auto_sync_github_gigs())
+    assert sorted(lead["url"][-1] for lead in client.get("/leads/").json()) == ["1", "3"]
+    assert "skipped 1 item" in caplog.text
+    assert "secret" not in caplog.text
+
+
+# S7d: unknown fields in a lead are refused, not dropped
+@pytest.mark.parametrize("field, value", [("comfort_score", 5), ("id", 7), ("created_at", "2020-01-01T00:00:00Z"), ("titel", "typo")])
+def test_unknown_lead_fields_are_refused_and_nothing_is_stored(client, field, value):
+    response = client.post("/leads/", json={**LEAD, field: value})
+    assert response.status_code == 422
+    assert [(error["type"], error["loc"]) for error in response.json()["detail"]] == [("extra_forbidden", ["body", field])]
+    assert client.get("/leads/").json() == []
+
+
+def test_known_lead_fields_are_all_still_accepted(client):
+    created = client.post("/leads/", json={**LEAD, "author": "octocat", "tech_stack": ["python"]})
+    assert created.status_code == 200
+    assert (created.json()["author"], created.json()["tech_stack"]) == ("octocat", ["python"])

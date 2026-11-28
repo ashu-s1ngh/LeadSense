@@ -14,13 +14,24 @@ Tag = Annotated[str, StringConstraints(min_length=1, max_length=TAG_MAX_LENGTH)]
 
 class LeadCreate(BaseModel):
     # Lengths are checked after the outer spaces are removed.
-    model_config = ConfigDict(str_strip_whitespace=True)
+    # Unknown fields are refused: a dropped field would look accepted to the caller.
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     title: Text
     url: HttpUrl
     source: Text
     author: Optional[str] = Field(default=None, max_length=TEXT_MAX_LENGTH)
     tech_stack: list[Tag] = Field(default=[], max_length=TAGS_MAX_COUNT)
+
+    @field_validator("url")
+    @classmethod
+    def url_has_no_credentials(cls, url: HttpUrl) -> HttpUrl:
+        # A stored URL is shown as a link: a password would be published, and a user name
+        # such as `github.com@` makes another host look like GitHub.
+        if url.username is not None or url.password is not None:
+            # No values in the message or its context: they would be repeated in the answer.
+            raise PydanticCustomError("url_has_credentials", "URL should not contain a user name or password")
+        return url
 
     @field_validator("url")
     @classmethod

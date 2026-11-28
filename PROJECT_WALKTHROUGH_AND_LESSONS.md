@@ -2,7 +2,7 @@
 
 A guide to how the project works, why it is built this way, and what was learned while working on it. Updated with every task. Dated history is in `PROJECT_JOURNAL.md`; open work is in `TODO_CHECKLIST.md`.
 
-Last updated: 2026-11-27, session 3 in checkout `leadsense-lab` (commit `dcd1be6`, which holds the session 2 work; then B1 and B2 done: one shared function saves fetched leads; then S8: `temp.py` removed; then section 9, recommendations and feature ideas, added; then S7a: size limits on lead text and tags; 85 tests pass). Before that, session 2 in checkout `leadsense-next` (commit `016a7c1`; test harness, S1, S14, S2, S3, S5 and S6 done; two independent test runs merged in; 1.3, S34 and B7 done, 62 tests pass).
+Last updated: 2026-11-28, session 4 in checkout `leadsense-base` (commit `a965c0a`, which holds all of session 3; setup and survey; then S7b: a lead URL may not carry a user name or password; then a security review, a good-practice review and two scanners, with S38 done: `aiohttp` 3.14.4; then official documentation looked up for 12 open items; then the first of them done, S7d: unknown fields in a lead are refused; 97 tests pass, uncommitted). Before that: 2026-11-27, session 3 in checkout `leadsense-lab` (commit `dcd1be6`, which holds the session 2 work; then B1 and B2 done: one shared function saves fetched leads; then S8: `temp.py` removed; then section 9, recommendations and feature ideas, added; then S7a: size limits on lead text and tags; 85 tests pass). Before that, session 2 in checkout `leadsense-next` (commit `016a7c1`; test harness, S1, S14, S2, S3, S5 and S6 done; two independent test runs merged in; 1.3, S34 and B7 done, 62 tests pass).
 
 ## 1. What LeadSense does
 
@@ -44,7 +44,7 @@ APScheduler ───────────────► auto_sync_github_gi
 | `tests/conftest.py` | Test harness: network guard, in-memory database, API client, fake GitHub. |
 | `tests/test_smoke.py` | 10 smoke tests for the harness and the main paths. |
 | `tests/test_sync.py` | Saving fetched leads: each rule is tested through the route and through the job (`@CALLERS`), plus the lost race and the job's database-error path. |
-| `tests/test_security.py` | One short test per security defence (S1, S14, S2, S3, S5, S6, S34, S8, S7a so far). |
+| `tests/test_security.py` | One short test per security defence (S1, S14, S2, S3, S5, S6, S34, S8, S7a, S7b, S7d so far). |
 | `pytest.ini`, `requirements-dev.txt` | Test settings and test-only dependencies. |
 
 ## 3. Architectural decisions already in the code, with their trade-offs
@@ -68,6 +68,9 @@ APScheduler ───────────────► auto_sync_github_gi
 - **SQL logging (S6).** Off by default, `DB_ECHO=true` turns it on for debugging.
 - **Input model and output model are separate (S34, B7).** `LeadCreate` is strict: the URL must be `http`/`https` and at most 255 characters after percent-encoding (`URL_MAX_LENGTH`, the column size; error type `url_too_long`). `LeadResponse` is lenient and stands alone (`url: str`, `from_attributes=True`): it describes what is in the database, whatever rules were in force when the row was written. Cost: field names are listed twice. Gain: tightening input can never break reading.
 - **Limits on what a lead may hold (S7a).** The limits are the column sizes (`TEXT_MAX_LENGTH = 255`, tied to the model by a test) plus two chosen numbers for tags (20 tags, 50 characters each: far above any real tech list, far below anything that hurts). Text is trimmed first, so `"   "` counts as empty. Two callers, two policies: a person posting a lead gets a 422 and can fix the input; text from GitHub is cut to fit by `clip()` in the provider, because nobody is there to fix it and a long title is still a good lead. Cost: a cut title loses its end without a mark, and a title made only of spaces is skipped.
+- **A lead URL is a plain address, nothing more (S7b).** `LeadCreate.url_has_no_credentials` refuses any URL with a user name or password. Two reasons: the URL is stored and shown, so a password in it is published; and a user name can be dressed up as a host (`https://github.com@evil.example/`). The rule is in the model, not the route, so the same line protects manual input and the GitHub sync, where such an item is skipped. Decided on the parsed URL, never on the raw text: `@` in a path or query is ordinary, and the parser already settles tricks such as `\` before the host. Cost: a real link with credentials (rare, and bad practice) cannot be stored. The error names the rule and carries no values.
+- **The lead input model says what it takes, and refuses the rest (S7d).** `LeadCreate` has `extra="forbid"`. Before, an unknown field was dropped in silence: safe, since nothing unknown reached the database, but a caller who misspelt `title` as `titel` got an error about a missing title and one who sent `comfort_score: 5` got 200 and a score of 0. Now each unknown field is named in a 422. Second gain: a column added to the model later cannot become settable from outside just because the name happens to match; it has to be added to `LeadCreate` on purpose. Cost: stricter for clients that send extras. Only the input model is strict; `LeadResponse` and the provider's reading of GitHub's JSON stay tolerant, because GitHub may add keys at any time.
+- **A dependency with a published advisory gets the fixed patch release, even when the risk here is small (S38).** `aiohttp` 3.14.3 had 17 advisories, nearly all for its server side, which the app does not use. Reading each one to prove "not affected" costs more than a patch bump and has to be repeated at every audit; the bump costs one line and a test run. The line is drawn at patch releases with a green suite: a minor or major jump is its own item with its own reading of the change log. Not done on purpose: the three other flagged packages, because the app does not import them and the right fix is to stop installing them (S21).
 - **One bad item from GitHub costs one item (S34, first part of S15).** `fetch_leads` builds leads in a loop, skips an item that fails validation and logs how many were skipped, never their content.
 - **One definition of a database session (1.3).** `SESSION_OPTIONS` in `app/db/session.py` holds every session option (`autocommit=False`, `autoflush=False`, `expire_on_commit=False`, `class_=AsyncSession`). The app and the test fixture both build their factory from it; only the engine differs. A test compares the two. Cost: one more public name. Gain: a test can no longer pass because its session is more forgiving than the real one.
 - **One writer for fetched leads (B1, B2).** `save_new_leads(db, fetched)` in `app/services/leads.py` is the only code that turns fetched leads into rows; the sync route and the scheduled job both call it. Its rules: a URL repeated in one batch is kept once (first copy wins, because GitHub returns newest first and the first copy is what the user would see); one `IN (...)` query finds the URLs already stored; one commit. If the commit fails with `IntegrityError` (another writer stored the same URL in between), it rolls back, logs a count and returns `[]`. Alternatives weighed: `INSERT OR IGNORE` (atomic, but SQLite-only SQL and it bypasses the ORM), and a commit per row (saves the non-clashing rows, but ten commits per sync and a half-saved batch on other errors). Cost of the choice: a lost race drops that run's whole batch until the next sync. The function does not `refresh` the rows: `expire_on_commit=False` keeps their values, which saves one query per lead.
@@ -121,6 +124,16 @@ A second fresh agent, again without the docs, reported 12 findings. All 12 were 
 2. **One new class of bug:** JSON bodies that crash the server instead of being refused (S37). A 10 KB body of nested brackets raises `RecursionError`; `NaN` crashes while the error answer is being built, because the answer repeats the input.
 3. **Known gaps measured again:** no size limits, no sync cooldown (40 calls in a row reached GitHub), no timeout on the GitHub call, no `Host` check, open `/docs`, wrong `/health`, frozen `created_at`.
 4. **What held:** the S34 fix, keyword validation, the foreign-origin write block, HTML escaping on the dashboard, and the migrations.
+
+### Third review (2026-11-28, session 4): two agents and two scanners
+
+- Asked for: relevant MCP servers, good practice, security, at most two agents. `context7` and `semgrep` were added to the owner's Ink account; both need the owner's sign-in before they offer any tool, so the work used what needs no account: web documentation, `bandit` and `pip-audit`.
+- Security review: no critical or high finding. Ten low or medium ones, the main one being that the default allow-list trusts port 5500, which other local projects use too (S39, D7).
+- Good-practice review: the two that matter are a scheduled sync that is dropped when it starts more than a second late (B14) and logging that is never set up (Q18).
+- Scanners: `bandit` found nothing in 426 lines. `pip-audit` found advisories in four of 78 packages; the one the app uses, `aiohttp`, was moved to the fixed patch release (S38).
+- All 23 results are mapped to items in a table near the end of `TODO_CHECKLIST.md`.
+- Fourth pass, same day: are there MCP servers without sign-in? Yes: `context7` and `deepwiki` answer `tools/list` and `tools/call` over plain HTTPS with no account. `deepwiki` was added to the Ink account too. Ink's own connection to all three servers failed ("error sending request"), so the lookups were made from the repo with a 25-line script (`.venv/tmp/mcp/call.py`). Twelve open items got a **Docs 2026-11-28** line with the documented practice; the sources are in the last table of the checklist.
+- One recorded claim was wrong and is corrected: a hung GitHub fetch does not stop the background sync for good. aiohttp ends it after its default 300 s.
 
 ## 5. Threat model (first version, for the owner to review: checklist S30)
 
@@ -239,6 +252,28 @@ A second fresh agent, again without the docs, reported 12 findings. All 12 were 
 - **Know the order of trimming and measuring.** Pydantic strips first and measures after, which is what makes a title of spaces invalid and lets a 255-character title with spaces around it pass. The provider cuts before the trim, so it can only make text shorter than the limit, never longer.
 - **Refusing input is not the same as not paying for it.** The 2 MB title is refused now, but the server still read it, parsed it and sent 2 MB back in the error. Field limits, a body size limit (S16) and a quiet error answer (S36) are three separate defences.
 - **Committed work makes the next setup short.** This checkout started with all 62 tests and the finished items already in place, because the previous session's work had been committed and pushed. The earlier checkouts each had to redo the same items by hand.
+- **A sync commit copies a folder, not a history.** `fcd6d49` ("Sync ... from leadsense-alt") copied an older folder over the newer one: 1,031 lines gone, `temp.py` back, `tests/test_sync.py` deleted. `a965c0a` put everything back two minutes later, and `git diff bcef39b a965c0a` is empty, so nothing was lost. Before a sync from another folder, compare it with `HEAD` (`git diff --stat`); a large count of deleted lines in tests and docs means the folder is the older one.
+- **Ask the parser, not the string.** "Does the URL contain `@`?" is the wrong question: `https://example.com/a@b` is harmless and `https://github.com@evil.example/` is not. `url.username` and `url.password` answer the right one, and the stored text is the parser's normalised form, so what was checked is what is shown.
+- **`is not None`, not truthiness, for "is it there".** A password with an empty user name gives `username=None, password="secret"`. A check written as `if url.username and url.password` lets it through; the mutation check with exactly that line turned two cases red.
+- **An error message is output too.** The custom error has a fixed sentence and no context, so the validator cannot leak the value it refused. The framework's own `input` field still does (S36): closing one echo showed the other.
+- **Allowed cases need tests as much as refused ones.** Three URLs with `@` in harmless places are in the suite, so a later "simpler" check on the raw text fails at once.
+- **A mutation runner must report the mutated run.** The first version of the S7b runner printed the result of a second run made after the file was restored, so every line said "92 passed". Six green lines for six broken defences looked wrong, and were: the script was at fault, not the tests. Print the run made while the mutation is in place, and distrust a mutation check that never goes red.
+- **A reviewer who is told what is already known finds new things.** The first two independent tests were given nothing and reported mostly items that were already open (8 of 8 in one run). This time both agents got the list of open items as "do not report again". Result: 20 findings, 9 of them new items and the rest new evidence on old ones. Independence matters for the judgement, not for the inventory.
+- **Check what a tool needs before counting on it.** Both MCP servers were added in seconds and then offered no tools: each wants a sign-in by the owner. A scanner that runs from a scratch venv (`bandit`, `pip-audit`) did the job the same hour. Have the plain route ready.
+- **Keep scanners out of the app's venv.** They bring 30 packages of their own. In `.venv/tmp/scan/venv` they cannot change what the app runs with, and the audit reads a `pip freeze` of the real venv.
+- **An audit result needs reading, not only counting.** "17 advisories" sounds like an emergency; 13 were about a server the app never starts. The count decides nothing, the affected code path does. The bump was still right, because it was cheaper than the proof.
+- **Defaults are part of the attack surface.** The origin check held against every trick the reviewer tried, and the weak point was the list it trusts: a port that a popular editor extension serves other projects on. A correct check with a generous default is a generous check.
+- **A library's default can cancel a setting next to it.** `coalesce=True` reads as "missed runs are caught up once". With the default grace time of one second the late run is dropped first, so the setting never applies. Check the defaults of the options not written down.
+- **Change a file in its own encoding.** `requirements.txt` is UTF-16. The pin was replaced at byte level and checked with `iconv ... | diff`, which showed one line. Opening and saving it as UTF-8 in the same step would have mixed a format change into a security fix.
+- **Documentation has a version, and the default answer is the newest one.** The first hit for APScheduler's late-run rules described version 4 (`add_schedule`, `coalesce="latest"`), which does not exist in the pinned 3.11.3. The pinned package itself was the reliable source: its `add_job` signature and `_configure` defaults. For a question about a default, read the installed code or run it.
+- **Research is also a review of what was already written.** The aiohttp page says the default total timeout is 300 s. The checklist had said so in S4, and the same day a sub-point claimed that one hung fetch blocks the sync "until the server restarts". The reviewer's probe had used a job that never returns, which is not what a network hang does. A finding that was reproduced can still be wrong about the real cause; compare the probe with the real code path.
+- **A protocol with a plain transport has a plain fallback.** MCP over HTTP is JSON-RPC in a POST. When the client's connection failed, `initialize` and `tools/call` from a short script gave the same answers. Knowing the layer below a tool keeps the work moving.
+- **A guideline can overrule a tidy design.** S40 planned to strip control characters from GitHub titles, in the style of `clip()`. OWASP lists "cleaning" input as a pitfall, because it changes meaning. Cutting a title at 255 characters keeps a prefix; deleting characters inside it makes a different string. The item now records both options.
+- **"No sign-in" and "connected" are two questions.** Whether a server wants an account is decided by the server. Whether the app can reach it is decided on this side. Test each one separately (`curl` showed 200 for two servers and 401 for the third) before concluding anything about either.
+- **Strict on what you accept from people, tolerant on what you read from services.** The same day's change refused unknown fields in a posted lead and left GitHub's answer free to carry any extra key. The difference is who can fix it: a caller can correct a request, nobody can correct GitHub's format.
+- **Safe is not the same as honest.** Dropping unknown fields was already safe. The fix was for the caller, who was told "200" about a request that was partly ignored. An API that hides what it did with the input makes its own bugs look like the client's.
+- **A validation option also changes the published contract.** After `extra="forbid"` the OpenAPI schema carries `additionalProperties: false`. A check of the generated schema is a cheap second witness that the rule is on.
+- **"Align with best practices" is a list, not a task.** The request named a whole research table. It became twelve items in a fixed order, security first, with the first one done and the larger ones marked for splitting. Progress is then a tick per turn, each with its own tests and mutation checks.
 
 ## 7. How the tests work
 
@@ -262,13 +297,34 @@ issue(...)          builds one GitHub search item
 ```bash
 export TMPDIR="$PWD/.venv/tmp" PIP_CONFIG_FILE=/dev/null PIP_NO_CACHE_DIR=1
 .venv/bin/python -m pip install -r requirements-dev.txt   # app + test dependencies
-.venv/bin/python -m pytest                      # 85 tests, offline
+.venv/bin/python -m pytest                      # 97 tests, offline
 .venv/bin/python -m http.server 5500 --bind 127.0.0.1 --directory frontend   # dashboard at http://127.0.0.1:5500
 .venv/bin/alembic upgrade head                  # creates ./leadsense.db
 .venv/bin/uvicorn app.main:app --reload         # starts the API and the scheduler (calls GitHub)
 ```
 
 Note: the server calls GitHub every 60 minutes, first after one interval. `SCHEDULER_ENABLED=false` switches that off.
+
+Security scans (these need the network; run them when dependencies change, not in the test suite):
+
+```bash
+export TMPDIR="$PWD/.venv/tmp" PIP_CONFIG_FILE=/dev/null PIP_NO_CACHE_DIR=1
+python3 -m venv .venv/tmp/scan/venv && .venv/tmp/scan/venv/bin/python -m pip install bandit pip-audit   # scratch venv, not the app's
+.venv/tmp/scan/venv/bin/bandit -r app alembic                     # static check of the code; 2026-11-28: no finding
+.venv/bin/python -m pip freeze > .venv/tmp/scan/freeze.txt
+.venv/tmp/scan/venv/bin/pip-audit -r .venv/tmp/scan/freeze.txt --no-deps --disable-pip --cache-dir .venv/tmp/scan/pip-audit-cache
+```
+
+The scanners live in their own venv so that the app's venv stays equal to `requirements-dev.txt`. `--cache-dir` keeps `pip-audit` from writing into the home folder.
+
+Documentation lookup without any sign-in (Context7's public MCP endpoint, called over HTTPS; needs the network):
+
+```bash
+.venv/bin/python .venv/tmp/mcp/call.py https://mcp.context7.com/mcp --list '{}'
+.venv/bin/python .venv/tmp/mcp/call.py https://mcp.context7.com/mcp query-docs '{"libraryId": "/sqlalchemy/alembic", "query": "render_as_batch for SQLite"}' 2000
+```
+
+The script lives in `.venv/tmp/` (git-ignored scratch). Put only library names and questions into a query, never code or secrets: the text goes to an outside service.
 
 ## 9. Recommendations and feature ideas (2026-11-27)
 

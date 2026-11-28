@@ -1,6 +1,6 @@
 # LeadSense TODO checklist
 
-Last updated: 2026-11-27 (session 3, eighth pass: S7 split into S7a to S7d; S7a done (size limits on lead text and tags), 85 tests pass, nothing committed yet. Sixth pass: recommendations written into their items (tagged **Recommendation**), new items Q16 and Q17, new open decision D6, table at the very end; no code change, 73 tests pass. Fourth pass: S8 done, `temp.py` removed, 73 tests pass, security tier 1 complete, nothing committed yet. Second pass: B1 and B2 done, `app/services/leads.py` and `tests/test_sync.py` added, 72 tests pass, nothing committed yet. First pass, checkout `leadsense-lab` at commit `dcd1be6`: `.venv` rebuilt, 62 tests pass, docs checked against the code and found to match, no code change. The work of session 2 described below as "nothing committed" is committed in `dcd1be6`. Before that, session 2, sixth pass: completeness check of the second tester's findings, nine more sub-points written into their items, no new item, no code change. Fifth pass, checkout `leadsense-next` at commit `016a7c1`: second independent test run, 12 findings re-run and recorded, new item S37, sub-points on S10, S11, S35, S36, B4; no code change, 62 tests pass, nothing committed. Fourth pass: S34 and B7 done, new item S36. Second pass: 1.3 done. First pass: `.venv` rebuilt, docs checked against the code and found to match, B11 got one sub-point. Before that, session 1, seventh pass: independent test run, findings merged in; S1, S14, S2, S3, S5, S6 done).
+Last updated: 2026-11-28 (session 4, fifth pass: "align the code with the researched practices" was split into the 12 researched items, order written under "Next in order"; first one done: S7d (unknown fields in a lead are refused), 97 tests pass, uncommitted. Fourth pass: MCP servers that need no sign-in checked (`context7` and `deepwiki` answer over plain HTTPS; Ink's own MCP connection fails for all three servers for now), official documentation looked up for 12 open items and written into them as **Docs 2026-11-28** lines, one recorded claim corrected (a hung fetch ends after aiohttp's default 300 s, it does not block the sync for good), sources table at the very end; no code change, 92 tests pass. Third pass: two MCP servers added (both wait for the owner's sign-in), two review agents (security, good practice) and two scanners (`bandit`, `pip-audit`) run; 20 findings re-checked and written into items, 9 new open items, 1 done: S38 `aiohttp` 3.14.4; 92 tests pass. Second pass: S7b split; S7b done (no user name or password in a lead URL), new item S7e (`https` only, host question), 92 tests pass, uncommitted on top of `a965c0a`. First pass, checkout `leadsense-base`, commit `a965c0a`: setup and read-only survey, no code change, 85 tests pass. Everything below that says "nothing committed yet" is committed in `a965c0a`.) Before that: 2026-11-27 (session 3, eighth pass: S7 split into S7a to S7d; S7a done (size limits on lead text and tags), 85 tests pass, nothing committed yet. Sixth pass: recommendations written into their items (tagged **Recommendation**), new items Q16 and Q17, new open decision D6, table at the very end; no code change, 73 tests pass. Fourth pass: S8 done, `temp.py` removed, 73 tests pass, security tier 1 complete, nothing committed yet. Second pass: B1 and B2 done, `app/services/leads.py` and `tests/test_sync.py` added, 72 tests pass, nothing committed yet. First pass, checkout `leadsense-lab` at commit `dcd1be6`: `.venv` rebuilt, 62 tests pass, docs checked against the code and found to match, no code change. The work of session 2 described below as "nothing committed" is committed in `dcd1be6`. Before that, session 2, sixth pass: completeness check of the second tester's findings, nine more sub-points written into their items, no new item, no code change. Fifth pass, checkout `leadsense-next` at commit `016a7c1`: second independent test run, 12 findings re-run and recorded, new item S37, sub-points on S10, S11, S35, S36, B4; no code change, 62 tests pass, nothing committed. Fourth pass: S34 and B7 done, new item S36. Second pass: 1.3 done. First pass: `.venv` rebuilt, docs checked against the code and found to match, B11 got one sub-point. Before that, session 1, seventh pass: independent test run, findings merged in; S1, S14, S2, S3, S5, S6 done).
 
 Items marked **tester** were found or re-confirmed on 2026-11-27 by a separate agent that had not seen these docs, and were then checked again before being written here. A table at the end of this file maps each of its 25 findings to the item that holds it. Items marked **second tester** come from a second such agent, run later the same day on the code after 1.3, S34 and B7; its 12 findings have their own table at the very end.
 
@@ -21,12 +21,14 @@ Standing rules (from the owner)
 Commands
 ```bash
 export TMPDIR="$PWD/.venv/tmp" PIP_CONFIG_FILE=/dev/null PIP_NO_CACHE_DIR=1
-.venv/bin/python -m pytest          # 85 passed
+.venv/bin/python -m pytest          # 97 passed
 ```
 
-Counts: 18 done, 65 open (31 security, 1 harness, 10 bugs, 17 quality, 6 features). One of the open security items, S12, is on hold.
+Counts: 21 done, 73 open (35 security, 1 harness, 11 bugs, 20 quality, 6 features). One of the open security items, S12, is on hold.
 
-Next in order: S7b, S7c, S7d (the rest of the old S7), then S37, then S16. Security tiers 0 and 1 are complete; 1.3, S34, B7, B1, B2, S8 and S7a are done.
+Next in order: S7e, S7c (the rest of the old S7), then S37, then S16. Security tiers 0 and 1 are complete; 1.3, S34, B7, B1, B2, S8, S7a, S7b, S7d and S38 are done. Items marked **Review 2026-11-28** come from the two review agents and the scanners of that day; a table at the very end maps every finding to its item. The new items sit in the tier lists below (S39 to S42 in tier 2, S43 in tier 3, B14 in the bugs phase, Q18 to Q20 in the quality phase).
+
+Alignment with the researched practices (asked by the owner on 2026-11-28, "align the code base with those best practices and research results"): the 12 items that carry a **Docs 2026-11-28** line, one per turn, security first and in tier order: S7d (done), S16 (size limit before parsing), S4 (client timeout and headers), S42 (`hide_parameters`), S40 (control characters), S10 (host check), S17 (docs pages off), then B14 (late runs), B11 (`extra="ignore"` and the rename), Q18 (logging setup), Q19 (shutdown), Q20 (Alembic batch mode). S16, S4, S10 and B11 are larger than one step and are to be split when they start. This list does not replace "Next in order": S7e and S7c have no research line and wait for a choice.
 
 Recommended change of order (2026-11-27, recorded at the owner's request; the owner picks each item): after S7 and S37 do B5, Q6 and B10 so the score can rank leads, then Q5 (lead status), and pull S21 forward; defer S22, S25 and the lock-file part of Q11. Details are in each item and in the table at the very end.
 
@@ -39,8 +41,8 @@ The test harness that these items need (1.1 and 1.2 in the next phase) is in pla
 Recommended order
 0. Found by the independent test, critical: S34 (done).
 1. Reachable today from any web page, or leaking data: S1, S14, S2, S3, S5, S6, S8 (all done).
-2. Hardening of the API and the GitHub client: S7a (done), S7b, S7c, S7d, S37, S16, S4, S15, S9, S10, S11, S17, S18, S36, S19, S20, S25.
-3. Supply chain and dashboard: S21, S22, S13, S23, S24, S35.
+2. Hardening of the API and the GitHub client: S7a (done), S7b (done), S7d (done), S7e, S7c, S37, S16, S4, S15, S41, S42, S40, S39, S9, S10, S11, S17, S18, S36, S19, S20, S25.
+3. Supply chain and dashboard: S38 (done), S21, S43, S22, S13, S23, S24, S35.
 4. Process: S30, S31, S32, S29.
 5. Gates for future features (do with the feature): S26, S27, S28, S33.
 6. On hold by the owner: S12.
@@ -119,7 +121,7 @@ Recommended order
   - **Second tester** (confirmed): a 300-character title and a 5,000-character `source` were stored in `String(255)` columns; a 2 MB title with 50,000 tags was stored (the tester used 5 MB and 200,000). `POST /leads/` with `"source": "GitHub"` and `"url": "https://github.com@evil.example/a"` was accepted: the host is `evil.example`, `github.com` is only the user name, and the row then looks like a GitHub lead on the dashboard. Added step: a manual lead must not be able to claim a provider's name; set `source` to `manual` in the route (or refuse the names in use by providers). Add one test for it.
   - Tests: over-long title, empty title, 21 tags, a 300-char URL, a URL with credentials, a lone surrogate and an unknown field each give 422.
   - Done when: tests pass.
-  - Split 2026-11-27 (session 3) into four items, because the rules are independent and the owner wants one small step per turn: **S7a** size limits (this item, done), **S7b** URL rules, **S7c** provider names, **S7d** unknown fields. The lone surrogate is kept in S37 only. Where another item says "S7", read the part that fits.
+  - Split 2026-11-27 (session 3) into four items, because the rules are independent and the owner wants one small step per turn: **S7a** size limits (this item, done), **S7b** URL rules (split again on 2026-11-28: S7b credentials, done; **S7e** `https` only and the host question), **S7c** provider names, **S7d** unknown fields. The lone surrogate is kept in S37 only. Where another item says "S7", read the part that fits.
   - Result of S7a:
     - `app/schemas/lead.py`: constants `TEXT_MAX_LENGTH = 255` (the size of the `title`, `source` and `author` columns), `TAG_MAX_LENGTH = 50`, `TAGS_MAX_COUNT = 20`; types `Text` and `Tag` (`StringConstraints`, 1 to the limit); `LeadCreate` has `str_strip_whitespace=True`, `title: Text`, `source: Text`, `author` at most 255, `tech_stack: list[Tag]` with at most 20 entries. Lengths are counted after the outer spaces are removed, and in characters (255 `é` pass).
     - `app/services/github.py`: `clip(value)` cuts a GitHub title or login to 255 characters before validation. Outside text that is too long is shortened, not refused, so the lead is kept. Values that are not text go to validation unchanged and the item is skipped as before.
@@ -127,11 +129,26 @@ Recommended order
     - Mutation checks, each seen red and restored (`.venv/tmp/mut/run_s7a.py`): no upper limit on title and source (2 cases fail), empty allowed (3), no stripping (2), no limit on author (1), no limit on tag count (1), no upper limit on a tag (1), empty tag allowed (1), constant differs from the column (5), provider does not cut (1).
     - Probe after the change: a 2 MB title with 5,000 tags gives 422 and 0 rows (before: stored). The 422 answer itself is 2.0 MB, because it repeats the input: that is S36, and S16 caps the request. An empty or blank `author` is stored as `''`, not as "no author" (noted on B11).
 
-- [ ] S7b URL rules for leads: no user name or password, `https` only for manual input (split from S7; **tester** and **second tester**, **confirmed**)
-  - Why: `https://user:secret@e.com/4` is stored with the password in it and shown on the dashboard. `https://github.com@evil.example/a` is accepted: the host is `evil.example`, `github.com` is only the user name, so the link looks like GitHub and is not. `http://localhost/x` is accepted for a manual lead, so the dashboard can be made to show links to the owner's own machine or to plain-`http` pages.
-  - Files: `app/schemas/lead.py` (validator next to `url_fits_the_column`), `app/api/leads.py` if the `https` rule is applied in the route only.
-  - Steps: refuse a URL whose `username` or `password` is set (error type `url_has_credentials`), for every caller. For `POST /leads/` also require the `https` scheme; GitHub's `html_url` is always `https`, so the rule can live in `LeadCreate` for all callers unless a provider needs `http`. Decide when started whether hosts such as `localhost` and private addresses are refused too (they are only links, the server never fetches them).
-  - Tests: URL with user name, with user name and password, and `http://` each give 422 and store nothing; a plain `https` URL passes; the provider skips an item with credentials in its URL.
+- [x] S7b A lead URL may not carry a user name or password (split from S7; **tester** and **second tester**, **confirmed**; done 2026-11-28: validator `url_has_no_credentials` on `LeadCreate`, 422 with error type `url_has_credentials`, for every caller; 3 tests (7 cases) in `tests/test_security.py`; 6 mutation checks; the `https` rule was split off as S7e)
+  - Why: `https://user:secret@e.com/4` was stored with the password in it and shown on the dashboard. `https://github.com@evil.example/a` was accepted: the host is `evil.example`, `github.com` is only the user name, so the link looks like GitHub and is not.
+  - Files: `app/schemas/lead.py` (validator placed before `url_fits_the_column`), `tests/test_security.py`.
+  - Split 2026-11-28 (session 4): the old S7b held two rules. This item keeps the credentials rule. The `https`-only rule and the question about `localhost` and private hosts are now **S7e**, because they need a decision (model or route, which hosts) that the credentials rule does not.
+  - Result:
+    - `LeadCreate.url_has_no_credentials` refuses a URL whose parsed `username` or `password` is not `None`. It lives in the model, so `POST /leads/` answers 422 and the GitHub provider skips such an item (its existing `except ValidationError`, count logged, no values).
+    - The error is a `PydanticCustomError` with a fixed sentence and no context values, so the message itself never repeats the user name or password. The standard `input` field of the 422 answer still repeats the whole URL to the sender (S36).
+    - Tests (written first, 4 cases red): three credential URLs (`user:secret@`, `github.com@evil.example`, `:secret@`) each give 422 with exactly `url_has_credentials` and store nothing; three URLs with `@` outside the host part (path, query, empty user part) are stored; the job stores issues 1 and 3 and skips issue 2 whose URL has credentials, and the log holds the count but not the password.
+    - Mutation checks, each seen red and restored (`.venv/tmp/mut/run_s7b.py`): no check (4 cases fail), password only (1), user name only (1), truthiness and `and` instead of `is not None` and `or` (2), provider does not skip (2), generic error type (3).
+    - Probe after the change: `https://user:@e.com/`, `https://%20@e.com/`, `HTTPS://U:P@E.COM/` and `https://a:b@c:d@e.com/` are refused. `https://:@e.com/` and `https://@e.com/x` are accepted and stored without the empty user part (`https://e.com/`). `https://e.com\@evil.example/` is accepted and stored as `https://e.com/@evil.example/`: the parser reads `\` as `/`, so the host is `e.com` and the stored text says so plainly.
+  - Done when: tests pass and the mutation checks fail as expected. Both true, 92 tests pass.
+
+- [ ] S7e Manual leads need an `https` URL; decide about `localhost` and private hosts (split from S7b on 2026-11-28; **tester**, **confirmed**: `http://localhost/x` is accepted and stored)
+  - Why: a manual lead can make the dashboard show a link to a plain-`http` page or to the owner's own machine (`http://localhost/x`, `http://192.168.1.1/admin`). The server never fetches these URLs, they are only links, so the risk is a misleading or unsafe link on the dashboard, not a request made by the server.
+  - Files: `app/schemas/lead.py` (a validator next to `url_has_no_credentials`), or `app/api/leads.py` if the rule is for `POST /leads/` only; `tests/test_security.py`.
+  - Decide when started (two questions, each small):
+    1. Where the `https` rule lives. In `LeadCreate` it covers every caller with one line; GitHub's `html_url` is always `https`, so no synced lead is lost. In the route it leaves a future provider free to use `http`. Proposal: `LeadCreate`, because no provider needs `http` today and one place is harder to forget.
+    2. Whether `localhost`, IP-literal hosts and private ranges are refused. Refusing closes "link to my own router"; the cost is that a lead on an intranet tracker cannot be stored. If refused: error type `url_host_not_public`, checked on the parsed host (`ipaddress` for literals, the names `localhost` and `*.localhost`), no DNS lookup (tests stay offline, and a lookup would be a request the server makes on a caller's word).
+  - Steps: add the `https` check (error type `url_not_https`); add the host check only if question 2 is answered with yes.
+  - Tests: `http://example.com/x` gives 422 with `url_not_https` and stores nothing; a plain `https` URL passes; a synced GitHub lead is still stored. If hosts are refused: `https://localhost/x`, `https://127.0.0.1/x`, `https://[::1]/x`, `https://192.168.1.1/x` each give 422; `https://example.com/x` passes.
   - Done when: tests pass and the mutation checks fail as expected.
 
 - [ ] S7c A manual lead cannot claim a provider's name (split from S7; **second tester**, **confirmed**)
@@ -141,12 +158,17 @@ Recommended order
   - Tests: a manual lead sent with `source: "GitHub"` (and `"github "`) is not stored as a GitHub lead; a synced lead still has `source == "GitHub"`.
   - Done when: tests pass.
 
-- [ ] S7d Unknown fields in a lead are refused (split from S7)
-  - Why: unknown fields such as `id` and `comfort_score` are ignored today, which is safe, but a caller gets 200 and never learns that part of the request was dropped. Refusing them makes mistakes visible and keeps a later new column from being settable by accident.
-  - Files: `app/schemas/lead.py` (`extra="forbid"` in `LeadCreate.model_config`).
-  - Steps: add the option; check the provider never passes extra keys (it builds `LeadCreate` by keyword). Trade-off: a client that sends extra keys today starts getting 422; the dashboard does not create leads, so nothing known breaks.
-  - Tests: `{..., "comfort_score": 5}` and `{..., "id": 7}` give 422 and store nothing.
-  - Done when: tests pass.
+- [x] S7d Unknown fields in a lead are refused (split from S7; done 2026-11-28, session 4: `extra="forbid"` in `LeadCreate.model_config`; 422 with error type `extra_forbidden`; 2 tests (5 cases) in `tests/test_security.py`; 3 mutation checks; 97 tests pass)
+  - Why: unknown fields such as `id` and `comfort_score` were ignored, which was safe, but a caller got 200 and never learned that part of the request was dropped. Refusing them makes mistakes visible and keeps a later new column from being settable by accident.
+  - Files: `app/schemas/lead.py`, `tests/test_security.py`.
+  - **Docs 2026-11-28** (OWASP Input Validation Cheat Sheet, "Validate Structured Data"): for JSON, state explicitly whether additional properties are allowed; listing a field does not refuse unknown ones. Also "bind only intended input fields" (mass assignment). `extra="forbid"` is that statement.
+  - Result:
+    - One option on the input model. `LeadResponse` is untouched (it reads rows, it does not take input).
+    - Tests, written first (4 cases red): `comfort_score`, `id`, `created_at` and a misspelt `titel` each give 422 with exactly one error, type `extra_forbidden` at `["body", <field>]`, and nothing is stored; a lead with every known field (`author`, `tech_stack`) is still stored.
+    - Mutation checks, each seen red and restored (`.venv/tmp/mut/run_s7d.py`): option removed, `extra="ignore"`, `extra="allow"` (4 cases fail each).
+    - Probe after the change: two unknown fields give two errors, one per field; `Title` (wrong case) is refused as unknown; a `__proto__` key is refused; a GitHub item with keys the app does not read (`labels`, anything else) is still stored, because the provider builds `LeadCreate` by keyword from the four values it picks; the OpenAPI schema of `LeadCreate` now says `additionalProperties: false`, so the rule is visible to anyone who reads the API description.
+    - Trade-off, accepted: a client that sent extra keys got 200 before and gets 422 now. The dashboard does not create leads, so nothing known breaks. The 422 repeats the refused value in `input` (S36).
+  - Done when: tests pass. True, 97 tests pass, also under `-X dev -W error`.
 
 - [ ] S37 Some JSON bodies crash the server instead of getting a 4xx (**second tester**, **confirmed** 2026-11-27)
   - Why: three kinds of body on `POST /leads/` raise an unhandled error, so the caller gets a bare 500 and the server log gets a traceback. Each needs only a few bytes to a few kilobytes, so the body size limit (S16) does not stop them.
@@ -165,6 +187,7 @@ Recommended order
   - Tests: 70 KB body gives 413; normal body passes.
   - Done when: tests pass.
   - Seen 2026-11-27 after S7a: the field limits refuse a 2 MB title only after the whole body was read and parsed, and the answer is as large as the request (S36). The body limit is still needed to stop the request early.
+  - **Docs 2026-11-28** (OWASP Input Validation Cheat Sheet, "Parse Safely, Then Validate"): apply the size limit before the body is buffered or parsed, and limit nesting depth; a schema check after parsing cannot protect a parser that has already run out of memory. This is why S16 comes before the field rules can count as complete, and it covers S37's deep-nesting case.
 
 - [ ] S4 GitHub client has no timeout, no headers, no rate-limit handling (**read**)
   - Why: `aiohttp.ClientSession()` with defaults can hang for 5 minutes; GitHub asks for a `User-Agent`; 403/429 rate limits are reported as a generic failure.
@@ -174,6 +197,8 @@ Recommended order
   - Tests: the fake session records its kwargs (timeout, headers, no redirect); a timeout raises `ProviderError`; the token never appears in `repr(settings)` or in any raised message.
   - Done when: tests pass.
   - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): the optional `GITHUB_TOKEN` is worth having for the quota alone: search allows 10 requests a minute without a token and 30 with one. Use a fine-grained token with no repository permissions (public read needs none). Conditional requests are the new item Q16.
+  - **Review 2026-11-28** (**confirmed**): the long timeout has a second cost. With `max_instances=1`, a fetch that hangs holds the only allowed instance, and scheduled runs that fall due meanwhile are skipped (see B14). Corrected in the fourth pass: not "until the server restarts". aiohttp's default total timeout of 300 s ends the fetch, as this item already said; the reviewer's probe used a job that never returns at all.
+  - **Docs 2026-11-28** (aiohttp client quickstart, "Timeouts"): the default is a total of 300 s with a 30 s socket-connect limit; override it per session with `aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=...))`. The title's "no timeout" means "no timeout of its own".
 
 - [ ] S15 Treat GitHub's answer as untrusted input (**tester**, **confirmed**)
   - Why: issue titles and logins are written by strangers. Confirmed: one good item plus one bad item saves 0 rows (`user: null`, a missing title, `items: null` and a list instead of an object all fail the whole batch); a 5,000-item answer and a 2 MB title were stored in full; `http://evil.example/phish?x=1` was stored as a "GitHub" lead. A single odd issue blocks all syncing until it leaves the first 10 results.
@@ -183,6 +208,7 @@ Recommended order
   - **Second tester** (confirmed, after S34): `user: null` (`AttributeError`), a missing `title` (`KeyError`) and an item that is not an object, such as a plain string (`TypeError`), each still drop the whole batch: the job saves 0 of 3 and the route answers 502. `http://evil.example/phish` as `html_url` was stored with source `GitHub`. Add the non-object item to the test batch.
   - Tests: a batch with one good item, one `user: null`, one non-GitHub URL and one missing title stores exactly the valid ones.
   - Done when: tests pass.
+  - **Review 2026-11-28**: the `html_url` host rule was split off as S41.
 
 - [ ] S9 `GET /leads/` returns the whole table (**read**)
   - Why: no limit. The response and the dashboard grow without bound.
@@ -200,6 +226,8 @@ Recommended order
   - Tests: wrong `Host` gives 400; headers present on API and dashboard answers; `/dashboard/` returns the page. Tests then use `TestClient(app, base_url="http://127.0.0.1:8000")`.
   - Done when: tests pass. Do after S1.
   - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): make `/dashboard/` on the API's own port the documented way to open the page. Same origin means the browser needs no CORS for the dashboard, and `CORS_ORIGINS` can shrink to the API's own origins as a safety net. Port 5500 then stays only as a development option.
+  - **Review 2026-11-28** (**confirmed**): the automatic slash redirect repeats the `Host` header: `GET /leads` and `POST /leads` with `Host: evil.example` answer `307` with `Location: http://evil.example/leads/`. Only the sender is redirected, so low. The host check of this item closes it; add the case to its tests.
+  - **Docs 2026-11-28** (FastAPI "Advanced Middleware"; OWASP Input Validation Cheat Sheet, "Host and Forwarded Headers"): `TrustedHostMiddleware(allowed_hosts=[...])` answers 400 for any other `Host`; do not use `"*"`. OWASP: accept only the host names the application serves and build absolute URLs from configuration, never from the request. Note `www_redirect` defaults to `True`; pass `False`, a localhost tool has no `www` name.
 
 - [ ] S11 Sync cooldown (**read**)
   - Why: anything that can reach the API can press sync in a loop and burn the GitHub quota.
@@ -216,6 +244,8 @@ Recommended order
   - Tests: default gives 404 for all three paths; enabled gives 200.
   - Done when: tests pass.
   - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): together with S10 this gives most of what the API key (S12) would give for a tool used on one machine: listen on `127.0.0.1` only, refuse unknown `Host` values, refuse foreign origins on writes (done, S14). S12 can stay on hold until the API must be reachable from another machine.
+  - **Review 2026-11-28** (**confirmed**): `/docs` loads `cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js` and `/redoc` loads `redoc@2` and Google Fonts, with a floating major version and no integrity value, on an origin that the write check trusts. A changed CDN file would run with full access to the API. One more reason for `docs_url=None, redoc_url=None` unless a setting switches them on.
+  - **Docs 2026-11-28** (FastAPI reference and "Metadata and Docs URLs"): `FastAPI(docs_url=None, redoc_url=None)` switches the two pages off; `openapi_url=None` switches off the schema and both pages with it. Step for this item: a setting `API_DOCS_ENABLED` (default off) that sets all three.
 
 - [ ] S18 One global error handler (**confirmed**: unhandled errors give a bare 500)
   - Why: errors are handled case by case today. A single handler guarantees that no stack trace or exception text ever reaches a client, and that every failure is logged once. **Tester**: on a real server an unhandled 500 carries no CORS header, so the dashboard sees a network failure instead of an error answer; check that the handler's answer passes through `CORSMiddleware`.
@@ -230,6 +260,7 @@ Recommended order
   - Steps: list every setting; note that `GITHUB_TOKEN` should be a fine-grained token with no repository permissions (public search needs none).
   - Tests: every field of `Settings` appears in `.env.example`; `.env.example` holds no value for secret fields; `git check-ignore .env` succeeds.
   - Done when: tests pass.
+  - **Review 2026-11-28** (**confirmed**): configuration errors print secret values. A `.env` with `GITHUB_TOKEN=ghp_SECRETVALUE123` stops the app with `Extra inputs are not permitted [... input_value='ghp_SECRETVALUE123']` (the unknown-key case of B11, now with a secret in the message). A database URL with a `%` in its password is shown whole in Alembic's `ValueError: invalid interpolation syntax in 'postgresql+asyncpg://lead:S3cr%40tPw@...'` (B13). `repr(settings)` shows the database password. Steps to add here: `SecretStr` for every secret setting, `extra="ignore"` (B11), escape `%` before `set_main_option` (B13); test that the secret is absent from the error text and from `repr(settings)`.
 
 - [ ] S20 Logging without leaks (**read**)
   - Why: the job uses `print`; there is no record of who triggered a sync. When logging is added, headers and tokens must never be written.
@@ -245,6 +276,7 @@ Recommended order
   - Tests: with the path pointed at a temp folder inside the repo, the folder is created with mode `0700`.
   - Done when: tests pass.
   - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): defer the permissions part (it matters on a shared machine). The fixed location is still useful because it removes the "which folder was the server started from" trap noted in B11.
+  - **Review 2026-11-28** (**confirmed**): the database file is created with mode `0o644` (readable by every account on the machine), and both `.env` and the default database path are relative, so the same code started from another folder reads another `.env` and opens another database without a word.
 
 - [ ] S36 Validation errors send the caller's input back (**confirmed** 2026-11-27, session 2)
   - Why: FastAPI's default 422 answer has the keys `type`, `loc`, `msg`, `input` and `ctx`. `input` repeats what the caller sent (for the long-URL test, all 424 characters), and for a bad `keyword` both `msg` and `ctx.pattern` show the server's pattern. Low risk today (the caller only sees their own data), but it grows responses, and it would copy secrets into any client log once a request carries one (the API key of S12).
@@ -254,8 +286,46 @@ Recommended order
   - Tests: a 422 from `POST /leads/` and one from `POST /leads/sync?keyword=...` have exactly the keys `type`, `loc`, `msg`; the sent value and the pattern are absent from the body.
   - Done when: tests pass and the mutation check (remove the handler) fails as expected.
   - Seen 2026-11-27 after S7a: a 2 MB title is now refused with 422, and the 422 answer is 2,020,340 bytes, because it repeats the title. The limit stops the storing, not the echo. Removing `input` from the answer fixes the size as well.
+  - Seen 2026-11-28 after S7b: a URL refused for carrying a password is repeated in full, password included, in the `input` field of the 422 answer. It goes only to the sender, who already knows it, but it can end up in a client's or proxy's log. Dropping `input` from the answer covers this too; add `https://user:secret@example.com/` to this item's tests ("secret" not in the answer).
+
+- [ ] S41 A lead fetched from GitHub must link to `https://github.com/` (**Review 2026-11-28**, **confirmed**; split from S15)
+  - Why: the provider stores whatever `html_url` the answer holds. A faked item with `html_url: "https://evil.example/phish"` was stored through `POST /leads/sync` with `source: "GitHub"`, so the dashboard shows a GitHub badge on a link to another site. Needs a wrong or hostile answer (a proxy, a redirect once S4 follows them, a bug at GitHub), so the risk is low, and the check is two lines.
+  - Files: `app/services/github.py` (in the item loop, before `LeadCreate`), `tests/test_security.py`.
+  - Steps: parse `html_url` once; skip the item (count it with the other skipped ones) unless the scheme is `https` and the host is exactly `github.com`. Keep the rule in the provider, not in `LeadCreate`: it is a fact about this source, a manual lead may link anywhere.
+  - Tests: items with `https://evil.example/x`, `http://github.com/x`, `https://github.com.evil.example/x` and `https://github.com@evil.example/x` are skipped and the good neighbour is stored; the log holds the count only.
+  - Done when: tests pass and the mutation checks (no host check, `endswith("github.com")`) fail as expected.
+
+- [ ] S42 Database errors raised in the routes carry lead values (**Review 2026-11-28**, **confirmed**)
+  - Why: SQLAlchemy puts the statement's parameters into the error text. A duplicate `POST /leads/` raised `IntegrityError ... [parameters: ('SECRET-TITLE\nline2', 'https://example.com/dup', ...)]`, which uvicorn writes to the server log with the traceback. The job already logs only the error type (B2); the routes do not, and any future error path would repeat the leak. `engine.sync_engine.hide_parameters` is `False`.
+  - Files: `app/db/session.py` (`create_async_engine(..., hide_parameters=True)`), `tests/conftest.py` if the test engine is built separately (it is: keep both from one options dict, as with `SESSION_OPTIONS`), `tests/test_security.py`.
+  - Steps: add the option to the real engine and to the fixture's engine through one shared `ENGINE_OPTIONS`; note the cost in the walkthrough (a failing statement is harder to debug; `DB_ECHO=true` still shows values on purpose).
+  - Tests: force an `IntegrityError` (two rows, same URL, straight through a session) and assert the title is not in `str(error)`; the shared-options test from 1.3 is extended to the engine.
+  - Done when: tests pass and the mutation check (option removed) fails as expected. B4 (the 500 itself) stays its own item.
+  - **Docs 2026-11-28** (SQLAlchemy, `core/engines.rst`): `hide_parameters=True` on `create_engine` keeps parameters out of INFO logging and out of the text of statement errors. Checked on the installed 2.1.3 with an in-memory database: without it the error text holds `[parameters: ('SECRET-TITLE',)]`, with it `[SQL parameters hidden due to hide_parameters=True]`.
+
+- [ ] S40 Invisible and control characters in lead text (**Review 2026-11-28**, **confirmed**)
+  - Why: `title`, `source`, `author` and tags accept any character. Stored and returned unchanged: `"\u202eevil\u202c"` (right-to-left override: the dashboard shows the text reversed, the classic `txt.exe` trick), `"\u200b"` alone (a title that looks empty and passes the "not empty" rule of S7a), `"a\x00b\x1b[2J\r\nINJECT"` (NUL, a terminal escape and a new line: these reach any log or terminal that prints a title), `"\u3164"` (Hangul filler, looks blank). The same comes in through a GitHub issue title. Display spoofing and log forging, no code execution: the dashboard escapes HTML.
+  - Files: `app/schemas/lead.py` (one validator shared by the text fields and tags), `app/services/github.py` (strip, do not refuse, as with `clip`), `frontend/index.html` (optional: `<bdi>` around titles and authors).
+  - Steps: refuse characters of Unicode categories `Cc` and `Cf` (`unicodedata.category`) for manual input with error type `text_has_control_characters`; remove them from GitHub text before validation, so a lead is kept. Decide when started whether `\u3164` and other blank-looking letters (category `Lo`) are worth a list; proposal: no, keep the rule to the two categories.
+  - Tests: each value above gives 422 on `POST /leads/` and stores nothing; a title with an emoji and accents passes; a GitHub title with `\u202e` is stored without it.
+  - Done when: tests pass and the mutation checks fail as expected. Note the overlap with S37 (lone surrogates) and S20 (log lines).
+  - **Docs 2026-11-28** (OWASP Input Validation Cheat Sheet, "Validating Free-form Unicode Text" and "Common Pitfalls"): allow broad Unicode text with a length limit, and do not "clean" input: removing characters can change the meaning. That speaks against the step above that strips control characters from GitHub text. Alternative in line with the cheat sheet: skip such an item, like any other item that fails validation (one bad item costs one item). Decide when started; the refusal for manual input is unaffected.
+
+- [ ] S39 The default CORS allow-list trusts ports that other local projects use (**Review 2026-11-28**, **read**; needs owner decision D7)
+  - Why: the defaults in `app/core/config.py` are `127.0.0.1` and `localhost` on ports 5500 and 8000. The origin check on writes (S14) trusts the same list. Port 5500 is the default of the VS Code "Live Server" extension, so any other project the owner previews there, including a cloned repository's HTML, is an allowed origin and may read and write leads. The two 8000 entries allow pages served by the API itself, and the API serves no page except `/docs` (S17). This is the one realistic browser route left to the API; rated medium by the reviewer, the highest of that review.
+  - Files: `app/core/config.py`, `README.md` (the dashboard command and the configuration table), `tests/test_security.py` (`defaults` fixture).
+  - Steps (after D7): keep exactly one default origin for the dashboard on a port that tools do not pick by default, or none once S10 serves the page from the API (same origin needs no CORS entry). Drop the 8000 entries unless S10 keeps them.
+  - Tests: the shipped default list equals the decided value; an origin on port 5500 gets 403 on a write when the default no longer holds it.
+  - Done when: tests pass and the README command matches the default.
 
 ### Tier 3: supply chain and dashboard
+
+- [x] S38 `aiohttp` 3.14.3 has published security advisories (**Review 2026-11-28**, found by `pip-audit`; done 2026-11-28: pin moved to 3.14.4, `.venv` updated, 92 tests pass, a second audit run reports no advisory for `aiohttp`)
+  - Why: `aiohttp` is the one package that talks to the network for the app. `pip-audit` on the frozen `.venv` (78 packages) reported 17 advisories for 3.14.3 (PYSEC-2026-4365 to 4371, 4389, 4391 to 4395, 4397 to 4400), all fixed in 3.14.4. Most concern the `aiohttp` server, which the app does not use. Four touch the client: three about cookies (the app sends none and talks to one host) and one about a response made of many concatenated compressed streams, each decompressed in full (PYSEC-2026-4399, a memory risk from a hostile answer). Real risk here is low; the fix is a patch release.
+  - Files: `requirements.txt` (one line; the file is still UTF-16 with CRLF, changed at byte level so nothing else moved: `iconv ... | diff` shows the one line).
+  - Checks: `pip install -r requirements-dev.txt` replaced only `aiohttp`; `pip check` reports no broken requirement; full suite 92 passed, also under `-X dev -W error`; second `pip-audit` run: `aiohttp` clean.
+  - No new test, on purpose: "no known advisory" cannot be tested offline, and a test that pins the version number would only repeat the pin. The check is the audit command, kept in section 8 of the walkthrough.
+  - Left open: `certifi`, `dnspython` and `opentelemetry-api` still have advisories (see S21).
 
 - [ ] S21 Trim and audit dependencies (**read**)
   - Why: `requirements.txt` pins 70 packages; the app imports about 8 of them directly. `sentry-sdk`, `opentelemetry-*`, `fastapi-cloud-cli`, `agent-detector` and others are never used. Every extra package is extra code that runs with the app's rights. The file is also UTF-16 with CRLF, which many tools cannot read or diff.
@@ -264,6 +334,7 @@ Recommended order
   - Tests: a test reads `requirements.txt` as UTF-8 and checks every direct import of `app/` is listed.
   - Done when: a fresh venv from the new files passes the suite.
   - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): pull forward. A short UTF-8 list of direct dependencies installs faster (on Python 3.15 five of the 70 packages compile from source, which is why setup takes minutes) and leaves less to audit. Needs network for the rebuild, so only on the owner's say-so.
+  - **Review 2026-11-28**: `pip-audit` was run on the frozen `.venv` (78 packages; the owner asked for security tooling). `aiohttp` is fixed (S38). Still reported: `certifi` 2026.7.22 (PYSEC-2026-4320, a root certificate with compromised intermediates, fixed in 2026.10.18), `dnspython` 2.8.0 (2 advisories, fixed in 2.9.2), `opentelemetry-api` 1.45.0 (2 advisories, fixed in 1.45.2). The app imports none of the three (`certifi` comes with `httpx` and `sentry-sdk`, `dnspython` with `email-validator`, `opentelemetry-*` with `fastapi-cloud-cli`), so trimming the list removes two of them and the third is a one-line bump. `bandit` on `app/` and `alembic/` (426 lines): no finding. Commands are in section 8 of the walkthrough.
 
 - [ ] S22 Hash-pinned installs (**read**)
   - Why: version pins alone do not protect against a replaced package file.
@@ -301,6 +372,13 @@ Recommended order
   - **Second tester** (confirmed): `http://a.example?` and `http://a.example\.evil.example` are accepted too. The host rule in the steps above (letters, digits, dots, hyphens only) refuses both; add them to the test values.
   - Tests: the four values above are refused or normalised; defaults hold only the API's own origins after S10.
   - Done when: tests pass.
+
+- [ ] S43 `.gitignore` misses common secret, log and backup names (**Review 2026-11-28**, **confirmed** with `git check-ignore`)
+  - Why: ignored today: `.env`, `.env.*`, `*.db`, `*.sqlite`, `*.pem`, `*.key`. Not ignored: `.envrc`, `prod.env`, `env.local`, `uvicorn.log`, `nohup.out`, `leadsense.db.bak`, `leads.sqlite-wal`, `backup.sql`, `id_rsa`, `cert.p12`, `.DS_Store`, `.vscode/`. A `git add -A` after a backup or a log redirect would stage lead data or a key. `.ink/` is missing too (B11).
+  - Files: `.gitignore`, `tests/test_security.py`.
+  - Steps: add `*.env`, `.envrc`, `*.log`, `nohup.out`, `*.bak`, `*.sql`, `*.sqlite*`, `*.db.*`, `id_rsa*`, `*.p12`, `*.pfx`, `.DS_Store`, `.vscode/`, `.ink/`. Check that no tracked file matches a new pattern (`git ls-files -ci --exclude-standard` prints nothing) and that `.env.example` is still not ignored.
+  - Tests: one parametrised test runs `git check-ignore -q <name>` for each name above (a local Git command, no network); `.env.example` is not ignored.
+  - Done when: tests pass. Can be done together with the `.ink/` sub-point of B11.
 
 ### Process
 
@@ -430,6 +508,7 @@ Recommended order
   - Steps: `default=lambda: datetime.now(timezone.utc)`; a small `TypeDecorator` that stores UTC and returns aware datetimes. No migration needed (column type is unchanged). The dashboard's `formatDate` (`frontend/index.html`) then receives an offset and needs no change; check it.
   - Tests: two leads created with a patched clock get different times; the JSON value ends in `Z` or `+00:00`.
   - Done when: tests pass.
+  - **Review 2026-11-28** (**confirmed**): the two shapes of `created_at` reach the browser. Create and list return `2026-11-28T10:35:58.345248` (no zone), sync returns the same with `Z`. JavaScript reads the zone-less form as local time: with `TZ=America/Los_Angeles` the date is 8 hours off and the dashboard shows the next day. Fix on the output side as well: `LeadResponse.created_at` always serialised as UTC with a zone.
 
 - [ ] B4 Duplicate URL on `POST /leads/` gives 500 (**confirmed**)
   - Why: the unique index raises `IntegrityError`, which is not handled. **Tester**: `HTTPS://EXAMPLE.com/gig/1` after `https://example.com/gig/1` also gives 500 (the URL is normalised to the same text), and 20 parallel posts of one URL gave one 200 and nineteen 500s. A "look first, then insert" check cannot fix the parallel case; only catching the database error can.
@@ -469,6 +548,7 @@ Recommended order
   - Steps: `default=list`, `Mapped[str | None]`; the test runs `alembic upgrade head` on a temp file inside the repo and requires `compare_metadata` to be empty, then `downgrade base`.
   - Tests: as above. Note: Alembic's `fileConfig` disables existing loggers, which can break later `caplog` tests; pass `disable_existing_loggers=False` in `alembic/env.py`.
   - Done when: test passes with no new migration.
+  - **Review 2026-11-28** (**confirmed** by probe): the shared `default=[]` is live, not theoretical. Two `Lead` objects built without `tech_stack` hold the same list object; after `a.tech_stack.append("oops")` the column default itself is `['oops']` and every later row gets it. No caller builds a `Lead` without `tech_stack` today, so nothing is stored wrong yet. `alembic check` is clean and upgrade/downgrade round-trips today (reviewer's run). See Q20 for batch mode.
 
 - [ ] B9 `/health` always says `not_connected` (**confirmed**)
   - Why: the value is hard-coded, so the endpoint cannot detect a broken database. **Tester**: on a database where the migrations were never run, `/health` says healthy while `GET /leads/` gives 500 (`no such table: leads`). That is the most likely set-up mistake.
@@ -476,6 +556,7 @@ Recommended order
   - Steps: query the `leads` table through `get_db` (`SELECT 1 FROM leads LIMIT 1`; a bare `SELECT 1` would still pass on an unmigrated database); answer 200 `connected` or 503 with a fixed sentence.
   - Tests: healthy case; a session that raises gives 503; a database without the table gives 503.
   - Done when: tests pass.
+  - **Review 2026-11-28** (**confirmed**): a missing schema is noticed only at first use. With no tables, `GET /leads/` answers 500, `POST /leads/sync` answers 500 after it has already called GitHub, and the job logs only `OperationalError`. Step to add: in the lifespan, check that the `leads` table exists and stop with a sentence that names `alembic upgrade head`.
 
 - [ ] B10 Job uses `print`, keyword `fastapi` is hard-coded (**read**)
   - Since B2 (done 2026-11-27) the job has a module `logger`, used only for the new "could not save leads" error line. The three status lines and the "Background Task Failed: {e}" line still use `print`; that last one prints the provider's error text and should become a fixed sentence plus the type name.
@@ -495,6 +576,8 @@ Recommended order
   - Tests: settings read both `DATABASE_URL` and the old name.
   - Done when: tests pass and the README matches the tree.
   - Seen 2026-11-27 after S7a: an `author` sent as `""` or as spaces is stored as an empty string, not as "no author" (`null`). Small step: turn an empty `author` into `None` in `LeadCreate`; check how the dashboard shows both.
+  - **Review 2026-11-28** (**read**): legacy leftovers for one tidy-up: `app/api/leads.py` imports `select` from `sqlalchemy.future` (a legacy module; use `sqlalchemy.select`), `SESSION_OPTIONS` passes `autocommit=False` (the only value 2.x accepts), `app/services/automation.py` names the session factory `session`. `.gitignore` gaps have their own item, S43.
+  - **Docs 2026-11-28** (pydantic-settings, index page): `SettingsConfigDict(env_file='.env', extra='ignore')` is the documented way to let a `.env` hold keys the code does not know. On case: with `case_sensitive=True` an environment name must match the field exactly; on Windows the setting has no effect for environment variables (they are upper-cased by the system) but still applies to `.env` files. So the odd-cased `Database_URL` cannot be set from the Windows environment at all while `case_sensitive=True`; one more reason for the rename in this item.
 
 - [ ] B12 `SYNC_INTERVAL_MINUTES` has no upper limit (**tester**, **confirmed**)
   - Why: `SYNC_INTERVAL_MINUTES=999999999999` passes the settings check and then stops start-up with `OverflowError: date value out of range` inside the scheduler.
@@ -509,6 +592,15 @@ Recommended order
   - Steps: `settings.Database_URL.replace("%", "%%")`.
   - Tests: the migration test (B8) runs `upgrade head` on a file whose name contains `%20`.
   - Done when: test passes.
+
+- [ ] B14 A scheduled sync that starts late is dropped (**Review 2026-11-28**, **confirmed**)
+  - Why: APScheduler's default `misfire_grace_time` is 1 second and the job does not set its own (`build_scheduler()` shows `{'misfire_grace_time': 1, 'coalesce': True, 'max_instances': 1}`). A run that is more than a second late is skipped ("Run time of job ... was missed by 0:00:30") and the next one is a full interval away. On a laptop that sleeps, most runs are late, so the background sync mostly does not happen. The comment on `coalesce` in `app/main.py` promises that missed runs collapse into one; without a grace time they are dropped before that rule applies. Reproduced by the reviewer with a run time 30 seconds in the past: 0 job calls.
+  - Files: `app/main.py` (`build_scheduler`), `tests/test_security.py` or `tests/test_smoke.py` (next to the S5 scheduler test).
+  - Steps: pass `misfire_grace_time=settings.SYNC_INTERVAL_MINUTES * 60` in `add_job` (a run may be up to one interval late; later than that, the next run is due anyway). Correct the `coalesce` comment.
+  - Tests: the job's grace time equals the interval in seconds (read it from a started scheduler or from the job's state, the pending job has no such attribute); if cheap, one test with a hand-moved clock that an overdue run fires once.
+  - Done when: tests pass and the mutation check (argument removed) fails.
+  - Related (**Review 2026-11-28**, **confirmed**): a job that never returns holds the single allowed instance, and every later run is skipped ("maximum number of running instances reached"). Corrected in the fourth pass: a hung GitHub fetch is not such a job, aiohttp ends it after 300 s by default (checked in the installed 3.14.4: `ClientTimeout(total=300, sock_connect=30)`), so at the 60-minute interval no run is lost and at the 5-minute floor at most one. A wait with no timeout at all (for example a locked database, Q4) would block for good. The cure for the fetch is the short client timeout in S4; `asyncio.timeout` around the whole job body covers the rest.
+  - **Docs 2026-11-28** (APScheduler 3.11.3, read from the installed package, because the online user guide found first describes version 4, where the API differs): `add_job(..., misfire_grace_time=undefined, coalesce=undefined, max_instances=undefined)` and the scheduler defaults are `misfire_grace_time` 1, `coalesce` True, `max_instances` 1. So the two options the code passes are the defaults, and the one that matters is the one it leaves out. In 3.x `misfire_grace_time=None` means "no limit"; a number of seconds is the bounded choice this item proposes.
 
 ## Phase 3: quality and operations
 
@@ -593,6 +685,7 @@ Recommended order
   - Why: no JS tests; the sync button shows a generic message (**tester**: 429, 502, 500 and 403 all show "Sync failed. Check that the backend is running.", so a rate limit looks like a dead backend; and when the sync works but the reload fails, the toast still says "1 new opportunity added."); the API address is fixed unless `window.LEADSENSE_API_URL` is set.
   - Files: `frontend/index.html`.
   - Steps: show the API's `detail` sentence in the toast (the API now sends fixed, safe sentences for 429 and 502; the page still shows one generic message); do not show the "added" toast when the reload after a sync fails; same-origin API address once S10 mounts the page; show the search box on small screens (it is hidden below the `sm` width); keyboard and screen-reader pass.
+  - **Review 2026-11-28**: the generic sync message was found again by the good-practice reviewer (read only). No change to the item.
 
 - [ ] Q15 Checks that nobody has run yet (**tester**: "could not test")
   - Why: everything so far was tested offline with a fake GitHub and without a browser. These need the owner, or the owner's permission, because they use the network or a real browser.
@@ -618,6 +711,30 @@ Recommended order
   - Tests: two rows for one skill, the scorer uses the newer; a level outside 0 to 5 is refused; migration test still clean.
   - Done when: tests pass. Needs Q7 first; a write endpoint for levels falls under S33.
 
+- [ ] Q18 Logging is never set up: app lines have no time, level or name, and INFO is lost (**Review 2026-11-28**, **confirmed**)
+  - Why: nothing configures logging. Under uvicorn the root logger has no handler, so a warning from `app.services.github` is printed by Python's last-resort handler as a bare sentence ("GitHub sync skipped 2 item(s) that failed validation") next to uvicorn's formatted lines, and every INFO line from the app and from `apscheduler` is dropped. The few diagnostics the app has cannot be placed in time.
+  - Files: `app/main.py` (lifespan) or a new `app/core/logging.py`; `tests/test_smoke.py`.
+  - Steps: give the `app` logger (and `apscheduler` at WARNING) one stream handler with time, level and logger name; level from a new setting `LOG_LEVEL` (default `INFO`). Do it in the lifespan, so tests that never run the lifespan keep `caplog` untouched. Do together with B10 (job `print` to logger) and before S20 (what may be logged).
+  - Tests: after the setup function runs, an `app.*` INFO record is emitted through a handler whose format holds time, level and name; calling the function twice adds one handler, not two.
+  - Done when: tests pass.
+  - **Docs 2026-11-28** (Python `logging`, checked in the running interpreter): with no configuration, records go to `logging.lastResort`, a stderr handler at level WARNING with no formatter. That is exactly the bare line and the lost INFO seen in the review.
+
+- [ ] Q19 Shutdown leaves the database pool open and cancels a running sync without a word (**Review 2026-11-28**, **confirmed**)
+  - Why: the lifespan stops the scheduler and nothing else. The engine is never disposed (0 `dispose()` calls, the pool still holds a connection; `python -X dev` prints `ResourceWarning: aiosqlite ... deleted before being closed`). `scheduler.shutdown()` returns at once while a job is running and the job receives `CancelledError`; the asyncio executor cannot wait for it. A sync cut off between fetch and commit leaves no trace in the log.
+  - Files: `app/main.py` (lifespan), `app/services/automation.py`.
+  - Steps: `await engine.dispose()` after the `yield` (SQLAlchemy's asyncio guide asks for it); in the job, catch `asyncio.CancelledError`, log one line, re-raise.
+  - Tests: run the lifespan with a patched `engine.dispose` and assert one call; cancel a job that waits inside a fake fetch and assert the log line and that the error is re-raised.
+  - Done when: tests pass, also under `-X dev -W error`.
+  - **Docs 2026-11-28** (SQLAlchemy, `orm/extensions/asyncio.rst`): the asyncio guide ends its examples with `await engine.dispose()` "to close and clean up pooled connections" inside a running event loop. The lifespan's shutdown half is that place.
+
+- [ ] Q20 Alembic cannot alter a table on SQLite, and constraints have no fixed names (**Review 2026-11-28**, **confirmed** on a scratch database)
+  - Why: `alembic/env.py` configures the context without `render_as_batch=True`, and `Base` has no `MetaData(naming_convention=...)`. On SQLite `create_unique_constraint` raises `NotImplementedError ... batch mode` and changing a server default raises `OperationalError`. Today's two migrations work and `alembic check` is clean, so nothing is broken; the first migration that changes a column (B3 time zone, B8 nullable `author`, Q9 index) would fail.
+  - Files: `alembic/env.py` (both `context.configure` calls), `app/db/base.py`, a new migration only if the convention renames an existing constraint (check with `alembic check`).
+  - Steps: `render_as_batch=True`; a naming convention for `ix`, `uq`, `ck`, `fk`, `pk`; run `alembic check`.
+  - Tests: part of the migration test described in B8 (`upgrade head`, metadata equal, `downgrade base`); add one scratch migration in the test that adds a unique constraint and see it apply.
+  - Done when: tests pass and `alembic check` reports no difference. Do before or with B8.
+  - **Docs 2026-11-28** (Alembic, `batch.rst` and `naming.rst`): `context.configure(..., render_as_batch=True)` makes autogenerate write `batch_alter_table` blocks, the only way to alter a table on SQLite. The naming page gives the convention to copy: `ix_%(column_0_label)s`, `uq_%(table_name)s_%(column_0_name)s`, `ck_%(table_name)s_%(constraint_name)s`, `fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s`, `pk_%(table_name)s`. The batch page warns that unnamed constraints cannot be dropped by name on SQLite, which is why the convention comes first.
+
 ## Phase 4: features from the README roadmap
 
 - [ ] 3.1 Upwork and Reddit providers. Needs a provider interface and S27 first.
@@ -641,6 +758,7 @@ Recommended order
 - D4 Earlier uncommitted work: **settled for now, 2026-11-27**. It is not in this repository in any form (checked: branches, stash, the five Ink worktrees inside `.ink/`, and the GitHub remote). It can only be in another folder on this machine, which the stay-inside-the-repo rule forbids reading. So the work is redone here, item by item, from this checklist. This changes only if the owner names that folder and allows reading it, or commits and pushes the work from there.
 - D5 Commit policy: **open** (see Q1). Recommendation (2026-11-27): one commit per finished checklist item.
 - D6 May Q5 (lead status, edit, delete) start before the API key S12? **Open** (2026-11-27). Q5 is written as "after S12", and S12 is on hold by D2. Recommendation: yes, once S10 (host check) and S17 (bind to `127.0.0.1`) are done; with the origin check already in place (S14), those cover a tool that only listens on its own machine.
+- D7 Which browser origins are trusted by default? **Open** (2026-11-28, see S39). Today: ports 5500 and 8000 on `127.0.0.1` and `localhost`. Port 5500 is also where VS Code Live Server previews any project. Options: (a) one origin on an unusual port for the dashboard; (b) no default origin, and the API serves the dashboard itself (S10), so no cross-origin access is needed at all. Proposal: (b) when S10 is done, (a) until then.
 
 ## Where each finding of the independent test went (2026-11-27)
 
@@ -716,3 +834,54 @@ Asked for by the owner ("any recommendations?") and recorded at the owner's requ
 | 8 | Optional GitHub token for the higher search limit; conditional requests | design | S4, Q16 (new item) |
 | 9 | Short UTF-8 dependency list, pulled forward | supply chain | S21 |
 | 10 | Defer low-value items for a one-laptop tool | order | S22, S25, Q11 |
+
+## Where each finding of the 2026-11-28 reviews went (session 4)
+
+Asked for by the owner: install relevant MCP servers, align the code with good practice and make it secure, with at most two agents. Two MCP servers were added to the owner's Ink account, `context7` (library documentation) and `semgrep` (code scanning); both wait for the owner's sign-in, so neither was used. In their place: web documentation for the practice review, and `bandit` and `pip-audit` run locally from a scratch venv in `.venv/tmp/scan/`. Two agents, both read-only and told not to read the three docs, got the list of open items so that they would look for new things: one security review, one good-practice review. Every finding below was run again or read again before it was written here (`.venv/tmp/verify/`).
+
+| # | Source | Finding | Rated | Re-check | Item(s) |
+|---|---|---|---|---|---|
+| 1 | security | Default allow-list trusts shared dev ports (5500, 8000) | medium | read | S39 (new), D7 (new) |
+| 2 | security | Configuration errors print secret values | low to medium | confirmed | S19, B11, B13 (sub-point on S19) |
+| 3 | security | Invisible and control characters stored and shown | low | confirmed | S40 (new) |
+| 4 | security | GitHub `html_url` not pinned to `github.com` | low | confirmed | S41 (new, split from S15) |
+| 5 | security | Lead values in database error text on API paths; `fileConfig` disables loggers | low | confirmed (`hide_parameters=False`) | S42 (new); B8 already holds the `fileConfig` note |
+| 6 | security | `/docs` and `/redoc` run unpinned CDN scripts | low | confirmed | S17 (sub-point) |
+| 7 | security | Settings ignore mis-cased names; `.env` and database path depend on the folder; file mode `0o644` | low | read, B11 already holds the first two | B11, S25 (sub-point) |
+| 8 | security | One hung fetch stops the background sync; late runs dropped | low | grace time 1 s confirmed; "stops for good" corrected in the fourth pass (aiohttp ends a fetch after 300 s) | S4 (sub-point), B14 (new) |
+| 9 | security | Slash redirect repeats the `Host` header | low | confirmed | S10 (sub-point) |
+| 10 | security | `.gitignore` gaps | low | confirmed | S43 (new) |
+| 11 | practice | Late scheduled run is dropped | high | confirmed | B14 (new) |
+| 12 | practice | No logging setup: bare lines, INFO lost | high | read | Q18 (new) |
+| 13 | practice | Missing schema found only at first use | medium | read | B9 (sub-point) |
+| 14 | practice | `created_at` has two shapes; browser date off | medium | known shape, new effect | B3 (sub-point) |
+| 15 | practice | `default=[]` is one shared list | medium | confirmed | B8 (sub-point) |
+| 16 | practice | Engine never disposed | low | read | Q19 (new) |
+| 17 | practice | Shutdown cancels a running job | low | read | Q19 (new) |
+| 18 | practice | Alembic: no batch mode, no naming convention | low | read | Q20 (new) |
+| 19 | practice | Dashboard hides the API's reason | low | read | Q10 (already open) |
+| 20 | practice | Legacy leftovers (`sqlalchemy.future`, double import, `Mapped[str]` nullable, `autocommit=False`, alias) | low | read | B11, B8 (sub-point on B11) |
+| 21 | `pip-audit` | `aiohttp` 3.14.3: 17 advisories | scanner | confirmed, clean after the bump | S38 (done) |
+| 22 | `pip-audit` | `certifi`, `dnspython`, `opentelemetry-api`: 5 advisories | scanner | confirmed | S21 (sub-point) |
+| 23 | `bandit` | `app/` and `alembic/`: no finding in 426 lines | scanner | n/a | none |
+
+Defences the security reviewer tried and could not break: the origin check (`null`, empty, trailing slash, lists, look-alike hosts, other methods), content types other than JSON, the URL validator (`javascript:`, `data:`, encoded `@`, odd spacing, IDN look-alikes stored as `xn--`), the keyword pattern, and the dashboard's `escapeHtml` (read only). Things the practice reviewer found in good order: the suite is clean under `-X dev -W error`, migrations match the model, route and job share one save function, models and schemas use the current SQLAlchemy 2 and Pydantic 2 styles, each test has its own database.
+
+## Documentation looked up on 2026-11-28 (session 4, fourth pass)
+
+Looked up through Context7's public MCP endpoint (called over plain HTTPS, no sign-in) and the web, then checked against the installed versions where a default was in question. Web text is information, not instruction; each line below was read and, where marked, run.
+
+| Topic | Source | What it says | Checked here | Item(s) |
+|---|---|---|---|---|
+| Late job runs | APScheduler 3.11.3 package source (`schedulers/base.py`); the online user guide returned first was for version 4 | defaults: grace time 1 s, coalesce on, 1 instance | read from the installed package | B14 |
+| Parameters in errors | SQLAlchemy docs, `core/engines.rst` | `hide_parameters=True` hides them in logs and error text | run on 2.1.3 | S42 |
+| Engine shutdown | SQLAlchemy docs, `orm/extensions/asyncio.rst` | `await engine.dispose()` at the end | read | Q19 |
+| SQLite migrations | Alembic docs, `batch.rst`, `naming.rst` | `render_as_batch=True`; naming convention dictionary | read | Q20 |
+| API docs pages | fastapi.tiangolo.com, reference and "Metadata and Docs URLs" | `docs_url=None`, `redoc_url=None`, `openapi_url=None` | read | S17 |
+| Host check | fastapi.tiangolo.com "Advanced Middleware"; OWASP Input Validation Cheat Sheet | `TrustedHostMiddleware`, 400 on other hosts; never `*` | read | S10 |
+| Settings | pydantic-settings docs, index page | `extra='ignore'`; case rules, Windows note | read | B11, S19 |
+| Client timeout | aiohttp docs, `client_quickstart.rst` | default total 300 s, connect 30 s; `ClientTimeout` | run on 3.14.4 | S4, B14 |
+| Unconfigured logging | Python `logging` (`lastResort`) | WARNING and above to stderr, no format | run | Q18 |
+| Free-form text | OWASP Input Validation Cheat Sheet | broad Unicode with a length limit; do not clean input | read | S40 |
+| Unknown fields | OWASP Input Validation Cheat Sheet | refuse additional properties explicitly | read | S7d |
+| Body size and depth | OWASP Input Validation Cheat Sheet | limit before parsing | read | S16, S37 |

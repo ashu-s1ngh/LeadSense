@@ -4,6 +4,195 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-28, session 4, sixth pass: check that nothing is left in the background; open promises checked
+
+**Asked:** close or delete any background task or automation that might be running; if any promise was made, go ahead with it.
+
+**Checked:** background tasks and monitors of this chat (none; the three of this session, two `pip` installs and one reinstall, ended by themselves), routines of this chat (none), helper agents (the two reviewers of the third pass, both finished, neither running), processes started from this folder (only the Ink chat itself), `uvicorn`, `http.server`, `pytest`, `pip`, `bandit` or `pip-audit` processes (none), listeners on ports 8000 and 5500 (none), probe files left in `tests/` (none). Nothing had to be stopped or deleted.
+
+**Promises:** read back through this session's replies. Each closing section listed what was left in the checklist (S7e and its decision, the nine new review items, D7, the remaining alignment items); none said that a step would be done next. A list of open items is not a promise, so no work was started. The three MCP servers added to the Ink account are settings, not running tasks, and were left as they are.
+
+**State:** no file changed except this entry. 97 tests pass (last run in the fifth pass). Uncommitted on top of `a965c0a`.
+
+---
+
+## 2026-11-28, session 4, fifth pass: alignment order written down; S7d done (unknown fields in a lead are refused)
+
+**Asked:** "align the code base with those best practices and research results".
+
+**Scope decision:** the research table of the fourth pass covers 12 open items. Under the one-step rule the request became an ordered list in the checklist (security first, in tier order: S7d, S16, S4, S42, S40, S10, S17, then B14, B11, Q18, Q19, Q20) and one item done now. S7d came first: it is the earliest of the twelve in the existing order, small, and has no open choice. S16, S4, S10 and B11 are marked as needing a split when they start.
+
+**Problem (S7d):** `POST /leads/` ignored unknown fields. Safe, but a caller with a typo or a wrong idea of the API was told 200. OWASP's input validation cheat sheet asks for an explicit decision on additional properties.
+
+**Tests first** (`tests/test_security.py`, section "S7d", 2 tests, 5 cases)
+- `test_unknown_lead_fields_are_refused_and_nothing_is_stored`: `comfort_score`, `id`, `created_at`, `titel` each give 422 with exactly `("extra_forbidden", ["body", field])` and no row.
+- `test_known_lead_fields_are_all_still_accepted`: a lead with `author` and `tech_stack` is stored.
+- Red run: 4 failed, 93 passed. The "still accepted" case was green before, as a guard against a too-strict model.
+
+**Change:** `app/schemas/lead.py`, one option: `ConfigDict(str_strip_whitespace=True, extra="forbid")`, with a one-line comment giving the reason.
+
+**Decisions and trade-offs**
+- Only the input model. `LeadResponse` reads stored rows and must never fail on them (B7); the provider reads four values out of GitHub's JSON and ignores the rest, since GitHub can add keys at any time.
+- The misspelt `titel` case is in the test on purpose: a typo is the everyday reason for the rule. In the test the real `title` is sent as well, so exactly one error is expected and the assertion stays exact. In real use the typo alone used to give only "title: field required"; now the answer also names the field that was not understood.
+- A stricter API is a behaviour change. No known client sends extra keys (the dashboard never creates leads).
+
+**Security view:** closes the quiet path by which a future column could be set from outside (mass assignment). Opens nothing. The 422 repeats the refused value (S36, already open).
+
+**Checks**
+- Full suite: 97 passed in 0.23 s; 97 passed under `-X dev -W error`.
+- Mutation checks (`.venv/tmp/mut/run_s7d.py`): option removed, `extra="ignore"`, `extra="allow"`: 4 cases red each; file restored, suite green.
+- Probe (throwaway test, removed from `tests/`): two unknown fields give two errors; `Title` refused; `__proto__` refused; sync with extra keys in a GitHub item still stores the lead; OpenAPI shows `additionalProperties: false` for `LeadCreate`.
+
+**State**
+- Changed: `app/schemas/lead.py`, `tests/test_security.py`, the three docs. Counts: 21 done, 73 open. Uncommitted on top of `a965c0a`, nothing left running.
+
+---
+
+## 2026-11-28, session 4, fourth pass: MCP servers without sign-in; documentation research for the open items (no code change)
+
+**Asked:** "any non-sign-in ones? or research any documentation online if not possible".
+
+**MCP servers without sign-in**
+- Tested with `curl` (`tools/list` as a JSON-RPC POST): `https://mcp.context7.com/mcp` answers 200 with two tools (`resolve-library-id`, `query-docs`) and no account; `https://mcp.deepwiki.com/mcp` answers 200 with three (`ask_wiki_question`, `read_wiki_contents`, `read_wiki_structure`); `https://gitmcp.io/docs` wants a session header first; `https://mcp.semgrep.ai/mcp` answers 401 (sign-in).
+- So two servers need no sign-in. `context7` was already added; `deepwiki` was added to the Ink account now.
+- Ink's own connection still fails for all three ("error sending request"), including `deepwiki`, which has no sign-in at all. So the fault is in the connection, not in the accounts. `context7` publishes OAuth metadata although it also works without it, which probably explains the earlier "needs sign-in" label.
+- Route taken: a 25-line script, `.venv/tmp/mcp/call.py`, that speaks MCP over HTTPS (`initialize`, then `tools/list` or `tools/call`) with the standard library only. Queries hold library names and questions, nothing from the code base.
+
+**Research (the "if not possible" half, done as well because Ink's connection does not work)**
+- Through Context7: APScheduler (late runs), SQLAlchemy (`hide_parameters`, `AsyncEngine.dispose()`), Alembic (batch mode, naming convention), FastAPI (docs URLs, `TrustedHostMiddleware`), pydantic-settings (`extra`, case rules), aiohttp (`ClientTimeout`). Through the web: OWASP Input Validation Cheat Sheet.
+- Checked against the installed versions: aiohttp 3.14.4 `DEFAULT_TIMEOUT = ClientTimeout(total=300, sock_connect=30)`; `logging.lastResort` is a WARNING-level stderr handler with no formatter; `hide_parameters=True` on SQLAlchemy 2.1.3 turns `[parameters: ('SECRET-TITLE',)]` into `[SQL parameters hidden due to hide_parameters=True]`; APScheduler 3.11.3 defaults read from `schedulers/base.py` (grace 1, coalesce True, 1 instance).
+
+**Found**
+- Version trap: Context7's answer for APScheduler came from the master branch, which is version 4 with a different API. The project pins 3.11.3. The item B14 now quotes the installed package.
+- Correction of the third pass: two lines said that one hung fetch blocks the background sync "until the server restarts". Not so: aiohttp's default total timeout of 300 s ends it (S4 had this right all along). The reviewer had tested a job that never returns. Both lines and the table row are corrected in place, with the date. Real effect: at most one skipped run at the 5-minute floor, none at 60 minutes.
+- OWASP on free text: allow broad Unicode with a length limit, and do not "clean" input. That questions S40's step of stripping control characters from GitHub titles; skipping the item is the alternative. Recorded in S40, to be decided when it starts.
+- Everything else confirms the fixes already written: `extra='ignore'`, `docs_url=None`, `TrustedHostMiddleware`, `render_as_batch=True`, `engine.dispose()`, a size limit before parsing, explicit refusal of unknown fields.
+
+**Written into the checklist**
+- A **Docs 2026-11-28** line on 12 items: B14, S42, Q19, Q20, S17, S10, B11, S4, Q18, S40, S7d, S16. A sources table at the very end (12 rows: topic, source, what it says, whether it was run here, items).
+- No new item, no item closed. Counts unchanged: 20 done, 74 open. "Next in order" unchanged.
+
+**Decisions and trade-offs**
+- No code item in this pass: the request was tooling and research, and the previous pass already made one change. The research makes the next items cheaper to do, it does not replace them.
+- `semgrep` stays in the account, signed out and unused. Removing it was not asked for.
+- The lookup script stays in `.venv/tmp/` (scratch), not in the tree: it calls an outside service and is no part of the product or its tests.
+
+**State**
+- Changed: the three docs only. Full suite: 92 passed. Nothing left running.
+
+---
+
+## 2026-11-28, session 4, third pass: MCP servers, two reviews, two scanners; S38 done (`aiohttp` 3.14.4)
+
+**Asked:** "install any relevant MCP to use and make the code base align with good practices and make it secure, only two agents at most".
+
+**Scope decision:** this is a large, open task. Under the one-step rule it was handled as: tooling, two reviews, every result written into the checklist as a small item, and exactly one code item done. The rest waits in the checklist.
+
+**MCP servers**
+- None was configured. Looked up the current addresses on the web, then added two to the owner's Ink account: `context7` (`https://mcp.context7.com/mcp`, current library documentation) and `semgrep` (`https://mcp.semgrep.ai/mcp`, code scanning).
+- Result: both are listed as "needs sign-in, 0 tools". The first connection attempts failed with a request error although `curl` reached both (200 and 401); a few minutes later Ink reported them as signed out. Signing in is the owner's step, so neither server was used in this pass.
+- Other routes used instead: web documentation for the practice review; `bandit` 1.9.4 and `pip-audit` from a scratch venv (`.venv/tmp/scan/venv`, installed with `TMPDIR`, no pip cache and `--cache-dir` inside the repo). The repository is public on GitHub, so nothing a scanner sees is private.
+
+**Two agents (the limit given), both read-only, both told not to read the three docs**
+- Brief: the file map, hard rules (no tracked file changed, nothing outside the repo, scratch only in `.venv/tmp/agent-*/`, probes as a throwaway test copied into `tests/` for one run and deleted, no packages, no server left running), and the list of all open items as "already known, do not report again".
+- Security review: 10 findings, none critical or high. Good-practice review: 10 findings, two rated high. Both left `git status` unchanged.
+
+**Re-check before writing anything down** (`.venv/tmp/verify/`)
+- Confirmed by my own probes: grace time 1 s and none on the job; two `Lead` objects share one `tech_stack` list and the column default becomes `['oops']`; titles with `\u202e`, `\u200b`, NUL plus escape plus new line, and `\u3164` are stored as sent; a faked `html_url` on `evil.example` is stored as a GitHub lead; `GET` and `POST /leads` with `Host: evil.example` answer 307 to `http://evil.example/leads/`; `hide_parameters` is `False`; `/docs` loads its script from `cdn.jsdelivr.net`; 12 file names (`.envrc`, `prod.env`, `uvicorn.log`, `backup.sql`, `id_rsa`, ...) are not ignored; a `.env` with an unknown `GITHUB_TOKEN` prints its value in the error.
+- First probe failed: a pending APScheduler job has no `misfire_grace_time` attribute (unset options are filled in when the scheduler starts). Read the scheduler's `_job_defaults` after `configure()` instead.
+- Read, not run again: logging setup, engine disposal, job cancellation, Alembic batch mode, the port 5500 argument.
+
+**Scanners**
+- `bandit -r app alembic`: 15 files, 426 lines, no finding.
+- `pip-audit` on `pip freeze` of `.venv`: 78 packages, 4 with advisories: `aiohttp` 3.14.3 (17, fixed in 3.14.4), `certifi` 2026.7.22 (1), `dnspython` 2.8.0 (2), `opentelemetry-api` 1.45.0 (2).
+
+**The one code item: S38, `aiohttp` 3.14.3 to 3.14.4**
+- Why this one: it is the only finding that is a known, published weakness in code the app runs, and the fix is a patch release. Read the 17 advisories: 13 concern the `aiohttp` server, 3 cookies, 1 the decompression of a hostile response. Low real risk for a client that talks to `api.github.com` over TLS; the bump is cheaper than keeping a "not affected" argument alive.
+- Change: one pin in `requirements.txt`. The file is UTF-16 with CRLF, so the text was replaced at byte level (`aiohttp==3.14.3` encoded as UTF-16-LE, one match asserted). `iconv -f UTF-16 -t UTF-8 | diff` against the old file shows exactly that line; the file size is unchanged.
+- `pip install -r requirements-dev.txt` replaced only `aiohttp` (built from source on Python 3.15). `pip check`: no broken requirement.
+- Checks: 92 passed in 0.23 s; 92 passed under `-X dev -W error`; second `pip-audit` run: `aiohttp` gone from the report, the other three unchanged.
+- No test added, and why: "has no known advisory" cannot be checked offline, and a test on the version number would only repeat the pin. The repeatable check is the audit command, now in section 8 of the walkthrough.
+- Security view: closes the published advisories for the app's only network library. Opens nothing: same API, same major and minor version.
+
+**Written into the checklist**
+- New open items: S39 (default allow-list, needs D7), S40 (invisible and control characters), S41 (GitHub link must be on `github.com`), S42 (`hide_parameters`), S43 (`.gitignore` gaps), B14 (late scheduled run dropped), Q18 (logging setup), Q19 (shutdown), Q20 (Alembic batch mode and names). New done item: S38. New open decision: D7.
+- Sub-points on S19, S17, S10, S4, S21, S25, S15, B8, B9, B3, B11, Q10. A table at the very end maps all 23 results.
+- "Next in order" is unchanged: S7e, S7c, S7d, then S37, then S16.
+
+**Decisions and trade-offs**
+- Known items were shown to the reviewers. The earlier blind runs spent most of their findings on open items; this run produced nine new ones.
+- The scanners are not added to `requirements-dev.txt`. They need the network and 30 extra packages; a scratch venv keeps the app's venv equal to its pin files.
+- `certifi`, `dnspython` and `opentelemetry-api` were not bumped: the app imports none of them, and S21 removes two of them from the install.
+- No sign-in was started for the MCP servers: it would have stopped the turn to wait for the owner, and another route existed.
+
+**State**
+- Changed: `requirements.txt` (one pin), the three docs. Earlier in this session and still uncommitted: `app/schemas/lead.py`, `tests/test_security.py`. Counts: 20 done, 74 open.
+- Scratch, all inside `.venv/tmp/` (git-ignored): `scan/`, `verify/`, `agent-sec/`, `agent-practice/`, `docs_review3.py`. Both agents have finished; no process is left running.
+
+---
+
+## 2026-11-28, session 4, second pass: S7b split; S7b done (no user name or password in a lead URL)
+
+**Asked:** "work on the next one; if the task is too large, split it, do only one part, add the rest to the todo". Next in the checklist was S7b.
+
+**Scope decision:** S7b held two rules: no credentials in the URL, and `https` only for manual input, with an open question about `localhost` and private hosts. The credentials rule has no open question and was done now. The `https` rule and the host question became the new item **S7e**, written self-contained (two decisions, a proposal for each, steps, tests) and not started.
+
+**Problem:** `https://user:secret@e.com/4` was stored and listed with the password. `https://github.com@evil.example/a` was accepted, a link that reads like GitHub and goes elsewhere. Both were confirmed by the two independent testers.
+
+**Probe before writing code:** how Pydantic's `HttpUrl` parses the cases. `user:secret@` gives `username="user", password="secret"`; `github.com@evil.example` gives `username="github.com"`, host `evil.example`; `:pw@` gives `username=None, password="pw"`; `https://@e.com/x` is normalised to `https://e.com/x` with both `None`; `@` in a path or query leaves both `None`. So the parsed fields are the right thing to test, and a check on the raw text for `@` would be wrong in both directions.
+
+**Tests first** (`tests/test_security.py`, section "S7b", 3 tests, 7 cases)
+- `test_url_with_credentials_is_refused_and_not_stored`: three URLs, each 422 with exactly the error type `url_has_credentials`, nothing stored.
+- `test_at_sign_without_credentials_is_allowed`: `@` in the path, in the query, and an empty user part: 200, and the stored URL is as expected.
+- `test_job_skips_items_with_credentials_in_the_url`: issues 1, 2 (credentials in `html_url`), 3 through the scheduled job: 1 and 3 stored, "skipped 1 item" logged, "secret" not in the log.
+- Red run: 4 failed (the three refusals and the job test), 88 passed. The three "allowed" cases were green before the change, as they should be: they guard against a too-wide check.
+
+**Change:** `app/schemas/lead.py`, 10 lines: `url_has_no_credentials`, a `field_validator("url")` placed before `url_fits_the_column`, raising `PydanticCustomError("url_has_credentials", "URL should not contain a user name or password")` when `username` or `password` is not `None`. No other file changed: the provider already skips items that fail validation.
+
+**Decisions and trade-offs**
+- In the model, for every caller. GitHub's `html_url` never has credentials, so nothing real is lost, and a future provider gets the rule for free.
+- Refuse, do not strip. Removing the user part silently would store a URL the caller did not send; for `github.com@evil.example` it would store `evil.example` as if that were fine.
+- Fixed message, no context. The refused value must not travel in the error text.
+- First of the two URL validators, so a long URL with credentials reports the credentials, the more important fault. One error per URL.
+
+**Security view:** closes "password published on the dashboard" and "look-alike host through the user part". Not closed: the 422 answer's standard `input` field repeats the whole URL, password included, to the sender (noted on S36 with a test to add); `http://` and `localhost` links (S7e). No new value reaches a log: the job test checks it.
+
+**Debugging:** the first mutation runner printed "92 passed" for all six mutations. Cause: it ran the suite a second time after restoring the file and printed that run. Fixed to print the run made with the mutation in place; then all six were red.
+
+**Checks**
+- Full suite: 92 passed in 0.22 s, no warnings.
+- Mutation checks (`.venv/tmp/mut/run_s7b.py`): no check (4 failed), password only (1), user name only (1), `if url.username and url.password` (2), provider does not skip (2), generic error type (3). Files restored, suite green after.
+- Probe: `https://user:@e.com/`, `https://%20@e.com/`, `HTTPS://U:P@E.COM/`, `https://a:b@c:d@e.com/` refused; `https://:@e.com/` stored as `https://e.com/`; `https://e.com\@evil.example/` stored as `https://e.com/@evil.example/` (host `e.com`); `http://localhost/x` still accepted (S7e).
+
+**State**
+- Changed: `app/schemas/lead.py`, `tests/test_security.py`, the three docs. Counts: 19 done, 65 open. Uncommitted on top of `a965c0a`, nothing left running.
+
+---
+
+## 2026-11-28, session 4 (checkout `leadsense-base`): setup and read-only survey
+
+**Asked:** record the four standing rules again (offline mocked tests with `.venv` and `TMPDIR` inside the repo and short replies; the three docs kept current in detail; one small scoped step per turn; next steps in their own closing section). Then inspect the dependency files, build `.venv`, install the dependencies with `pytest`, read the three docs, inspect the code, change no source code, and end with three next steps.
+
+**Done**
+- Dependency files: `requirements.txt` (UTF-16 LE with CRLF, 70 pinned packages) and `requirements-dev.txt` (`-r requirements.txt`, `pytest==9.2.0`, `httpx2==2.16.2`). No `pyproject.toml` or `setup.py`.
+- `.venv` built with `python3 -m venv .venv` (Python 3.15.2) and `pip install -r requirements-dev.txt`, with `TMPDIR=$PWD/.venv/tmp`, `PIP_CONFIG_FILE=/dev/null`, `PIP_NO_CACHE_DIR=1`. Log: `.venv/tmp/pip-install.log`. Ran in the background, exit 0.
+- Full suite: 85 passed in 0.22 s, no warnings (65 in `tests/test_security.py`, 10 in `tests/test_smoke.py`, 10 in `tests/test_sync.py`).
+- Docs against code: this checkout is commit `a965c0a`, clean tree. It holds all of session 3: `app/services/leads.py` (B1, B2), no `temp.py` (S8), the size limits and `clip` (S7a). `LeadCreate` still accepts credentials in a URL and `http://`, takes any `source`, and ignores unknown fields, so S7b, S7c and S7d are open as written. `/health` still answers `not_connected` (B9), the job still uses `print` (B10).
+- Counts unchanged: 18 done, 65 open.
+
+**Found**
+- History: `bcef39b` (lab) → `fcd6d49` ("Sync ... from leadsense-alt", which removed all of session 3's work: 1,031 lines, and brought `temp.py` back) → `a965c0a` (lab again, two minutes later). `git diff bcef39b a965c0a` is empty, so `HEAD` is exactly the session 3 state and nothing was lost.
+- The docs' "nothing committed yet" lines are stale again; the checklist header now names `a965c0a`.
+- `.gitignore` still has no `.ink/` line; `.ink/worktrees.noindex/` (five worktrees) is hidden only by `.git/info/exclude` (B11, not touched).
+
+**Decided**
+- Order stays as in the checklist: S7b, S7c, S7d, then S37, then S16. S7b has one design question to settle when it starts (are `localhost` and private hosts refused too); S7c has a choice between forcing `source` to `manual` and refusing provider names.
+
+**State**
+- No source code changed. Docs edited (this entry, the checklist header, one lesson and the header of the walkthrough), uncommitted. Nothing left running.
+
+---
+
 ## 2026-11-27, session 3, tenth pass: check that nothing is left in the background
 
 **Asked:** stop or delete any background task or automation.
