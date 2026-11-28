@@ -4,6 +4,10 @@ S24: only http(s) links (behaviour was checked in Node). Q22: motion rules of th
 Q23: lead rows get their entrance class only on renders that bring fresh rows.
 Q24: placeholder rows during the first load only (behaviour was checked in Node).
 Q25: stat numbers count up in script, opt-in, with the duration and curve read from the CSS tokens (behaviour was checked in Node).
+Q26: the sync button shows work, then a tick that leaves by itself; the toast's curves are pinned (behaviour was checked in Node).
+Q27a: one keyboard focus ring for every focusable element, which no utility class can switch off.
+Q27b: enabled buttons press, stat cards lift where a pointer hovers; both opt-in, transform only, shadow fixed.
+Q27c: no Tailwind transition utility; links, buttons and fields fade their colours through one token-driven default.
 """
 import re
 from pathlib import Path
@@ -186,12 +190,12 @@ def test_count_up_is_opt_in_and_takes_its_budget_from_the_css_tokens():
     probe = SCRIPT[SCRIPT.index("function countMotion("):SCRIPT.index("function countTo(")]
     assert "document.visibilityState !== 'visible'" in probe and "matchMedia('(prefers-reduced-motion: no-preference)').matches" in probe
     root = next(body for _, selector, body in RULES if selector == ":root")
-    used = set(re.findall(r"getPropertyValue\('(--motion-[\w-]+)'\)", SCRIPT))
-    assert used == {"--motion-slow", "--motion-ease-enter"} <= set(re.findall(r"(--motion-[\w-]+)\s*:", root))
+    assert "motionTime('--motion-slow')" in probe and "getPropertyValue('--motion-ease-enter')" in probe
+    assert set(re.findall(r"'(--motion-[\w-]+)'", SCRIPT)) == {"--motion-slow", "--motion-ease-enter", "--motion-hold"} <= set(re.findall(r"(--motion-[\w-]+)\s*:", root))
     # No second set of numbers: the token's time and any curve literal stay out of the script.
-    code = SCRIPT[SCRIPT.index("function countMotion("):SCRIPT.index("function renderStats(")]
+    code = SCRIPT[SCRIPT.index("function motionTime("):SCRIPT.index("function renderStats(")]
     assert re.search(r"--motion-slow:\s*(\d+)ms", root).group(1) not in code and not re.search(r"cubic-bezier\(\s*[\d.]", SCRIPT)
-    assert "time[1] * (time[2] ? 1 : 1000)" in probe and "Math.min(1, Math.max(0, curve(y1, y2, " in probe
+    assert "return time[1] * (time[2] ? 1 : 1000);" in code[:code.index("function countMotion(")] and "Math.min(1, Math.max(0, curve(y1, y2, " in probe
 
 
 def test_count_up_ends_on_the_real_value_without_waiting_for_a_frame_and_runs_one_loop():
@@ -205,3 +209,165 @@ def test_count_up_ends_on_the_real_value_without_waiting_for_a_frame_and_runs_on
     # A count starts from the number on screen, ends through finish, and formats every frame like the end.
     assert "const from = counter.shown;" in count and "if (!motion || from === value) return finish();" in count
     assert "if (progress >= 1) return finish();" in count and "element.textContent = format(counter.shown);" in count
+
+
+# Q26: sync button feedback, and the toast
+
+def test_toast_is_a_status_region_that_enters_on_the_enter_curve_and_leaves_faster_on_the_exit_curve():
+    assert re.search(r'<div id="toast" class="toast [^"]*" role="status">', PAGE)
+    still = {(selector, name): value for media, selector, name, value in declarations("transition") if not media}
+    assert still[".toast", "transition"] == "opacity var(--motion-fast) var(--motion-ease-exit)"
+    assert (still[".toast.visible", "transition-duration"], still[".toast.visible", "transition-timing-function"]) == ("var(--motion-base)", "var(--motion-ease-enter)")
+
+
+def test_sync_button_shows_work_then_a_tick_that_only_moves_when_motion_is_allowed():
+    button = re.search(r'<button id="sync-button".*?</button>', PAGE, re.S).group(0)
+    assert '<svg class="sync-icon"' in button and re.search(r'<svg class="sync-tick[^"]*"[^>]* aria-hidden="true">', button)
+    working = [media for media, selector, _, _ in declarations("animation") if selector == ".loading .sync-icon"]
+    assert len(working) == 2 and not working[0] and OPT_IN in working[1]
+    shown = {selector: value for media, selector, _, value in declarations("display") if not media and "sync-" in selector}
+    assert shown == {".sync-tick": "none", ".synced .sync-tick": "block", ".synced .sync-icon": "none"}
+    tick = [(media, value) for media, selector, _, value in declarations("animation") if "sync-tick" in selector]
+    assert len(tick) == 1 and OPT_IN in tick[0][0] and "tick-in" in tick[0][1] and not re.search(r"\b(forwards|both|infinite)\b", tick[0][1])
+    assert re.findall(r"([\w%]+)\s*\{", KEYFRAMES["tick-in"]) == ["from"] and set(re.findall(r"([\w-]+)\s*:", KEYFRAMES["tick-in"])) <= {"opacity", "transform"}
+
+
+def test_tick_follows_a_sync_that_worked_and_leaves_by_itself_after_the_hold_token():
+    root = next(body for _, selector, body in RULES if selector == ":root")
+    assert re.search(r"--motion-hold:\s*[\d.]+m?s;", root)
+    sync = SCRIPT[SCRIPT.index("function showSynced("):SCRIPT.index("$('search-input').addEventListener")]
+    assert "const hold = motionTime('--motion-hold');" in sync and "syncedTimer = setTimeout(() => button.classList.remove('synced'), hold);" in sync
+    assert not re.search(r"setTimeout\([^;]*,\s*[\d.]+\)", sync) and "catch { button.classList.remove('synced'); }" in sync
+    assert re.search(r"clearTimeout\(syncedTimer\);\s*button\.classList\.remove\('synced'\);\s*button\.classList\.add\('loading'\);", sync)
+    assert SCRIPT.count("classList.add('synced')") == 1 and SCRIPT.count("showSynced(button)") == 2 and "if (worked) showSynced(button);" in sync
+    assert "let worked = false;" in sync and re.search(r"added\.`\);\s*worked = true;\s*\} catch", sync) and sync.count("worked = ") == 2
+    # No tick without a real hold time, and every sync ends with the button usable and its normal label.
+    assert "if (!(hold > 0)) return;" in sync
+    assert re.search(r"finally \{\s*button\.classList\.remove\('loading'\); button\.disabled = false; button\.querySelector\('span'\)\.textContent = 'Force sync now';", sync)
+
+
+# Q27a: keyboard focus ring
+
+def contrast(first, second):
+    """WCAG contrast ratio of two #rgb or #rrggbb colours."""
+    def luminance(colour):
+        digits = colour.lstrip("#")
+        digits = "".join(2 * digit for digit in digits) if len(digits) == 3 else digits
+        channels = [int(digits[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        red, green, blue = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    light, dark = sorted((luminance(first), luminance(second)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def test_focus_ring_is_one_rule_for_every_focusable_element_and_is_not_motion():
+    # Universal selector: links, buttons, inputs, selects and script-built rows are covered without a class or an id.
+    # `!important` settles it against Tailwind, whose stylesheet is injected after this one (`outline-none`, preflight's `:-moz-focusring`).
+    assert [(media, selector) for media, selector, _ in RULES if "focus" in selector] == [("", ":focus-visible")]
+    assert declarations("outline") == [
+        ("", ":focus-visible", "outline", "2px solid var(--focus-ring) !important"),
+        ("", ":focus-visible", "outline-offset", "2px !important"),
+    ]
+    assert not [selector for _, selector, name, value in MOTION if "outline" in value or "focus" in selector]
+
+
+def test_nothing_in_the_page_switches_an_outline_off():
+    assert not re.search(r"outline-(none|0|hidden|transparent)\b|outline(-style|-width|-color)?\s*:\s*(none|0|transparent)\b|\.outline\w*\s*=", PAGE)
+
+
+def test_focus_ring_can_be_seen_on_light_and_on_dark_surfaces():
+    root = next(body for _, selector, body in RULES if selector == ":root")
+    ring = re.search(r"--focus-ring:\s*(#[0-9a-f]{3,6});", root).group(1)
+    ink = re.search(r"ink: '(#[0-9a-f]{6})'", PAGE).group(1)
+    on_dark = re.fullmatch(r"\s*--focus-ring:\s*(#[0-9a-f]{3,6});\s*", next(body for media, selector, body in RULES if selector == ".bg-ink" and not media)).group(1)
+    assert contrast(ring, "#ffffff") >= 4.5 and contrast(on_dark, ink) >= 4.5
+    assert contrast(ring, ink) >= 3, "the default ring must still pass on a dark surface that forgot the class"
+    # Both dark surfaces that hold controls carry the class the light ring hangs on.
+    assert re.search(r'<aside class="sidebar [^"]*\bbg-ink\b', PAGE)
+    assert "bg-ink" in re.findall(r'<section class="([^"]*)"', PAGE[:PAGE.index('id="sync-button"')])[-1]
+
+
+def test_every_control_is_an_element_the_keyboard_can_reach():
+    for control in set(re.findall(r"\$\('([\w-]+)'\)\.addEventListener", SCRIPT)):
+        assert re.search(rf'<(\w+) id="{control}"', PAGE).group(1) in {"button", "input", "select"}, control
+    links = re.findall(r"<a\b[^>]*>", PAGE)
+    assert len(links) >= 6 and all(" href=" in link for link in links)
+    assert not re.search(r'onclick|role="button"|cursor-pointer|tabindex="-', PAGE)
+
+
+# Q27b: press and lift
+
+PRESSABLE = ':is(button:not(:disabled), a[class*="px-"])'
+FADES = "color, background-color, border-color, opacity"  # what the controls' default transition names, for everyone (Q27c)
+
+
+def test_enabled_buttons_and_boxed_links_press_only_when_motion_is_allowed():
+    press = [(media, selector, body.strip()) for media, selector, body in RULES if ":active" in selector]
+    assert len(press) == 1 and press[0][1:] == (f"{PRESSABLE}:active", "transform: scale(.98);")
+    assert OPT_IN in press[0][0] and "hover" not in press[0][0]
+    # A link with its own horizontal padding is a box, so it presses like a button: the row's "View" link does, text and icon links do not.
+    links = re.findall(r'<a href="\$\{url\}"[^>]*class="([^"]*)"', SCRIPT)
+    assert ["px-" in classes for classes in links] == [False, True] and "inline-flex" in links[1].split(), "an inline box cannot be transformed"
+    assert not [link for link in re.findall(r"<a\b[^>]*>", PAGE[:PAGE.rindex("<script>")]) if "px-" in link]
+    # The press eases through the controls' default (Q27c): inside the opt-in block its property list gains `transform`, for pressable elements only.
+    eased = [(media, name, value) for media, selector, name, value in declarations("transition") if selector == ':where(button, a[class*="px-"])']
+    assert len(eased) == 1 and OPT_IN in eased[0][0] and "hover" not in eased[0][0]
+    assert eased[0][1:] == ("transition-property", f"{FADES}, transform")
+    assert STYLE.index(":where(a, button, input)") < STYLE.index(OPT_IN), "equal weight: the later rule wins, so the default must come first"
+
+
+def test_stat_cards_lift_only_where_a_pointer_hovers_and_their_shadow_stays_fixed():
+    lift = [(media, selector, body.strip()) for media, selector, body in RULES if ":hover" in selector and "transform" in body]
+    assert len(lift) == 1 and lift[0][1:] == ("article.soft-card:hover", "transform: translateY(-2px);")
+    assert OPT_IN in lift[0][0] and "(hover: hover)" in lift[0][0]
+    assert [(media, value) for media, selector, _, value in declarations("transition") if selector == "article.soft-card"] == [(lift[0][0], "transform var(--motion-fast) var(--motion-ease-standard)")]
+    cards = re.findall(r"<article\b[^>]*>", PAGE)
+    assert len(cards) == 5 and all("soft-card" in card for card in cards)
+    assert all(not media and ":" not in selector for media, selector, _, _ in declarations("box-shadow"))
+
+
+def test_nothing_but_colour_opacity_and_transform_is_ever_transitioned():
+    for media, selector, name, value in declarations("transition"):
+        if name in ("transition", "transition-property"):
+            moved = {part.split()[0] for part in re.split(r",(?![^(]*\))", value)}
+            assert moved <= {"color", "background-color", "border-color", "opacity", "transform"}, f"{selector}: {value}"
+    # No utility class may move something on hover or press behind the opt-in block's back.
+    assert not re.search(r"(hover|active|focus):-?(scale|translate|rotate|skew)", PAGE)
+
+
+def test_table_row_keeps_its_colour_feedback_and_declares_no_transform():
+    assert [(media, name, value) for media, selector, name, value in declarations("transition") if "table-row" in selector] == [("", "transition", "background-color var(--motion-fast) var(--motion-ease-standard)")]
+    assert not [selector for _, selector, body in RULES if re.search(r"table-row|\btr\b", selector) and "transform" in body]
+
+
+# Q27c: the motion tokens are the only clock
+
+def test_no_tailwind_transition_utility_is_left_in_markup_or_templates():
+    classes = re.findall(r'class="([^"]*)"', PAGE) + re.findall(r"classList\.\w+\('([^']*)'", SCRIPT)
+    assert len(classes) > 100
+    assert not [attr for attr in classes if re.search(r"(?<![\w-])(transition\b|duration-|ease-|delay-)", attr)]
+    # The one Tailwind animation left is the "Engine active" dot, tracked as Q13.
+    assert re.findall(r"(?<![\w-])animate-[\w-]+", " ".join(classes)) == ["animate-pulse"]
+
+
+def test_links_buttons_and_fields_fade_their_colours_from_the_tokens_for_everyone():
+    default = {name: value for media, selector, name, value in declarations("transition") if selector == ":where(a, button, input)" and not media}
+    assert default == {"transition-property": FADES, "transition-duration": "var(--motion-fast)", "transition-timing-function": "var(--motion-ease-standard)"}
+    # Zero specificity, so it must be the only transition these elements get: no other rule of the page may name a transition for them.
+    own = {selector for _, selector, _, _ in declarations("transition")}
+    assert own == {":where(a, button, input)", ':where(button, a[class*="px-"])', ".table-row", ".toast", ".toast.visible", "article.soft-card"}
+    # The seven that carried the utility are such elements.
+    for control in ("search-input", "refresh-button", "prev-page", "next-page", "sync-button"):
+        assert re.search(rf'<(input|button) id="{control}"', PAGE), control
+    assert len(re.findall(r'<a href="\$\{url\}"', SCRIPT)) == 2
+
+
+def test_the_default_names_exactly_what_the_controls_change_between_states():
+    fades = {"bg": "background-color", "text": "color", "border": "border-color", "opacity": "opacity"}
+    at_once = {"ring", "cursor"}  # the search box's ring is a box-shadow and appears at once; the outline (Q27a) is the focus indicator
+    changed = set()
+    for tag in re.findall(r"<(?:a|button|input)\b[^>]*>", PAGE):
+        for utility in re.findall(r"(?:hover|focus|disabled|active):([a-z]+)-", tag):
+            assert utility in fades or utility in at_once, f"{utility}: decide whether this state change fades, then list it here"
+            changed.add(fades.get(utility))
+    assert changed - {None} == set(FADES.split(", "))

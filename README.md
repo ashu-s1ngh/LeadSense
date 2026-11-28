@@ -77,6 +77,7 @@ Settings are read from the environment or from a `.env` file in the folder the s
 | `CORS_ORIGINS` | ports 5500 and 8000 on `127.0.0.1` and `localhost` | Comma-separated pages allowed to call the API |
 | `SYNC_INTERVAL_MINUTES` | `60` | Minutes between background fetches (minimum 5) |
 | `MAX_BODY_BYTES` | `65536` | Largest request body accepted, in bytes; a larger one gets 413 (minimum 32768) |
+| `BODY_TIMEOUT_SECONDS` | `30` | Seconds a request body may take to arrive in full; a slower one gets 408 (minimum 5) |
 | `SCHEDULER_ENABLED` | `true` | Set to `false` to run the API without the background fetch |
 | `DB_ECHO` | `false` | Set to `true` to print every SQL statement while debugging |
 

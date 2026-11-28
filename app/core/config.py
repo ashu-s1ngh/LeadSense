@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     # Largest request body the API accepts, in bytes. The floor keeps every valid lead accepted
     # when the value is mistyped: the fullest one is about 22 KB in its longest JSON spelling.
     MAX_BODY_BYTES: int = Field(default=65_536, ge=32_768)
+    # Seconds a request body may take to arrive in full, counted from the first read; a slower one gets 408.
+    # Thirty lets the largest body through at 17 kbit/s, a poor mobile line, and a lead of a few kilobytes
+    # needs a fraction of that. The floor leaves time for lost packets to be sent again.
+    BODY_TIMEOUT_SECONDS: int = Field(default=30, ge=5)
     # Browser origins that may call the API; comma-separated in the environment.
     # Port 5500 is where the dashboard is served, port 8000 is the API itself.
     CORS_ORIGINS: Annotated[list[str], NoDecode] = [

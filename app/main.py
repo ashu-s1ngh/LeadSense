@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.api import leads
+from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import settings
 from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -36,16 +37,9 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-@app.middleware("http")
-async def refuse_oversized_bodies(request: Request, call_next):
-    # Added first, so it runs last: another site's write still gets its 403, and the dashboard's browser may
-    # read the 413 because CORS adds its headers to it. Neither of those layers reads the body.
-    # Compared as text, so no run of digits is too long to judge. A length that is not a plain number passes.
-    declared = request.headers.get("content-length", "").lstrip("0")
-    limit = str(settings.MAX_BODY_BYTES)
-    if declared.isascii() and declared.isdigit() and (len(declared), declared) > (len(limit), limit):
-        return JSONResponse(status_code=413, content={"detail": "Request body too large"})
-    return await call_next(request)
+# Added first, so it runs last: another site's write still gets its 403, and the dashboard's browser may
+# read the 413 because CORS adds its headers to it. Neither of those layers reads the body.
+app.add_middleware(BodyLimitMiddleware)
 
 app.add_middleware(
     CORSMiddleware,

@@ -18,6 +18,7 @@ os.environ["DB_ECHO"] = "false"
 os.environ["SCHEDULER_ENABLED"] = "true"
 os.environ["SYNC_INTERVAL_MINUTES"] = "60"
 os.environ["MAX_BODY_BYTES"] = "65536"
+os.environ["BODY_TIMEOUT_SECONDS"] = "30"
 
 import pytest
 from multidict import CIMultiDict

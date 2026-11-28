@@ -4,6 +4,199 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-28, session 7, ninth pass: final report given; promises checked again, none open
+
+**Asked:** first "give me a final report of everything done", then "fulfil any promises that you made if any".
+
+**Final report:** given in the reply: setup, the 12 items of this session (S37b, S16a, S16b, S16d, S16e, S16f; Q24, Q25, Q26, Q27a, Q27b, Q27c), how each round was checked, what nobody has checked (a browser, a real server: Q15), the state of the docs, and the two decisions that wait for the owner (S7f, S7c). The suite was run once more for it: 230 passed.
+
+**Promises:** checked again, none open. The report ended with "Waiting on you" (decisions only the owner can make) and "Split off for later" (items recorded in `TODO_CHECKLIST.md`). Neither is an undertaking to act, so nothing was started.
+
+**State:** unchanged. 230 tests pass, counts 39 done and 80 open, everything uncommitted on top of `4f036ca`. Only this entry was added.
+
+---
+
+## 2026-11-28, session 7, eighth pass: open promises checked, background work checked; nothing to do
+
+**Asked:** "any promises left? if yes then go ahead. check for any background tasks or automations if any are there stop them or delete them, I don't want anything in the background".
+
+**Promises:** none open. Every reply of this session ended either with the three next steps the first prompt asked for, or with a "Split off for later" list. Those lists name items that were written into `TODO_CHECKLIST.md` for a later turn (Q30, Q31, S16c, S16g, S16h, Q26b, Q32); they are records of where work went, not undertakings to do it now. Nothing was started.
+
+**Background work, checked one by one**
+- Background shell tasks and monitors of this conversation: none running (the only one this session, the `pip install` of the first pass, ended then).
+- Routines (scheduled automations): none in this conversation, none in the account.
+- Agents: the two of this session, `backend` and `frontend`, both finished their last task and are idle. An idle agent is a saved conversation, not a process; nothing of theirs is running.
+- Processes started from this folder: only the Ink app's own two processes for this session. No `uvicorn`, no `pytest`, no `node`, nothing listening on ports 8000 or 5500.
+- Nothing had to be stopped or deleted.
+
+**State:** unchanged. 230 tests pass, counts 39 done and 80 open, everything uncommitted on top of `4f036ca`. Only this entry was added.
+
+---
+
+## 2026-11-28, session 7, seventh pass: S16f (close when a body is left unread) and Q27c (one clock for transitions)
+
+**Asked:** "okay continue the same way, keep the docs updated".
+
+**Arrangement:** the same two agents, resumed with a message each; no new agent. Backend files: `app/core/body_limit.py`, `tests/test_security.py`. Frontend files: `frontend/index.html`, `tests/test_dashboard.py`.
+
+**Picking the items**
+- Backend: S16f, the first item that waits for nobody. The foreign-origin 403 is answered by a layer outside the body-limit layer; the brief said not to move layers and to leave the 403 out, so it became S16h.
+- Frontend: Q27c, the last part of the split Q27.
+
+**Backend: S16f**
+- The hard part was not adding a header but saying when. "A body that was not read to its end" is easy when the route has started reading. For a route that never reads, the layer has seen nothing, and yet an ordinary `GET` from the dashboard must keep its connection, or every page load reconnects. The brief asked for the rule as a table, one row per combination of headers, with a reason for each row. The table is in the checklist item.
+- The tie-breaker given in advance: when unsure, close. Closing too often costs a client one reconnect; closing too rarely leaves the server taking in bytes with no idle timer. So a small declared body that the route ignores closes the connection too: the layer cannot know whether those bytes have arrived. An honest client that does this pays one reconnect per request. Accepted and written down.
+- One place again. The 413 and 408 used to set `Connection: close` themselves. They now go through the same `send` wrapper as every other answer, which adds the header when the body is unread. The S16d test passed without being touched.
+- Not doubled: an answer that already has a `Connection` header gets it replaced. The test helper now returns every `Connection` value so that "exactly one" is asserted, not assumed.
+- Confirmed against uvicorn's protocol classes without a socket: a chunked body attached to `GET /leads/` used to be taken in to the last of 655,360 bytes; now the 200 goes out, the connection closes and nothing more is taken in. A body-less `GET` keeps its connection and its keep-alive timer.
+- 3 tests (19 cases), 12 mutation checks on copies. No existing test changed.
+
+**Frontend: Q27c**
+- The brief asked for an inventory before any change: what does each of the seven elements actually change between its states? The answer was five properties. Tailwind's `transition` utility names many more, among them `box-shadow` and `filter`, which this project does not animate, and its duration and curve only happened to equal the tokens.
+- The result is one rule with no weight for every link, button and text field, naming four colour and opacity properties, outside the reduced-motion block because a colour change is not movement. The press rule from Q27b repeats the list inside the opt-in block and adds `transform`. That solved the trap I had noted on the item (removing the Tailwind class would have left buttons easing only `transform`).
+- A side effect worth noting: `.nav-item` no longer needs its own transition line. A default that is right removes special cases.
+- The pin from Q27b ("nothing but colour, opacity and transform is ever transitioned") had to learn `border-color`. The agent changed the pin openly and reported it. That is the right way round: the list of allowed properties is a decision, and widening it should be a visible edit to a test, not a silent one.
+- A new pin compares the default's list with what the controls really change, and fails when a control gains a state change nobody decided about.
+- 3 tests (2 red first, 1 pin), 25 mutation checks. The three Node checks pass unchanged.
+- Left: the two selects (not covered by the default) change their focus border at once. And an unverifiable point for the browser: the page's own rule exists before the Tailwind CDN styles arrive, so controls might fade into their colours on first paint.
+
+**Checked here before accepting**
+- Both diffs read in full; the `has_body` expression checked by hand against each row of the table (no headers; `0`; `00`; empty; not a number; positive; `Transfer-Encoding`).
+- Scope held: the agents changed `app/core/body_limit.py`, `tests/test_security.py`, `frontend/index.html`, `tests/test_dashboard.py`. No docs, nothing staged.
+- `.venv/bin/python -m pytest`: **230 passed** in 0.51 s (208 + 19 backend + 3 frontend); also with `-X dev -W error`.
+- The three Node checks pass. No inline `style` in the page.
+
+**Not checked:** a real server and client; hover and first paint in a browser. Both on Q15.
+
+**State:** S16f and Q27c ticked; S16h new; notes on S16d and Q15. Q27 is now complete (Q27a to Q27c). Counts 39 done, 80 open. 230 tests pass. Everything uncommitted on top of `4f036ca`. Docs script: `.venv/tmp/docs_s16f_q27c.py`.
+
+---
+
+## 2026-11-28, session 7, sixth pass: S16e (a deadline for the whole body) and Q27b (press and lift)
+
+**Asked:** "continue, keep the docs updated".
+
+**Arrangement:** the same two agents, resumed with a message each; no new agent. Backend files: `app/core/body_limit.py`, `app/core/config.py`, `tests/conftest.py` (one line), `tests/test_security.py`, `README.md` (one table row). Frontend files: `frontend/index.html`, `tests/test_dashboard.py`. Both briefs carry the owner's rule on AI model details and benchmarks.
+
+**Picking the items**
+- Backend: S16e, the first item that waits for nobody. Briefed like S16d: facts first, and if the server already has a setting for this, report it and build nothing.
+- Frontend: Q27b, the second part of the split Q27.
+
+**Backend: S16e**
+- Facts, by the no-socket method of S16d: uvicorn has exactly one timer, for idle keep-alive connections, and arriving bytes cancel it. A request whose body trickles in, or whose headers never finish, is waited for without limit. `--limit-concurrency` caps how many connections are served and answers 503 above the cap, but ends none. So there was nothing to switch on, and the deadline was built.
+- The property that matters is in one sentence of the brief and one line of the code: the deadline is for the whole body, not per piece. Each read is allowed only what is left of the one deadline. The test that proves it sends five pieces 12 s apart: no single wait is long, the total is 60 s, and the request is ended at exactly 30. The mutation "new deadline per piece" fails that test and no other.
+- Testing time without waiting. The deadline uses the event loop's clock, and the test helper runs the request on a loop whose clock jumps straight to the next timer. A 30 s deadline is checked in milliseconds, the tests assert the exact second at which the request ended, and none of the 14 mutation runs hung. Sleeping tests would have made the suite slow and the timing assertions vague.
+- Also asserted: the read that was waiting is cancelled, and no task is left behind. A deadline that answers 408 but leaves the read pending would have fixed the symptom and kept the leak.
+- Default 30 s, floor 5 s: a full 64 KB body fits in 30 s at 17 kbit/s; the floor is there so a mistyped value cannot cut off a normal request during a retransmission.
+- The answer is built where the 413 is built: fixed sentence, `Connection: close`. `BodyTooLarge` and `BodyTooSlow` now share a base class.
+- What the deadline cannot do, because the app is not yet running at that point: time the headers, or a connection that says nothing. New item S16g, which is advice for the run command and a proxy, not code.
+- 6 tests (11 cases), 14 mutation checks. No existing test changed.
+
+**Frontend: Q27b**
+- Which things press. A list of ids would repeat the mistake avoided in Q27a. The rule takes every enabled `<button>` by element, and links that are drawn as boxes, recognised by having their own horizontal padding class. That second half is a rule of thumb, not a fact about HTML, and is written down as such in the page comment: a link styled as a button without a `px-` class would not press.
+- A rule with no weight. The easing for the press is wrapped in `:where(...)`, which never wins against an element's own transition. It changes nothing today (every button has Tailwind's `transition` class) and is the default for the next button. This matters for Q27c, which will remove those classes: a note there says the default eases only `transform`.
+- Hover is not available everywhere. On a touch screen `:hover` stays after a tap, so a lifted card would stay lifted. The lift sits behind `(hover: hover)`.
+- The shadow was left alone. The project allows only `transform` and `opacity` to move; a fading second shadow layer would have been within the rule but is clipped by one card's `overflow-hidden`. The agent chose the smaller change and said so.
+- The row's unused `transform` transition, noted since Q22, was removed, not used.
+- The agent raised a design question I pass on unchanged: the stat cards are not clickable, and a lift may suggest they are. Recorded on Q15 for the owner to judge in a browser.
+- 4 tests (3 red first, 1 pin over every transition in the page), 26 mutation checks. No script change.
+
+**Checked here before accepting**
+- Both diffs read in full; `app/core/body_limit.py` again line by line (the deadline, the cancelled read, the single place that answers).
+- Scope held: the agents changed `app/core/body_limit.py`, `app/core/config.py`, `tests/conftest.py`, `README.md` (one row), `tests/test_security.py`, `frontend/index.html`, `tests/test_dashboard.py`. No docs, nothing staged.
+- `.venv/bin/python -m pytest`: **208 passed** in 0.65 s (193 + 11 backend + 4 frontend); also with `-X dev -W error`.
+- The three Node checks pass. No inline `style` in the page.
+
+**Not checked:** a real server and client for the 408; how press and lift feel in a browser. Both on Q15.
+
+**State:** S16e and Q27b ticked; S16g new; notes on S16f, Q27c, Q15. Counts 37 done, 81 open. 208 tests pass. Everything uncommitted on top of `4f036ca`. Docs script: `.venv/tmp/docs_s16e_q27b.py`.
+
+---
+
+## 2026-11-28, session 7, fifth pass: S16d (close after a 413) and Q27a (keyboard focus ring); a new standing rule
+
+**Asked:** "continue also add this in memory as a preference too that never pull any ai model details or any benchmark of anykind from online, ever."
+
+**The new rule:** never fetch AI model details or benchmarks of any kind from online sources. Saved as a standing preference for all work, written into the "Standing rules" of the checklist, and put into both agent briefs from this pass on. Nothing in this project has needed such a lookup so far; the rule is recorded so that it stays that way.
+
+**Arrangement:** the same two agents, resumed with a message each; no new agent. Backend files: `app/core/body_limit.py`, `tests/test_security.py`. Frontend files: `frontend/index.html`, `tests/test_dashboard.py`.
+
+**Picking and cutting the items**
+- Backend: S16d, the first item that waits for nobody. It was written as "confirm first, then change", with "change nothing" as an allowed result, because all we had was a reading of uvicorn's source. The neighbouring question (routes that never read the body) was given as report-only.
+- Frontend: Q27 held three jobs (focus ring, press and lift, Tailwind transition classes). Split before the agent started; it got Q27a, the focus ring, first because it is the only one of the three that decides whether the page can be used at all.
+
+**Backend: S16d**
+- The interesting part is how the facts were established without starting a server, which the project rules do not allow in tests. uvicorn's two HTTP classes are ordinary objects that are handed a connection. The agent handed them a stand-in connection that records what is written and whether it was closed, fed in a request and then 640 KB more, and watched. No socket, no port, no network.
+- What that showed, with file and line in the checklist item:
+  - Without `Connection: close`, both implementations take in and discard everything the client sends after the 413. Expected.
+  - Not expected: while those bytes arrive, the connection has no idle timer. Each piece cancels it and only a completed answer sets it again. A refused upload could have been kept going indefinitely.
+  - With `Connection: close` on the answer, both close the connection as soon as the answer is complete; nothing further is taken in.
+- So the header helps, and the change is one argument on the one 413. This is where S16b's "one place makes this answer" paid off: both ways of being too large are covered by a single line, and the mutation "only one of the two paths" had to be built artificially to exist at all.
+- I read the three decisive places in the installed source again myself (`httptools_impl.py` 510 to 511 and 559 to 560, `h11_impl.py` 517 to 519). They say what the report says.
+- 1 test with 5 cases (the two 413s close; 200, 422 and the foreign 403 do not), 4 mutation checks on copies.
+- The report-only question turned into a finding: the same server behaviour applies to any answer sent while a body is still arriving, for example the normal 200 of `GET /leads/` when someone attaches a huge body to it. New item S16f. The trap written into it: an ordinary GET has no body and must not be closed, or every page load costs a new connection.
+
+**Frontend: Q27a**
+- One rule, no list: `:focus-visible` with no element in front of it. A list of ids would have been correct today and silently incomplete after the next control is added; rows are built by the script and could not have been listed by id at all.
+- `!important`, used here for the first time on this page, and for a stated reason: the Tailwind CDN script adds its stylesheet after ours, so its outline utilities and reset win ties. Rather than depend on that order, the rule is made to win outright, the three `outline-none` classes were removed, and a test refuses new ones.
+- One colour could not work: blue vanishes less on white than on the dark sidebar, white vanishes on white. The ring colour is a custom property that dark surfaces override. The default was chosen so that even a dark surface that forgets the override still passes the 3 to 1 minimum. A test computes the contrast ratios from the page's colours, so changing a colour to one that fails is caught.
+- Not motion: no transition, outside the opt-in block.
+- The pin test `test_every_control_is_an_element_the_keyboard_can_reach` was green at once. It exists for the future: the page already has one thing that looks clickable and is a `div` (the profile chip).
+- 4 tests (3 red first, 1 pin), 22 mutation checks. No script change, so no new Node check.
+- Found on the way, recorded, not fixed: the profile chip (Q13), no search box on small screens (new item Q32).
+
+**Checked here before accepting**
+- Both diffs read in full. Scope held: the agents changed `app/core/body_limit.py`, `tests/test_security.py`, `frontend/index.html`, `tests/test_dashboard.py`. No docs, nothing staged.
+- `.venv/bin/python -m pytest`: **193 passed** in 0.58 s (184 + 5 backend + 4 frontend); also with `-X dev -W error`.
+- The three Node checks pass. No inline `style` and no `outline-none` in the page.
+- While the frontend agent was still working, one dashboard test failed in the shared suite (its own red test). The backend agent reported exactly that and judged only its own files, as briefed.
+
+**Not checked:** a real server and a real client for the close after 413; a person pressing Tab in a browser. Both on Q15.
+
+**State:** S16d and Q27a ticked; S16f, Q27b, Q27c, Q32 new; notes on Q13 and Q15. Counts 35 done, 82 open. 193 tests pass. Everything uncommitted on top of `4f036ca`. Docs script: `.venv/tmp/docs_s16d_q27a.py`.
+
+---
+
+## 2026-11-28, session 7, fourth pass: S16b (the bytes that arrive are counted) and Q26 (a tick on the sync button)
+
+**Asked:** "continue".
+
+**Arrangement:** the same two agents, resumed with a message each; no new agent. Backend files: `app/main.py`, optionally one new module under `app/core/`, `tests/test_security.py`. Frontend files: `frontend/index.html`, `tests/test_dashboard.py`. Docs written here afterwards.
+
+**Picking and cutting the items**
+- Backend: S16b, the next slice of S16 and the first item that waits for nobody.
+- Frontend: Q26, the next motion item. Its "Steps" line held four things. Reading the page first showed two were already true since Q22 (the toast's enter and exit curves, `role="status"`), so the brief asked only to confirm and pin them. The refresh button's missing loading state was cut off as Q26b before the agent started, and the message fixes were left with Q10, where they already are. What remained was one thing: the tick.
+
+**Backend: S16b**
+- The shape was known from the item: a plain ASGI layer that wraps `receive` and counts. The open question was how a stop in the middle of reading becomes a 413, and I flagged it in the brief because we had met the cause before: FastAPI reads the body inside a catch-all, and any error it does not know becomes its own 400 "There was an error parsing the body" (the answer the too-deep bodies got in S37).
+- The agent's answer: do not fight the catch-all. Let FastAPI make its 400, and wrap `send` as well as `receive`: once the limit has been passed, the app's answer is dropped and the layer sends the 413. I had expected a different route (raising an `HTTPException(413)`, which FastAPI lets through). The agent's way is better in one respect that matters here: the 413 is the same bytes whether the size was declared or counted, made in one place, and it does not depend on which framework reads the body.
+- One rule, not two: S16a's function was removed and its header check moved into the class unchanged. Every S16a test passes as written, which is the proof that nothing changed for declared sizes.
+- "Not believed" is the phrase to remember. A declared length is used only to refuse early. `Content-Length: 10` in front of 128 KB is counted and refused like a body with no header.
+- The late case (limit passed after the answer began) took two lines and was kept in the step: reading stops, nothing is appended to an answer already on its way, the error goes on. No route here can reach it today; a stand-in app in the test does.
+- Checks: 4 tests (13 cases), 13 mutation checks on copies, all caught. No existing test changed.
+- New from the report: a body sent very slowly is under the size limit for as long as the sender likes. That is a time problem, not a size problem: new item S16e. And routes that read no body leave an oversized one unread, which the server then drains: noted on S16d.
+
+**Frontend: Q26**
+- The tick is shown by `display`, not by an animation. So the reduced-motion version needed no special case: the tick appears, and only the scale-and-fade around it is opt-in. This is the Q22 rule a third time: the information is the default, the movement is the extra.
+- A new kind of design number turned up: how long something stays. None of the existing tokens means that (they are all "how long a change takes"), so the agent added `--motion-hold` and did not borrow, say, four times `--motion-slow`. The script reads it through a small helper that Q25's count-up now shares, so there is still one place for motion numbers.
+- Timers: every sync starts by clearing the tick's timer and class. Without that, a quick second sync could have its tick removed early by the first sync's timer. The Node check has that case.
+- If the hold time cannot be read, there is no tick. A tick that cannot be scheduled to leave is worse than no tick.
+- Found while confirming the "already true" points: they were true, and nothing tested them. One pin added. A property that holds by accident of an earlier change is not protected until a test names it.
+- Checks: 3 pytest tests (2 red first, 1 pin), Node 36 checks (old page fails 14), 21 mutation checks.
+- Left for their items: the toast's 3,200 ms constant and the tick showing when the reload fails (Q10), the sync icon without `aria-hidden` (Q31).
+
+**Checked here before accepting**
+- Both diffs read in full; `app/core/body_limit.py` line by line, following a too-large body through `counted_receive`, FastAPI's 400, `send_unless_refused` and the final 413.
+- Scope held. New file `app/core/body_limit.py`; changed by the agents this pass: `app/main.py`, `tests/test_security.py`, `frontend/index.html`, `tests/test_dashboard.py`. No docs, nothing staged.
+- `.venv/bin/python -m pytest`: **184 passed** in 0.45 s (168 + 13 backend + 3 frontend); also with `-X dev -W error`.
+- `node .venv/tmp/dash/run_q24.js`, `run_q25.js`, `run_q26.js`: all checks pass. No inline `style` attribute in the page.
+
+**Not checked:** a running server (a real chunked upload, what a cut-off client sees), and how the tick looks. Both are on Q15.
+
+**State:** S16b and Q26 ticked; S16e and Q26b new; notes on S16a, S16d, Q10, Q31, Q15. Counts 33 done, 80 open. 184 tests pass. Everything uncommitted on top of `4f036ca`. Docs script: `.venv/tmp/docs_s16b_q26.py`.
+
+---
+
 ## 2026-11-28, session 7, third pass: S16 split and S16a (declared body size limit), Q25 (stat numbers count up)
 
 **Asked:** "okay continue the same way".

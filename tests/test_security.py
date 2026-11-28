@@ -1,7 +1,9 @@
 """One short test per defence. Each was checked by switching the defence off and seeing it fail."""
 import asyncio
 import json
+import selectors
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
@@ -11,6 +13,7 @@ from datetime import datetime, timedelta
 from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
 
+from app.core.body_limit import BodyLimitMiddleware, BodyTooLarge
 from app.core.config import Settings, settings
 from app.db.models import Lead
 from app.db.session import engine
@@ -519,3 +522,241 @@ def test_body_limit_floor_still_fits_the_fullest_lead(client, monkeypatch):
     body = json.dumps(fullest)  # the longest spelling: every character as two `\uXXXX`
     assert 20_000 < len(body) < floor
     assert client.post("/leads/", content=body, headers=AS_JSON).status_code == 200
+
+
+# S16b: the bytes that really arrive are counted too, so a body without a usable `Content-Length` meets the same limit
+def pieces(size, each=16_384):
+    """A valid lead of `size` bytes, cut up the way a chunked body arrives."""
+    body = padded(size).encode()
+    return [body[start:start + each] for start in range(0, size, each)]
+
+
+class SkippedWaits(selectors.DefaultSelector):
+    """For a test's event loop: instead of waiting for the next timer, the clock is moved to it."""
+    clock = 0.0
+
+    def select(self, timeout=None):
+        self.clock += timeout or 0
+        return super().select(0 if timeout else timeout)
+
+
+def skipping_loop():
+    skipped = SkippedWaits()
+    loop = asyncio.SelectorEventLoop(skipped)
+    loop.time = lambda: skipped.clock
+    return loop
+
+
+def call_app(body, headers=None, method="POST", path="/leads/", target=app, waits=None):
+    """Call the app as a server does, one piece of the body per `receive`. The test client always declares a length.
+
+    `waits` holds the seconds before each piece is handed over (None: never), on a clock that skips the waiting.
+    """
+    asked, sent, cancelled, left = [], [], [], []
+
+    async def receive():
+        asked.append("piece")
+        wait = waits[len(asked) - 1] if waits and len(asked) <= len(waits) else 0
+        try:
+            await (asyncio.Event().wait() if wait is None else asyncio.sleep(wait))
+        except asyncio.CancelledError:
+            cancelled.append("read")
+            raise
+        if len(asked) > len(body):
+            return {"type": "http.disconnect"}
+        return {"type": "http.request", "body": body[len(asked) - 1], "more_body": len(asked) < len(body)}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method, "scheme": "http",
+        "path": path, "raw_path": path.encode(), "query_string": b"", "root_path": "",
+        "headers": [(name.lower().encode(), value.encode()) for name, value in {**AS_JSON, **(headers or {})}.items()],
+        "client": ("127.0.0.1", 50_000), "server": ("127.0.0.1", 8000),
+    }
+    async def run():
+        try:
+            await asyncio.wait_for(target(scope, receive, send), 3_600)  # a broken deadline fails a test, not hangs it
+        finally:
+            left.extend(asyncio.all_tasks() - {asyncio.current_task()})
+
+    with asyncio.Runner(loop_factory=skipping_loop if waits else None) as runner:
+        try:
+            runner.run(run())
+            error = None
+        except Exception as raised:
+            error = raised
+        clock = runner.get_loop().time()
+    answer = b"".join(message.get("body", b"") for message in sent[1:])
+    return SimpleNamespace(
+        status=sent[0]["status"], headers=dict(sent[0]["headers"]), json=json.loads(answer) if answer.startswith(b"{") else None,
+        asked=len(asked), messages=len(sent), error=error, clock=clock, cancelled=cancelled, left=len(left),
+        connection=[value for name, value in sent[0]["headers"] if name.lower() == b"connection"],
+    )
+
+
+@pytest.mark.parametrize("headers, size, status, asked, stored", [
+    ({}, 2 * LIMIT, 413, 5, 0),  # stopped at the piece that passes the limit: the last three are never asked for
+    ({}, LIMIT + 1, 413, 5, 0),
+    ({}, LIMIT, 200, 4, 1),
+    ({"Content-Length": "10"}, 2 * LIMIT, 413, 5, 0),  # a declared length is not believed
+    ({"Content-Length": "abc"}, 2 * LIMIT, 413, 5, 0),
+    ({"Content-Length": "-1"}, 2 * LIMIT, 413, 5, 0),
+    ({"Content-Length": "abc"}, 100, 200, 1, 1),
+    ({"Content-Length": "100"}, 100, 200, 1, 1),
+])
+def test_body_is_counted_as_it_arrives(client, headers, size, status, asked, stored):
+    answer = call_app(pieces(size), headers)
+    assert (answer.status, answer.asked, answer.error) == (status, asked, None)
+    assert (answer.json == TOO_LARGE) == (status == 413)
+    assert len(client.get("/leads/").json()) == stored
+
+
+@pytest.mark.parametrize("method, path", [("POST", "/leads/sync"), ("GET", "/leads/")])
+def test_undeclared_body_is_left_unread_where_none_is_expected(client, fake_github, method, path):
+    fake_github()
+    answer = call_app(pieces(2 * LIMIT), method=method, path=path)
+    assert (answer.status, answer.asked) == (200, 0)
+
+
+def test_counted_body_keeps_the_origin_rules(client):
+    foreign = call_app(pieces(2 * LIMIT), {"Origin": EVIL})
+    assert (foreign.status, foreign.asked) == (403, 0)
+    allowed = call_app(pieces(2 * LIMIT), {"Origin": ALLOWED})
+    assert (allowed.status, allowed.headers[b"access-control-allow-origin"]) == (413, ALLOWED.encode())
+
+
+@pytest.mark.parametrize("catches, messages", [(False, 1), (True, 2)])
+def test_limit_passed_after_the_answer_began_cannot_become_a_413(catches, messages):
+    # No route here answers before it has read the body. For one that did, the reading still stops; the error
+    # goes on to the server, which closes the connection, or the route catches it and ends its own answer.
+    async def answers_first(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        try:
+            while (await receive()).get("more_body"):
+                pass
+        except BodyTooLarge:
+            if not catches:
+                raise
+        await send({"type": "http.response.body", "body": b"done"})
+
+    answer = call_app(pieces(2 * LIMIT), target=BodyLimitMiddleware(answers_first))
+    assert (answer.status, answer.messages, answer.asked) == (200, messages, 5)
+    assert isinstance(answer.error, BodyTooLarge) is not catches
+
+
+# S16d: the 413 closes the connection. Left open, uvicorn takes in and throws away the rest of the refused body,
+# however long, and the connection loses its idle timeout (seen by driving both of its HTTP classes with no socket).
+@pytest.mark.parametrize("body, headers, status, closes", [
+    ([], {"Content-Length": str(LIMIT + 1)}, 413, True),  # declared too large
+    (pieces(2 * LIMIT), {}, 413, True),  # counted too large
+    (pieces(100), {}, 200, False),
+    ([b"{}"], {}, 422, False),
+    (pieces(100), {"Origin": EVIL}, 403, False),
+])
+def test_only_the_413_closes_the_connection(client, body, headers, status, closes):
+    answer = call_app(body, headers)
+    assert (answer.status, answer.headers.get(b"connection")) == (status, b"close" if closes else None)
+
+
+# S16e: the whole body must be read within BODY_TIMEOUT_SECONDS of the first read, or the request is ended with 408.
+# Nothing in uvicorn ends a request whose body trickles in: its only timer is for idle keep-alive connections.
+TOO_SLOW = {"detail": "Request body took too long"}
+SMALL = pieces(100, each=20)  # a valid lead in five pieces
+
+
+@pytest.mark.parametrize("waits, asked", [
+    ([0, None], 2),  # stalls after the first piece
+    ([None], 1),  # never sends any of it
+    ([12] * 5, 3),  # each piece comes soon enough, the whole does not: one deadline for the body, not one per piece
+])
+def test_body_that_takes_too_long_is_ended(client, waits, asked):
+    answer = call_app(SMALL, waits=waits)
+    assert (answer.status, answer.json, answer.headers.get(b"connection")) == (408, TOO_SLOW, b"close")
+    assert (answer.asked, answer.clock, answer.error) == (asked, 30, None)
+    assert (answer.cancelled, answer.left) == (["read"], 0)  # the waiting read is ended and no task is left behind
+    assert client.get("/leads/").json() == []
+
+
+def test_body_deadline_is_read_for_each_request(client, monkeypatch):
+    monkeypatch.setattr(settings, "BODY_TIMEOUT_SECONDS", 7)
+    answer = call_app(SMALL, waits=[0, None])
+    assert (answer.status, answer.clock) == (408, 7)
+
+
+def test_slow_body_inside_the_deadline_is_read_to_its_end(client):
+    answer = call_app([b"{", b"}"], waits=[10, 10])
+    assert (answer.status, answer.asked, answer.clock, answer.cancelled) == (422, 2, 20, [])
+
+
+def test_body_deadline_ends_with_the_body():
+    # Once the last piece is read, waiting on `receive` is waiting for the client to hang up: that is not timed.
+    async def waits_for_the_hang_up(scope, receive, send):
+        while (await receive())["type"] != "http.disconnect":
+            pass
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"done"})
+
+    answer = call_app([b"{}"], target=BodyLimitMiddleware(waits_for_the_hang_up), waits=[0, 100])
+    assert (answer.status, answer.clock, answer.error) == (200, 100, None)
+
+
+def test_body_deadline_defaults_to_30_seconds(defaults):
+    assert defaults.BODY_TIMEOUT_SECONDS == settings.BODY_TIMEOUT_SECONDS == 30
+
+
+@pytest.mark.parametrize("seconds", ["0", "-1", "4", "soon"])
+def test_body_deadline_has_a_floor(seconds):
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, BODY_TIMEOUT_SECONDS=seconds)
+
+
+# S16f: any answer that goes out while a request body is unread closes the connection, as the 413 and 408 do.
+# A route that never reads gives the size limit and the deadline nothing to act on, and uvicorn would take in the rest.
+CHUNKED = {"Transfer-Encoding": "chunked"}
+CLOSE = [b"close"]
+
+
+@pytest.mark.parametrize("method, path, headers, body, status, asked, connection", [
+    # a body the route never reads
+    ("GET", "/leads/", CHUNKED, pieces(2 * LIMIT), 200, 0, CLOSE),
+    ("POST", "/leads/sync", CHUNKED, pieces(2 * LIMIT), 200, 0, CLOSE),
+    ("GET", "/leads/", {"Content-Length": "5"}, [b"{   }"], 200, 0, CLOSE),  # small, but it may not have arrived yet
+    ("GET", "/leads/", {"Content-Length": "abc"}, [], 200, 0, CLOSE),  # not a number: unsure, so close
+    ("GET", "/leads/", {"Content-Length": ""}, [], 200, 0, CLOSE),
+    ("GET", "/leads/", {"Content-Length": "0", **CHUNKED}, [], 200, 0, CLOSE),  # both: the server follows `chunked`
+    # no body: the dashboard's page load and its sync keep their connection
+    ("GET", "/leads/", {}, [], 200, 0, []),
+    ("POST", "/leads/sync", {}, [], 200, 0, []),
+    ("POST", "/leads/sync", {"Content-Length": "0"}, [], 200, 0, []),
+    ("GET", "/leads/", {"Content-Length": "00"}, [], 200, 0, []),
+    # a body read to its end
+    ("POST", "/leads/", {"Content-Length": "100"}, pieces(100), 200, 1, []),
+    ("POST", "/leads/", CHUNKED, SMALL, 200, 5, []),
+    ("POST", "/leads/", {"Content-Length": "2"}, [b"{}"], 422, 1, []),
+    # the refusals: still one header, not two
+    ("POST", "/leads/", {"Content-Length": str(LIMIT + 1)}, [], 413, 0, CLOSE),
+    ("POST", "/leads/", CHUNKED, pieces(2 * LIMIT), 413, 5, CLOSE),
+])
+def test_answer_closes_the_connection_only_while_a_body_is_unread(client, fake_github, method, path, headers, body, status, asked, connection):
+    fake_github()
+    answer = call_app(body, headers, method=method, path=path)
+    assert (answer.status, answer.asked, answer.connection) == (status, asked, connection)
+
+
+def test_slow_body_refusal_closes_the_connection_once(client):
+    answer = call_app(SMALL, waits=[0, None])
+    assert (answer.status, answer.connection) == (408, CLOSE)
+
+
+@pytest.mark.parametrize("own", [None, b"keep-alive", b"close"])
+def test_answer_after_part_of_the_body_closes_with_one_header(own):
+    async def reads_one_piece(scope, receive, send):
+        await receive()
+        headers = [(b"content-length", b"4")] + ([(b"Connection", own)] if own else [])
+        await send({"type": "http.response.start", "status": 200, "headers": headers})
+        await send({"type": "http.response.body", "body": b"done"})
+
+    answer = call_app(SMALL, target=BodyLimitMiddleware(reads_one_piece))
+    assert (answer.status, answer.asked, answer.connection) == (200, 1, CLOSE)
