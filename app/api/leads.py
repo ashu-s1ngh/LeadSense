@@ -6,7 +6,7 @@ from sqlalchemy.future import select
 from app.db.session import get_db
 from app.db.models import Lead
 from app.schemas.lead import LeadCreate, LeadResponse
-from app.services.github import KEYWORD_PATTERN, GitHubProvider, RateLimitError
+from app.services.github import KEYWORD_PATTERN, GitHubProvider, RateLimitError, TokenRefusedError
 from app.services.leads import save_new_leads
 
 logger = logging.getLogger(__name__)
@@ -38,6 +38,10 @@ async def sync_github_leads(keyword: str = Query("fastapi", pattern=KEYWORD_PATT
     except RateLimitError:
         logger.warning("GitHub sync refused: rate limit reached")
         raise HTTPException(status_code=429, detail="GitHub rate limit reached. Try again later.")
+    except TokenRefusedError as error:
+        # The log names the setting; the client gets the same answer as for any failure, not that a token exists.
+        logger.error("GitHub sync failed: %s", error)
+        raise HTTPException(status_code=502, detail="Could not fetch leads from GitHub.")
     except Exception:
         logger.exception("GitHub sync failed")
         raise HTTPException(status_code=502, detail="Could not fetch leads from GitHub.")

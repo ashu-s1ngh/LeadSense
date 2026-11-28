@@ -11,6 +11,13 @@ Q27b: enabled buttons press, stat cards lift where a pointer hovers; both opt-in
 Q27c: no Tailwind transition utility; links, buttons and fields fade their colours through one token-driven default.
 Q30: the footer says "Loading" under the placeholders only, and the error row brings its own footer text (behaviour was checked in Node).
 Q34: an answer is stored only after it is known to be a list (behaviour was checked in Node).
+Q38: the sync answer is used only after it is known to be a list, and is refused before the table is fetched again (behaviour was checked in Node).
+Q39: search finds a lead by the title and author its row shows: both come from the same two functions (behaviour was checked in Node).
+Q32: the one search box is shown at every width: below `sm` the header wraps and the box fills a second row; from `sm` up nothing changed.
+Q12: the top-stack card counts tags in a Map keyed by the text a row prints, so no tag name can reach into the counter (behaviour was checked in Node).
+Q28a: a change of the score filter or of the sort goes through one helper that cross-fades where the browser can and motion is allowed, and
+      renders directly otherwise; search, page turns and loads never do (behaviour was checked in Node).
+Q28b: in that cross-fade only the table takes part, for the fast token's time on the standard curve; all of it inside the opt-in block.
 Q33: the table keeps the last good answer; the error row is only for a table that never had one (behaviour was checked in Node).
 Q35: what is stored can be shown: every element is checked before the answer is stored (behaviour was checked in Node).
 Q36: loads are numbered; one that is older than the answer on the screen changes nothing and says nothing, and the error row waits for the last
@@ -426,6 +433,104 @@ def test_the_default_names_exactly_what_the_controls_change_between_states():
     assert changed - {None} == set(FADES.split(", "))
 
 
+# Q32: search at every width
+
+def search_chain():
+    """(tag name, class set) of <main>, each element that encloses the search box, and the box itself. A tag walker for this page, not an HTML parser."""
+    stack = []
+    for closing, name, rest in re.findall(r"<(/?)(\w+)([^>]*)>", PAGE[PAGE.index("<main"):PAGE.index('id="refresh-button"')]):
+        if closing:
+            stack.pop()
+        elif not rest.endswith("/"):  # the shapes inside an <svg> close themselves
+            stack.append((name, set(" ".join(re.findall(r'class="([^"]*)"', rest)).split())))
+        if 'id="search-input"' in rest:
+            return stack
+
+
+def test_search_box_is_the_only_one_and_nothing_around_it_is_hidden_at_any_width():
+    assert PAGE.count('id="search-input"') == 1 == PAGE.count('type="search"')
+    assert re.search(r'<label class="[^"]*">\s*<span class="sr-only">Search opportunities</span>\s*<svg class="pointer-events-none absolute [^>]*>.*?</svg>\s*<input id="search-input" type="search" ', PAGE)
+    chain = search_chain()
+    assert [name for name, _ in chain] == ["main", "div", "header", "div", "label", "input"]
+    # Neither a utility (bare or behind any breakpoint or state prefix) nor a rule of the page's own stylesheet takes one of them off the screen.
+    assert not [token for _, tokens in chain for token in tokens if token.split(":")[-1] in {"hidden", "invisible", "sr-only", "collapse"}]
+    own = " ".join(selector for _, selector, _, value in declarations("display") + declarations("visibility") if value in ("none", "hidden"))
+    assert ".sidebar-bottom" in own and not [token for _, tokens in chain for token in tokens if re.search(rf"\.{re.escape(token)}(?![\w-])", own)]
+
+
+def test_search_row_fills_the_width_below_sm_and_every_class_that_does_it_is_undone_from_sm_up():
+    (_, header), (_, controls), (_, label), (_, box) = search_chain()[2:]
+    # Below `sm`: the header wraps, the controls take a full row, the label grows and the box fills it. Each of those has its `sm:` counterpart
+    # on the same element, with the value the wide layout always had (no wrap, own width, `flex: 0 1 auto`, `w-44`), and nothing else is width-dependent.
+    pairs = ((header, "flex-wrap", {"sm:flex-nowrap"}), (controls, "w-full", {"sm:w-auto", "sm:gap-5"}), (label, "flex-1", {"sm:flex-initial"}), (box, "w-full", {"sm:w-44", "lg:w-56"}))
+    for tokens, small, wide in pairs:
+        assert small in tokens and {token for token in tokens if re.match(r"(sm|md|lg|xl|2xl|max-[\w\[\]]+|min-[\w\[\]]+):", token)} == wide, small
+    assert {"rise-in", "flex", "items-center", "justify-between", "gap-4"} <= header and {"flex", "items-center", "gap-3"} <= controls and "relative" in label
+    # Same order as before: the title, then search, refresh button and profile chip, all inside the header.
+    places = [PAGE.index(mark) for mark in ("<header", "<h1", 'id="search-input"', 'id="refresh-button"', "Aashu M.", "</header>")]
+    assert places == sorted(places)
+
+
+# Q28a: a change of the score filter or of the sort cross-fades the table
+
+def cross_fade():
+    helper = re.search(r"function crossFade\(render\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    return "\n".join(line for line in helper.splitlines() if not line.strip().startswith("//"))
+
+
+def test_only_the_score_filter_and_the_sort_go_through_the_one_helper_that_starts_a_view_transition():
+    # Named twice in the page, both times in the helper: the test that the browser has it, and the one call.
+    assert SCRIPT.count("startViewTransition") == 2 == cross_fade().count("document.startViewTransition")
+    listeners = dict(re.findall(r"\$\('([\w-]+)'\)\.addEventListener\('\w+', (.*)\);\n", SCRIPT))
+    assert len(listeners) == 7 and listeners["score-filter"] == listeners["sort-select"] == "() => crossFade(applyFilters)"
+    # Typing stays instant, page turns keep their row entrance (Q23), and a load renders with no pause before its take-back (Q33); a sync renders through its load.
+    assert listeners["search-input"] == "() => applyFilters()" and all("renderTable(true)" in listeners[button] for button in ("prev-page", "next-page"))
+    assert SCRIPT.count("crossFade") == 3 and "try { applyFilters(!first); }" in SCRIPT
+
+
+def test_cross_fade_renders_directly_on_its_three_conditions_exactly_once_and_hears_every_promise():
+    code = cross_fade()
+    # Direct and at once: no such function, a hidden tab, or reduced motion. The last two are the opt-in test the count-up uses (Q25), written once.
+    assert "if (typeof document.startViewTransition === 'function' && !motionOff()) fade = document.startViewTransition(once);" in code
+    assert "function motionOff() { return document.visibilityState !== 'visible' || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches; }" in SCRIPT
+    assert SCRIPT.count("motionOff()") == 3 and SCRIPT.count("visibilityState") == 1 == SCRIPT.count("matchMedia(")
+    assert re.search(r"function countMotion\(\) \{\n\s*if \(motionOff\(\)\) return null;", SCRIPT)
+    # Once and with no argument, whatever the browser does. A fade that cannot start is logged, and the direct render sits outside the try, so its own error is not caught here.
+    assert "const once = () => { if (ran) return; ran = true; render(); };" in code and code.count("render()") == 1 and code.count("once") == 3
+    assert re.search(r"try \{\n\s*if \(typeof [^\n]*\n\s*\} catch \(error\) \{ console\.error\([^;]*\); \}\n\s*if \(!fade\) return once\(\);\n", code)
+    # The render's error is written once, from the promise that carries it; the other two are heard and say nothing.
+    assert "Promise.resolve(fade.updateCallbackDone).catch((error) => console.error(" in code and code.count("console.error(") == 2
+    assert "[fade.ready, fade.finished].forEach((promise) => Promise.resolve(promise).catch(() => {}));" in code
+
+
+# Q28b: only the table fades, for a time from the tokens
+
+MOTION_BLOCK = f"@media ({OPT_IN})"  # the one block for everybody who allows motion, with no further condition
+
+
+def test_only_the_table_takes_part_in_a_view_transition_and_only_inside_the_opt_in_block():
+    names = sorted((media, selector, value) for media, selector, _, value in declarations("view-transition-name"))
+    assert names == [(MOTION_BLOCK, ".table-wrap", "lead-table"), (MOTION_BLOCK, ":root", "none")]
+    # Nowhere else: not in an attribute, not from the script. The second `:root` rule holds nothing but the opt-out of the page as a whole.
+    assert PAGE.count("view-transition-name") == 2 and "view-transition" not in SCRIPT and "viewTransitionName" not in PAGE
+    assert [(media, body.strip()) for media, selector, body in RULES if selector == ":root"][1:] == [(MOTION_BLOCK, "view-transition-name: none;")]
+    # A name must be unique among the elements on the screen: one selector carries it, and one element carries that class.
+    assert len(re.findall(r'class="(?:[^"]* )?table-wrap[ "]', PAGE)) == 1 and "table-wrap" not in SCRIPT
+    assert re.search(r'<div class="table-wrap [^"]*">\s*<table class="leads-table ', PAGE)
+
+
+def test_the_fade_takes_one_duration_and_one_curve_from_the_tokens_on_the_group():
+    pseudo = [(media, selector, body.strip()) for media, selector, body in RULES if "view-transition" in selector]
+    timing = "animation-duration: var(--motion-fast); animation-timing-function: var(--motion-ease-standard);"
+    # The only rule for a part of the transition, tokens only: the old and the new picture inherit it, and the browser's own fade and size change stay as they are.
+    assert pseudo == [(MOTION_BLOCK, "::view-transition-group(lead-table)", timing)] and STYLE.count("::view-transition") == 1 == PAGE.count("::view-transition")
+    assert STYLE.count("lead-table") == 2 == PAGE.count("lead-table") and "object-fit" not in STYLE
+    # The token tests (defined, no raw time, movement opt-in) read these two declarations as well.
+    assert [name for _, selector, name, _ in MOTION if "view-transition" in selector] == ["animation-duration", "animation-timing-function"]
+    root = next(body for _, selector, body in RULES if selector == ":root")
+    assert float(re.search(r"--motion-fast:\s*([\d.]+)ms;", root).group(1)) < 200
+
+
 # Q30: the footer says what the table shows
 
 def test_footer_says_loading_only_while_the_placeholders_are_up():
@@ -454,6 +559,17 @@ def test_an_answer_is_stored_only_after_it_is_known_to_be_a_list():
     assert load.count("response.json()") == 1
     # The start value and the checked answer: nothing else is ever put into the list the page filters.
     assert re.findall(r"\ballLeads\s*=(?!=)\s*([^;]*);", SCRIPT) == ["[]", "leads"]
+
+
+# Q38: the sync answer is used only as a list
+
+def test_sync_answer_is_refused_before_the_reload_and_before_its_length_is_read_unless_it_is_a_list():
+    sync = SCRIPT[SCRIPT.index("async function forceSync("):SCRIPT.index("$('search-input').addEventListener")]
+    # Straight after the limited work, inside the try: the throw lands on the failure path that exists, ahead of the one reload and the one toast that counts.
+    assert re.search(r"\n\s*\}\);\n(\s*//.*\n)?\s*if \(!Array\.isArray\(added\)\) throw new Error\([^;]*\);\n\s*await loadLeads\(false\);\n\s*showToast\(`\$\{added\.length\}", sync)
+    assert sync.index("try {") < sync.index("Array.isArray(added)") < sync.index("} catch") and sync.count("loadLeads(") == 1
+    # Nothing but its length is read from it: what the table stores comes from the reload, which checks its own answer (Q34, Q35).
+    assert re.findall(r"\badded\b(?!\.`)(\.\w+|\[)?", sync) == ["", "", ".length", ".length"]
 
 
 # Q33: the table keeps the last good answer
@@ -502,6 +618,33 @@ def test_tag_reader_gives_a_list_for_every_value():
     reader = re.search(r"function techStack\(lead\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
     assert "if (Array.isArray(lead.tech_stack)) return lead.tech_stack;" in reader and SCRIPT.count("JSON.parse(") == 1
     assert "return Array.isArray(parsed) ? parsed : [parsed]; } catch { return lead.tech_stack ? [lead.tech_stack] : []; }" in reader
+
+
+# Q39: search finds a lead by what its row says
+
+def test_search_text_and_row_take_the_shown_title_and_author_from_the_same_two_functions():
+    for name, field, fallback in (("shownTitle", "title", "Untitled opportunity"), ("shownAuthor", "author", "Unknown")):
+        # The one reader of the field, holding the one copy of its stand-in text; `||`, so every falsy value shows and searches as that text.
+        assert f"function {name}(lead) {{ return lead.{field} || '{fallback}'; }}" in SCRIPT
+        assert SCRIPT.count(f"lead.{field}") == 1 == SCRIPT.count(fallback) and SCRIPT.count(f"{name}(") == 3
+    search = re.search(r"function applyFilters\(enter = false\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    assert "const haystack = `${shownTitle(lead)} ${shownAuthor(lead)} ${lead.source || ''} ${stack}`.toLowerCase();" in search
+    table = re.search(r"function renderTable\(enter = false\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    assert "const title = escapeHtml(shownTitle(lead));" in table and "<p class=\"mt-1 text-[11px] font-medium text-slate-400\">By ${escapeHtml(shownAuthor(lead))} <span" in table
+
+
+# Q12: the top-stack card counts tags whatever they are named
+
+def test_tags_are_counted_in_a_map_keyed_by_the_text_a_row_prints():
+    stats = re.search(r"function renderStats\(\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    code = "\n".join(line for line in stats.splitlines() if not line.strip().startswith("//"))
+    assert "const stacks = new Map();" in code and not re.search(r"stacks\[|\{\}|Object\.", code)
+    assert "techStack(lead).forEach((stack) => { const name = String(stack); stacks.set(name, (stacks.get(name) || 0) + 1); })" in code
+    assert re.findall(r"\bstacks\b(\.\w+)?", code) == ["", ".set", ".get", ""] and len(re.findall(r"(?<![\w-])stack(?![\w-])", code)) == 2
+    # The entries come in the order of first sight and the sort is stable: among equal counts the tag seen first is on top.
+    assert "const top = [...stacks].sort((a, b) => b[1] - a[1])[0];" in code
+    # The name reaches the card as text, never as HTML.
+    assert "$('top-stack').textContent = top ? top[0] : '—';" in code and "innerHTML" not in code
 
 
 # Q36: the screen never goes back to an older request

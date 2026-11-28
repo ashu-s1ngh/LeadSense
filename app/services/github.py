@@ -4,7 +4,7 @@ import logging
 import re
 
 import aiohttp
-from pydantic import ValidationError
+from pydantic import HttpUrl, ValidationError
 from app.core.config import settings
 from app.schemas.lead import TEXT_MAX_LENGTH, LeadCreate
 
@@ -16,6 +16,9 @@ KEYWORD_PATTERN = r"^[A-Za-z0-9.][A-Za-z0-9 +.#-]{0,49}$"
 
 # Connecting and reading the whole answer; aiohttp's own five minutes would hold the sync button and the job's only run.
 TIMEOUT_SECONDS = 10
+
+# How many issues one sync asks for, newest first, and the most it takes from the answer.
+PER_PAGE = 10
 
 # What GitHub asks of every client. The version is the one a request without the header gets, so naming it changes
 # no answer. GitHub supports it until 2028-03-10 and answers 410 after that: it must move to a newer one before then.
@@ -42,6 +45,9 @@ NOT_JSON = "GitHub answer is not JSON"
 # A parser's error holds the whole answer, so it is kept as the cause only.
 MALFORMED = "GitHub answer is malformed"
 
+# Names the setting, never the token or what GitHub wrote back.
+TOKEN_REFUSED = "GITHUB_TOKEN was refused by GitHub"
+
 def clip(value):
     """Cut outside text to the column size: a long title is still a lead. Other types go to validation as they are."""
     return value[:TEXT_MAX_LENGTH] if isinstance(value, str) else value
@@ -51,6 +57,33 @@ class ProviderError(Exception):
 
 class RateLimitError(ProviderError):
     """The lead source asked us to slow down."""
+
+class TokenRefusedError(ProviderError):
+    """The lead source did not take the token it was sent."""
+
+# The one place a lead from this source may link to: its row is shown as GitHub's.
+GITHUB_HOST = "github.com"
+
+def on_github(url: HttpUrl) -> bool:
+    """Whether a validated URL is on GitHub: exactly that host, on the port `https` has when none is written.
+    Asked of the parsed URL whose text gets stored, so what is judged and what is kept cannot differ."""
+    return url.host == GITHUB_HOST and url.port == 443
+
+def lead_from(item: dict, keyword: str) -> LeadCreate:
+    """One search item as a lead. Nothing is read in a way that can fail: what is missing or `null` goes to the
+    validator as `None`, so `ValidationError` is the one error a bad item raises."""
+    user = item.get("user")
+    login = user.get("login") if isinstance(user, dict) else None
+    # Text with nothing in it is no login, like a missing one: one meaning for "no author" in the table.
+    if isinstance(login, str) and not login.strip():
+        login = None
+    return LeadCreate(
+        title=clip(item.get("title")),
+        url=item.get("html_url"),
+        source="GitHub",
+        author="Unknown" if login is None else clip(login),
+        tech_stack=[keyword],
+    )
 
 async def read_answer(response) -> bytes:
     """The body of an answer of at most `MAX_ANSWER_BYTES`; a larger one is refused, unread if it says so itself."""
@@ -93,7 +126,7 @@ class GitHubProvider:
             "q": query,
             "sort": "created",
             "order": "desc",
-            "per_page": 10,
+            "per_page": PER_PAGE,
         }
 
         # Read for each request, and never added to `HEADERS`, which every request shares.
@@ -110,25 +143,36 @@ class GitHubProvider:
                         and (response.headers.get("x-ratelimit-remaining") == "0" or "retry-after" in response.headers)
                     ):
                         raise RateLimitError(f"GitHub rate limit reached: {response.status}")
+                    # Only with a token in this request: without one a 401 is not the setting's fault. The token
+                    # is sent again next time; a quiet fall back to none would hide the wrong setting.
+                    if response.status == 401 and token:
+                        raise TokenRefusedError(TOKEN_REFUSED)
                     if response.status != 200:
                         raise ProviderError(f"Failed to fetch leads from GitHub: {response.status}")
 
                     if not re.match(JSON_CONTENT_TYPE, response.headers.get("Content-Type", "").lower()):
                         raise ProviderError(NOT_JSON)
                     data = parse_answer(await read_answer(response))
+                    # Cut, not refused, and before anything is judged: a surplus is harmless once it is not looked
+                    # at, and the first are the newest that were asked for. Count only, as for the skipped ones.
+                    items = data["items"]
+                    if len(items) > PER_PAGE:
+                        logger.warning("GitHub answer held %d item(s) more than asked for; they were ignored", len(items) - PER_PAGE)
                     leads, skipped = [], 0
-                    for item in data.get("items", []):
+                    for item in items[:PER_PAGE]:
+                        if not isinstance(item, dict):
+                            skipped += 1
+                            continue
+                        # Only this error: any other is a mistake of ours, not a bad item, and must stay loud.
                         try:
-                            leads.append(
-                                LeadCreate(
-                                    title=clip(item["title"]),
-                                    url=item["html_url"],
-                                    source="GitHub",
-                                    author=clip(item.get("user", {}).get("login", "Unknown")),
-                                    tech_stack=[keyword],
-                                )
-                            )
+                            lead = lead_from(item, keyword)
                         except ValidationError:
+                            skipped += 1
+                            continue
+                        # A rule of this source, not of leads: one typed in by hand may link anywhere.
+                        if on_github(lead.url):
+                            leads.append(lead)
+                        else:
                             skipped += 1
                     if skipped:
                         # Count only: the rejected values come from outside and stay out of the log.

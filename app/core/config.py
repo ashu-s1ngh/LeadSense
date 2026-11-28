@@ -21,7 +21,7 @@ def plain_token(secret: SecretStr) -> SecretStr:
 class Settings(BaseSettings):
     PROJECT_NAME: str = "LeadSense"
     Database_URL: str = "sqlite+aiosqlite:///./leadsense.db"
-    # Echo prints every SQL statement with its values; keep it off outside debugging.
+    # Echo prints every SQL statement with its values, and only then do database errors show them too; keep it off.
     DB_ECHO: bool = False
     SCHEDULER_ENABLED: bool = True
     # The floor protects the GitHub search quota from a mistyped value.

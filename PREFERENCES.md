@@ -2,7 +2,7 @@
 
 Every rule and preference the owner has given for this project, in one place. They hold for every session, every checkout and every agent. Where a rule had to be interpreted, the reading is written next to it. Dated history is in `PROJECT_JOURNAL.md`; open work is in `TODO_CHECKLIST.md`.
 
-Last updated: 2026-11-28 (session 9, checkout `leadsense-v2-alt`).
+Last updated: 2026-11-28 (session 10, checkout `leadsense-v2-dev`: read and applied to the new conversation at the owner's request; the owner's shorthand for assigning tasks added to section 6 and the docs rule restated in section 11).
 
 How to keep this file: a new rule is added here in the same turn it is given, with its date. A rule the owner changes is rewritten in place, with the date of the change. Nothing is removed without the owner saying so.
 
@@ -48,6 +48,7 @@ The first turn in a new checkout is setup only: read the dependency files, build
 - Roles in this checkout: `backend` owns `app/**`, `tests/conftest.py`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_sync.py`; `frontend` owns `frontend/index.html` and `tests/test_dashboard.py`. Neither edits the docs or runs a Git command that writes.
 - Announce first (2026-11-28, session 9): before the agents get anything, the owner is told which task each agent will get, every round. This is information, not a promise (made clear by the owner the same day): the named tasks are not owed, they are not counted when the owner asks about open promises, and they are listed under a heading that says "info", never under "Promises".
 - The agents get more work only when the owner asks ("continue", or by naming the tasks).
+- The owner's shorthand (used throughout session 10, 2026-11-28): `b` and an item for the backend agent, `f` and an item for the frontend agent. "bs15b, fq32" means backend takes S15b and frontend takes Q32.
 - Every rule in this file is passed on to the agents in their briefs.
 
 ## 7. History
@@ -77,4 +78,5 @@ The first turn in a new checkout is setup only: read the dependency files, build
 ## 11. The docs
 
 - The three living docs stay at the repo root and are updated with every task, in as much relevant detail as possible (restated 2026-11-27).
+- Said again on 2026-11-28 (session 10): "make sure the docs are up to date they help me in the future". Read as: besides adding each task's entry, the standing parts (the file map, how the tests work, how to run things, counts and order lines) are checked against the code and corrected when they have fallen behind.
 - This file was asked for on 2026-11-28 (session 9) as the fourth: the rules themselves, kept apart from the history.

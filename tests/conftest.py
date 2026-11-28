@@ -30,7 +30,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
-from app.db.session import SESSION_OPTIONS, get_db
+from app.core.config import settings
+from app.db.session import SESSION_OPTIONS, engine_options, get_db
 from app.main import app
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
@@ -59,7 +60,7 @@ def no_network(monkeypatch):
 @pytest.fixture
 def session_factory(monkeypatch):
     """Fresh in-memory database per test, shared by the API and the scheduled job."""
-    engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool)
+    engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool, **engine_options(settings.DB_ECHO))
 
     async def create_tables():
         async with engine.begin() as conn:

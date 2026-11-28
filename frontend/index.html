@@ -111,6 +111,13 @@
             .row-enter:nth-child(8) { --row-step: 7; }
             .skeleton-bar { position: relative; overflow: hidden; animation: none; }
             .skeleton-bar::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .65), transparent); transform: translateX(-100%); animation: skeleton-sweep var(--motion-loop) var(--motion-ease-standard) infinite; }
+            /* Q28b: a change of the score filter or of the sort runs inside a view transition (Q28a). The page as a whole takes no part in it: only the table's
+               wrapper has a name of its own, so only the table cross-fades and everything else just shows its new state. The group that holds the table's old and
+               new picture takes the fast token and the standard curve, and the two pictures inherit them. The fade itself and the change of height are the
+               browser's own. All of it sits inside this block, so with "reduce motion" none of it exists. */
+            :root { view-transition-name: none; }
+            .table-wrap { view-transition-name: lead-table; }
+            ::view-transition-group(lead-table) { animation-duration: var(--motion-fast); animation-timing-function: var(--motion-ease-standard); }
         }
         /* Q27b: stat cards lift under a pointer that can hover. On touch screens :hover sticks after a tap, so there the cards stay put.
            The shadow stays fixed: only transform and opacity may move, and a fading shadow layer would be clipped by the first card's overflow. */
@@ -159,16 +166,17 @@
 
         <main class="main-panel custom-scrollbar flex min-w-0 flex-1 flex-col overflow-y-auto rounded-l-[38px] bg-white" id="overview">
             <div class="mx-auto w-full max-w-[1440px] flex-1 px-5 py-6 sm:px-8 sm:py-8 lg:px-10">
-                <header class="rise-in mb-8 flex items-center justify-between gap-4">
+                <!-- Q32: below sm the header wraps and its controls take a second row at full width, where the search box fills what the refresh button leaves. Each class that does this has its sm: counterpart on the same element, so from sm up the header is as it always was. -->
+                <header class="rise-in mb-8 flex flex-wrap items-center justify-between gap-4 sm:flex-nowrap">
                     <div>
                         <p class="mb-1 text-xs font-semibold uppercase tracking-[.18em] text-slate-400">Your command center</p>
                         <h1 class="font-display text-2xl font-bold tracking-tight sm:text-3xl">Overview</h1>
                     </div>
-                    <div class="flex items-center gap-3 sm:gap-5">
-                        <label class="relative hidden sm:block">
+                    <div class="flex w-full items-center gap-3 sm:w-auto sm:gap-5">
+                        <label class="relative flex-1 sm:flex-initial">
                             <span class="sr-only">Search opportunities</span>
                             <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-                            <input id="search-input" type="search" placeholder="Search leads" class="w-44 rounded-full bg-slate-50 py-2.5 pl-9 pr-4 text-sm ring-0 focus:bg-white focus:ring-2 focus:ring-slate-200 lg:w-56">
+                            <input id="search-input" type="search" placeholder="Search leads" class="w-full rounded-full bg-slate-50 py-2.5 pl-9 pr-4 text-sm ring-0 focus:bg-white focus:ring-2 focus:ring-slate-200 sm:w-44 lg:w-56">
                         </label>
                         <button id="refresh-button" class="rounded-full p-2 text-slate-400 hover:bg-slate-50 hover:text-ink" aria-label="Refresh leads" title="Refresh leads">
                             <svg class="sync-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-14.9-3M4 5v4h4M4 13a8.1 8.1 0 0 0 14.9 3M20 19v-4h-4"/></svg>
@@ -330,6 +338,10 @@
 
         function scoreOf(lead) { return Number(lead.comfort_score ?? lead.score ?? 0); }
 
+        // Q39: the title and the author as the table prints them. The row and the search text both read them here, and each stand-in text exists here only, so a lead is found by what its row says.
+        function shownTitle(lead) { return lead.title || 'Untitled opportunity'; }
+        function shownAuthor(lead) { return lead.author || 'Unknown'; }
+
         function formatDate(value) {
             if (!value) return 'Recently';
             const date = new Date(value);
@@ -368,7 +380,7 @@
         }
 
         function countMotion() {
-            if (document.visibilityState !== 'visible' || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return null;
+            if (motionOff()) return null;
             const duration = motionTime('--motion-slow');
             const [x1, y1, x2, y2] = /^cubic-bezier\(([^)]+)\)$/.exec(getComputedStyle(document.documentElement).getPropertyValue('--motion-ease-enter').trim())[1].split(',').map(Number);
             if (!(duration > 0) || ![x1, y1, x2, y2].every(Number.isFinite)) return null;
@@ -381,6 +393,9 @@
             };
             return { duration, ease };
         }
+
+        // The one opt-in test for motion made in script (the count-up above, the cross-fade of Q28a): it stays off unless the tab is visible and the browser reports no reduced-motion preference.
+        function motionOff() { return document.visibilityState !== 'visible' || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches; }
 
         // `format` turns a number into the card's text and is used for every frame and for the end, so the digits never change style mid-count.
         function countTo(id, value, format) {
@@ -418,9 +433,11 @@
             const average = count ? scores.reduce((sum, score) => sum + score, 0) / count : 0;
             const whole = (number) => Math.round(number).toLocaleString();
             const sources = new Set(allLeads.map((lead) => lead.source).filter(Boolean)).size;
-            const stacks = {};
-            allLeads.forEach((lead) => techStack(lead).forEach((stack) => { stacks[stack] = (stacks[stack] || 0) + 1; }));
-            const top = Object.entries(stacks).sort((a, b) => b[1] - a[1])[0];
+            // Q12: counted in a Map, which has no names of its own: a tag called "constructor" is a tag like any other. The key is the text a row prints for the tag,
+            // so the number 1 and the text "1" are one tag. A Map keeps the order of first sight and the sort is stable: among equal counts the tag seen first is on top.
+            const stacks = new Map();
+            allLeads.forEach((lead) => techStack(lead).forEach((stack) => { const name = String(stack); stacks.set(name, (stacks.get(name) || 0) + 1); }));
+            const top = [...stacks].sort((a, b) => b[1] - a[1])[0];
             countTo('total-leads', count, whole);
             countTo('high-score', highMatches, whole);
             countTo('average-score', average, (number) => number.toFixed(1));
@@ -452,13 +469,32 @@
             $('prev-page').disabled = $('next-page').disabled = true;
         }
 
+        // Q28a: a change of the score filter or of the sort is one deliberate action that replaces the whole table, so the browser cross-fades it where
+        // it can (a view transition; its look is the browser's default until Q28b). Typed search, page turns and the render a load does itself never
+        // come here. `render` runs exactly once and with no argument: directly and at once when the browser has no such function, when motion is off,
+        // or when the fade cannot be started; otherwise inside the fade, a moment later, which is fine for a render that reads the controls and the
+        // leads when it runs.
+        function crossFade(render) {
+            let ran = false;
+            const once = () => { if (ran) return; ran = true; render(); };
+            let fade;
+            try {
+                if (typeof document.startViewTransition === 'function' && !motionOff()) fade = document.startViewTransition(once);
+            } catch (error) { console.error('LeadSense cross-fade error:', error); }
+            if (!fade) return once();
+            // An error thrown by the render inside the fade arrives on updateCallbackDone and is written once. `finished` repeats it, and `ready` also
+            // rejects when a newer change cuts this fade short, which is no error: both are heard and say nothing, so no rejection is left unhandled.
+            Promise.resolve(fade.updateCallbackDone).catch((error) => console.error('LeadSense table render error:', error));
+            [fade.ready, fade.finished].forEach((promise) => Promise.resolve(promise).catch(() => {}));
+        }
+
         function applyFilters(enter = false) {
             const query = $('search-input')?.value.trim().toLowerCase() || '';
             const minimumScore = Number($('score-filter').value) || 0;
             const sort = $('sort-select').value;
             filteredLeads = allLeads.filter((lead) => {
                 const stack = techStack(lead).join(' ');
-                const haystack = `${lead.title} ${lead.author || ''} ${lead.source || ''} ${stack}`.toLowerCase();
+                const haystack = `${shownTitle(lead)} ${shownAuthor(lead)} ${lead.source || ''} ${stack}`.toLowerCase();
                 return scoreOf(lead) >= minimumScore && haystack.includes(query);
             });
             filteredLeads.sort((a, b) => {
@@ -482,9 +518,9 @@
                 setRows(visible.map((lead) => {
                     const stack = techStack(lead);
                     const score = scoreOf(lead);
-                    const title = escapeHtml(lead.title || 'Untitled opportunity');
+                    const title = escapeHtml(shownTitle(lead));
                     const url = escapeHtml(safeUrl(lead.url));
-                    return `<tr class="table-row group${enter ? ' row-enter' : ''}"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-600">${escapeHtml((lead.source || 'L').slice(0, 2).toUpperCase())}</div><div class="min-w-0"><a href="${url}" target="_blank" rel="noopener noreferrer" class="line-clamp-1 text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</a><p class="mt-1 text-[11px] font-medium text-slate-400">By ${escapeHtml(lead.author || 'Unknown')} <span class="mx-1">·</span> ${formatDate(lead.created_at)}</p></div></div></td><td class="px-4 py-4 text-sm font-semibold text-slate-600">${escapeHtml(lead.source || '—')}</td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span class="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-500">${escapeHtml(item)}</span>`).join('') || '<span class="text-xs text-slate-400">Uncategorized</span>'}</div></td><td class="px-4 py-4 text-center"><span class="score-pill inline-flex justify-center rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone(score)}">${score}</span></td><td class="px-5 py-4 text-right"><a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-slate-900 hover:bg-slate-900 hover:text-white">View</a></td></tr>`;
+                    return `<tr class="table-row group${enter ? ' row-enter' : ''}"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-600">${escapeHtml((lead.source || 'L').slice(0, 2).toUpperCase())}</div><div class="min-w-0"><a href="${url}" target="_blank" rel="noopener noreferrer" class="line-clamp-1 text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</a><p class="mt-1 text-[11px] font-medium text-slate-400">By ${escapeHtml(shownAuthor(lead))} <span class="mx-1">·</span> ${formatDate(lead.created_at)}</p></div></div></td><td class="px-4 py-4 text-sm font-semibold text-slate-600">${escapeHtml(lead.source || '—')}</td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span class="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-500">${escapeHtml(item)}</span>`).join('') || '<span class="text-xs text-slate-400">Uncategorized</span>'}</div></td><td class="px-4 py-4 text-center"><span class="score-pill inline-flex justify-center rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone(score)}">${score}</span></td><td class="px-5 py-4 text-right"><a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-slate-900 hover:bg-slate-900 hover:text-white">View</a></td></tr>`;
                 }).join(''));
             }
             const totalPages = Math.ceil(filteredLeads.length / ROWS_PER_PAGE);
@@ -577,6 +613,8 @@
                     if (!response.ok) throw new Error(`Sync returned ${response.status}`);
                     return response.json();
                 });
+                // Q38: used only once it is known to be a list, the same rule as for the leads (Q34). Anything else did not come from this API, so the sync counts as failed: nothing is fetched again and nothing is claimed.
+                if (!Array.isArray(added)) throw new Error('Sync answer is not a list');
                 await loadLeads(false);
                 showToast(`${added.length} new opportunit${added.length === 1 ? 'y' : 'ies'} added.`);
                 worked = true;
@@ -588,8 +626,8 @@
         }
 
         $('search-input').addEventListener('input', () => applyFilters());
-        $('score-filter').addEventListener('change', () => applyFilters());
-        $('sort-select').addEventListener('change', () => applyFilters());
+        $('score-filter').addEventListener('change', () => crossFade(applyFilters));
+        $('sort-select').addEventListener('change', () => crossFade(applyFilters));
         $('prev-page').addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderTable(true); } });
         $('next-page').addEventListener('click', () => { if (currentPage < Math.ceil(filteredLeads.length / ROWS_PER_PAGE)) { currentPage++; renderTable(true); } });
         $('refresh-button').addEventListener('click', () => loadLeads());

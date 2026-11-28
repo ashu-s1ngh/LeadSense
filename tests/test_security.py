@@ -3,6 +3,7 @@ import asyncio
 import json
 import re
 import selectors
+import traceback
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,6 +11,7 @@ import aiohttp
 import pytest
 from multidict import CIMultiDict, CIMultiDictProxy
 from pydantic import SecretStr, ValidationError
+from sqlalchemy.exc import IntegrityError
 from uvicorn.main import main as uvicorn_command
 from yarl import URL
 
@@ -21,11 +23,11 @@ from fastapi.testclient import TestClient
 from app.core.body_limit import BodyLimitMiddleware, BodyTooLarge
 from app.core.config import Settings, settings
 from app.db.models import Lead
-from app.db.session import engine
+from app.db.session import engine, engine_options
 from app.main import app, build_scheduler, hide_input_in_validation_errors
 from app.schemas.lead import TEXT_MAX_LENGTH, LeadResponse
 from app.services.automation import auto_sync_github_gigs
-from app.services.github import HEADERS, GitHubProvider, ProviderError, RateLimitError
+from app.services.github import HEADERS, GitHubProvider, ProviderError, RateLimitError, TokenRefusedError
 
 ALLOWED = settings.CORS_ORIGINS[0]
 EVIL = "https://evil.example"
@@ -433,6 +435,46 @@ def test_token_is_in_no_error_answer_log_or_printed_line(client, fake_github, mo
     assert TOKEN not in f"{raised.value} {raised.value!r} {response.text} {caplog.text} {''.join(capsys.readouterr())}"
 
 
+# S4g: a 401 for a request that carried a token is the token's fault, and the error names the setting: never the
+# token, never what GitHub wrote. The log and the job's line say so; the client gets the same fixed 502 as for any
+# other failure, so it does not learn that a token exists.
+TOKEN_REFUSED = "GITHUB_TOKEN was refused by GitHub"
+SYNC_FAILED = {"detail": "Could not fetch leads from GitHub."}
+
+
+def test_refused_token_is_named_in_the_log_and_the_job_line_only(client, fake_github, monkeypatch, caplog, capsys):
+    monkeypatch.setattr(settings, "GITHUB_TOKEN", SecretStr(TOKEN))
+    github = fake_github(status=401, body=f'{{"message": "Bad credentials {MARKER}"}}'.encode())
+    with pytest.raises(ProviderError) as raised:
+        asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    assert (type(raised.value), raised.value.args, raised.value.__cause__) == (TokenRefusedError, (TOKEN_REFUSED,), None)
+    response = client.post("/leads/sync")
+    assert (response.status_code, response.json()) == (502, SYNC_FAILED)
+    # One line, no traceback: the sentence is the whole story.
+    assert [(record.levelname, record.getMessage(), record.exc_info) for record in caplog.records if record.name == "app.api.leads"] == [
+        ("ERROR", f"GitHub sync failed: {TOKEN_REFUSED}", None),
+    ]
+    assert asyncio.run(auto_sync_github_gigs()) is None
+    printed = "".join(capsys.readouterr())
+    assert f"Background Task Failed: {TOKEN_REFUSED}\n" in printed
+    shown = f"{raised.value} {raised.value!r} {response.text} {caplog.text} {printed}"
+    assert TOKEN not in shown and MARKER not in shown and github.content.handed_out == 0
+    assert len(github.calls) == 3 and client.get("/leads/").json() == []  # one request for each try, none repeated without the token
+
+
+@pytest.mark.parametrize("token, status", [("", 401), (TOKEN, 403), (TOKEN, 500)], ids=["401 without a token", "403", "500"])
+def test_other_refusals_do_not_blame_the_token(client, fake_github, monkeypatch, caplog, capsys, token, status):
+    monkeypatch.setattr(settings, "GITHUB_TOKEN", SecretStr(token))
+    fake_github(status=status)
+    with pytest.raises(ProviderError) as raised:
+        asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    assert (type(raised.value), str(raised.value)) == (ProviderError, f"Failed to fetch leads from GitHub: {status}")
+    response = client.post("/leads/sync")
+    assert (response.status_code, response.json()) == (502, SYNC_FAILED)
+    assert asyncio.run(auto_sync_github_gigs()) is None
+    assert TOKEN_REFUSED not in f"{response.text} {caplog.text} {''.join(capsys.readouterr())}"
+
+
 # S5: the scheduled job cannot hammer GitHub
 
 def test_sync_job_runs_hourly_without_overlap(defaults, monkeypatch):
@@ -461,6 +503,28 @@ def test_scheduler_can_be_switched_off(monkeypatch):
 def test_sql_echo_is_off(defaults):
     assert defaults.DB_ECHO is False
     assert engine.echo is False
+
+
+# S42: the error of a failed statement does not repeat the statement's values. SQLAlchemy puts them into the error's
+# text, and the server writes that with the traceback into its log. `DB_ECHO` is the one switch that shows values.
+def test_database_error_holds_no_lead_values(client, session_factory):
+    lead = {**LEAD, "title": f"{MARKER}\nline2", "url": "https://example.com/hidden-twin"}
+    assert client.post("/leads/", json=lead).status_code == 200
+    with pytest.raises(IntegrityError) as by_route:  # the test client hands the server's error on
+        client.post("/leads/", json=lead)
+    with pytest.raises(IntegrityError) as by_session:
+        store(session_factory, title=lead["title"], url=lead["url"])
+    for raised in (by_route, by_session):
+        written = f"{raised.value} {raised.value!r} {''.join(traceback.format_exception(raised.value))}"
+        assert "INSERT INTO leads" in written and MARKER not in written and "hidden-twin" not in written
+    assert [row["title"] for row in client.get("/leads/").json()] == [lead["title"]]
+
+
+def test_statement_values_are_shown_only_with_echo_on(defaults):
+    assert engine_options(defaults.DB_ECHO) == {"echo": False, "hide_parameters": True}
+    assert (engine.echo, engine.sync_engine.hide_parameters) == (False, True)
+    # Echo is there to show the values: hiding them in the errors of that mode would hide nothing and help nobody.
+    assert engine_options(True) == {"echo": True, "hide_parameters": False}
 
 
 # S34 + B7: one over-long URL must not take the lead list down
@@ -629,7 +693,9 @@ def test_https_url_is_still_stored(client, url, stored):
 
 
 def test_job_skips_items_without_https(client, fake_github, issue, caplog):
-    fake_github([issue(1), {**issue(2), "html_url": "http://github.com/acme/repo/issues/2"}, issue(3)])
+    # Port 443 written out: without it the item would also fail the provider's own rule (S41), which asks for that
+    # port, and this test would no longer show that the scheme is what refuses it.
+    fake_github([issue(1), {**issue(2), "html_url": "http://github.com:443/acme/repo/issues/2"}, issue(3)])
     with caplog.at_level("WARNING", logger="app.services.github"):
         asyncio.run(auto_sync_github_gigs())
     assert sorted(lead["url"] for lead in client.get("/leads/").json()) == [f"https://github.com/acme/repo/issues/{n}" for n in (1, 3)]

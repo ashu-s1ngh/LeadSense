@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from app.db.session import SESSION_OPTIONS, AsyncSessionLocal
+from app.core.config import settings
+from app.db.session import SESSION_OPTIONS, AsyncSessionLocal, engine_options
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import GitHubProvider
 
@@ -77,4 +78,9 @@ def test_test_sessions_are_built_like_real_ones(session_factory):
     def options(factory):
         return {**factory.kw, "bind": None, "class_": factory.class_}
 
+    def engine_built(factory):
+        engine = factory.kw["bind"]
+        return {"echo": engine.echo, "hide_parameters": engine.sync_engine.hide_parameters}
+
     assert options(session_factory) == options(AsyncSessionLocal) == {**SESSION_OPTIONS, "bind": None}
+    assert engine_built(session_factory) == engine_built(AsyncSessionLocal) == engine_options(settings.DB_ECHO)

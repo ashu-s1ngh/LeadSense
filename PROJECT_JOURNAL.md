@@ -4,6 +4,278 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-28, session 10, ninth pass: wrap-up of the session
+
+**Asked:** "start wrapping up this chat".
+
+**Done for the wrap-up:** the whole check once more, then this entry. No source file was touched, nothing was committed (commits are the owner's), nothing was deleted.
+
+**Final check:** `.venv/bin/python -m pytest`: **420 passed**; again 420 with `-X dev -W error` (281 security, 58 dashboard, 10 smoke, 71 sync). Node: `run_q28a.js` 71 of 71, `run_q12.js` 63 of 63, `run_q38.js` 149 of 149, `run_q39.js` 94 of 94. No background task, no routine (none was created in this session), nothing listening on ports 8000 or 5500, both agents idle.
+
+**What session 10 did** (checkout `leadsense-v2-dev`, on commit `1f94790`)
+- Setup: `PREFERENCES.md` read and applied; `.venv` built inside the repo; the two agents `backend` and `frontend` started once, with a read-only first task, and reused for six rounds, one task each per round.
+- Backend, six items: S4g (a token that GitHub refuses is named in the log), S15a (a bad item is skipped, not the batch), S15b (the answer is cut to the ten items asked for), S15c (odd JSON does no harm; an empty login is `Unknown`), S41 (a GitHub lead must link to `github.com`), S42 (database errors hold no lead values). S15 is complete.
+- Frontend, six items: Q38 (a sync answer that is not a list is a failed sync), Q39 (search finds what the row shows), Q32 (search at every width), Q12 (tags counted in a `Map`), Q28a and Q28b (the table cross-fades on a filter or sort change, for 150 ms). The motion series is complete except Q29.
+- Found and written down as new open items: Q40 (a test accepts either error sentence), Q41 (the small-screen sidebar rules probably lose to Tailwind's classes), Q42 (a tag carried twice by one lead counts twice). Notes were added to S40, S7c, Q10, Q14, Q15.
+- Docs: an entry for every pass; the walkthrough's file map and sections 7 and 8 brought up to date in the fourth pass and kept so since; `PREFERENCES.md` gained the owner's `b`/`f` shorthand and the restated docs rule.
+- Tests went from 344 to 420. Checklist counts went from 53 done and 77 open to 65 done and 73 open.
+
+**What nobody has checked:** the page in a real browser (all of the motion, the header at a narrow width, the sidebar: Q15, Q41); a real GitHub answer, a real refused token; another database than SQLite.
+
+**What waits for the owner:** S7f (decision D8: may a lead URL point at a local or private address), S7c (fixed `manual` source, or refuse provider names), Q13 (the chart: real data or remove it; Q29 waits for it), and the commit. Everything of this session is uncommitted on top of `1f94790`: 10 source and test files and the four docs (`git status` lists 14 files). `.venv/` is not in Git, so the Node checks and the docs scripts under `.venv/tmp/` stay in this folder only.
+
+**Next in the checklist's order, for whoever continues:** backend S40 (control characters; split it first), then S9; frontend Q42, Q41, Q31 (two jobs). Nothing of that was started.
+
+---
+
+## 2026-11-28, session 10, eighth pass: open promises checked, none
+
+**Asked:** "any promises left that needs to be completed?"
+
+**Answer:** none. Six promises were made in this session, one per round of agent work (second to seventh pass; the fourth also covered the docs check): each said that the reports would be checked, the suite and mutations run again, the docs updated and the result reported, and each was kept in the pass that made it. The "Next tasks (info)" lists (now: S40 for the backend agent after a split, Q42 for the frontend agent) are information, not promises; nothing was started. Waiting for the owner, as before: S7f (decision D8), S7c (a choice between two options), Q13 (the chart: real data or remove it).
+
+**State:** unchanged. 420 tests pass; counts 65 done, 73 open; everything uncommitted on top of `1f94790`; no background task, no routine, both agents idle. Only this entry was written.
+
+---
+
+## 2026-11-28, session 10, seventh pass: S42 (database errors hold no lead values) and Q28b (only the table fades, for 150 ms)
+
+**Asked:** "okay assign those tasks accorrdingly": the two tasks named as next, backend S42 and frontend Q28b.
+
+**Looked up by the main session before the brief** (the agents work offline; library documentation is the main session's job, and this is not about AI models or benchmarks): MDN, "Using the View Transition API" (developer.mozilla.org/en-US/docs/Web/API/View_Transition_API/Using), and Chrome for Developers, "Same-document view transitions for single-page applications" (developer.chrome.com/docs/web-platform/view-transitions/same-document), both read by the main session on 2026-11-28. What was taken from them: the browser's own stylesheet gives `:root` the name `root`, which is why the whole page is one snapshot, and authors may unset it; an element with its own `view-transition-name` gets its own group with an old and a new picture; a name must be unique among rendered elements or the transition is skipped; by default the old picture fades out and the new one in, and the group also animates position, width and height; old and new are "100% width of the group, and auto height", so a table that gets shorter is not stretched; MDN recommends setting the timing on `::view-transition-group(name)`, from which old and new inherit it; `::view-transition` is an overlay above the page; only one transition runs at a time and a new one makes the old one skip to its end.
+
+**Decided by the main session (design is delegated), with the reason**
+- S42: one switch with one meaning. Statement values are hidden unless `DB_ECHO` is on: `hide_parameters = not echo`. `DB_ECHO` exists to print every statement with its values; a debugging mode that hides them would be useless, and a second setting would be one more thing to get wrong. This departs from the item's step "`hide_parameters=True`" always. The real engine and the fixture's engine take their options from one place.
+- Q28b: the table's wrapper `.table-wrap` is the one named part (`lead-table`); `:root` gets `view-transition-name: none`, so the rest of the page takes no part and simply shows its new state; one duration, `var(--motion-fast)` (150 ms) with `var(--motion-ease-standard)`, set on the group. The series asks for under 200 ms here and `--motion-fast` is the only time token under 200 ms, so "a little shorter for what leaves" is dropped rather than adding a token for one use. Everything inside the one opt-in block. No keyframes, no `animation: none`, no `object-fit`: the default fade and size animation are wanted, only shorter and only for the table. The fade that starts when nothing will change (a filter change before the first answer) stays: old and new are the same picture, and keeping it out would put a table-specific condition into a general helper.
+
+**S42, done by `backend`** (`app/db/session.py`, `app/core/config.py`, `tests/conftest.py`, `tests/test_security.py`, `tests/test_smoke.py`)
+- `engine_options(echo)` returns `dict(echo=echo, hide_parameters=not echo)`; the real engine and the fixture's engine are built with `**engine_options(settings.DB_ECHO)`. The comment of `DB_ECHO` says that database errors show values only with echo on.
+- The error text now: `(sqlite3.IntegrityError) UNIQUE constraint failed: leads.url [SQL: INSERT INTO leads (...) VALUES (?, ...)] [SQL parameters hidden due to hide_parameters=True]`.
+- Tests: `test_database_error_holds_no_lead_values` (a duplicate through the route and through a session; the error's `str`, `repr` and formatted traceback hold neither the title nor the URL), `test_statement_values_are_shown_only_with_echo_on`; `test_test_sessions_are_built_like_real_ones` in `tests/test_smoke.py` now also compares both engines' `echo` and `hide_parameters` with `engine_options(settings.DB_ECHO)`. No pin changed.
+- Mutations by the agent on a copy, with `-B`: option removed from the real engine only 2; from the fixture's engine only 2; always hidden 1; inverted 2; echo forced off in the options 1.
+- Left alone by the agent, written on the item: the values are still on the exception object as `error.params`, only its text is clean; `alembic/env.py` builds its own engine without the option (not the agent's file); the README's `DB_ECHO` row is not false but does not say that errors then show values too (noted on Q14); other databases' own error text is unchecked.
+
+**Q28b, done by `frontend`** (`frontend/index.html`, `tests/test_dashboard.py`; CSS only)
+- Three rules at the end of the `@media (prefers-reduced-motion: no-preference)` block: `:root { view-transition-name: none; }`, `.table-wrap { view-transition-name: lead-table; }`, `::view-transition-group(lead-table) { animation-duration: var(--motion-fast); animation-timing-function: var(--motion-ease-standard); }`.
+- Tests: 2 new text tests (56 to 58). The CSS reader of the test file needed no change. No pin changed. The four Node checks pass unchanged (71, 63, 149, 94); they cannot see CSS.
+- Mutations by the agent (pytest failures): rules outside the block 2; no `:root` rule 1; `150ms` written out 2 (one is the older token test); `--motion-base` 1; the name on a second selector 1; the name in an inline `style` 3.
+- Only a browser can confirm (written on Q15): that the old and new pictures inherit the curve as well as the duration; that for 150 ms the table's picture sits above the page, so the card's rounded corners do not clip it and it would cover the toast where they overlap; whether the rest of the page takes clicks while the fade runs.
+
+**Checked by the main session:** both diffs read; full suite **420 passed**, again with `-X dev -W error` (281 security, 58 dashboard, 10 smoke, 71 sync); the four Node checks; on a fresh copy of the tracked files with `-B`: clean 420; S42 real engine without the option 2 failed, fixture engine without it 2, always hidden 1; Q28b no `:root` rule 1, `--motion-base` 1, `150ms` written out 2. The same numbers as the agents'. The copy was deleted.
+
+**Where the motion series stands now:** every item of Q22 to Q28 is done (eleven items with the splits: Q22, Q23, Q24, Q25, Q26, Q26b, Q27a, Q27b, Q27c, Q28a, Q28b). Only Q29 is open (the chart draws in), and it waits for Q13, where the owner decides whether the chart gets real data or goes. A correction: the fifth-pass entry below, and the reply of that pass, said ten items were done at that point; it was nine. The count was wrong, the list of items in that entry is right.
+
+**Nobody has checked:** any of the motion in a browser (Q15); another database's error text.
+
+**State:** S42 and Q28b ticked. 420 tests pass. Counts 65 done, 73 open (30 security, 1 harness, 11 bugs, 25 quality, 6 features). Everything uncommitted on top of `1f94790`: 10 source and test files and the four docs. Both agents idle, nothing running.
+
+---
+
+## 2026-11-28, session 10, sixth pass: Q28 split; S41 (a GitHub lead links to GitHub) and Q28a (filter and sort cross-fade the table)
+
+**Asked:** "okay, go on give it to em. make em slave it out lol": the two tasks named as next, backend S41 and frontend Q28a. Read as one task each, as the rules say; nothing more was queued.
+
+**Before the briefs**
+- Q28 was split in the checklist into Q28a (the script) and Q28b (which part fades, and for how long).
+- The owner was told in plain words what each agent gets, with the design choices below.
+
+**Decided by the main session (design is delegated), with the reason**
+- S41: the rule is the provider's, not `LeadCreate`'s (a manual lead may link anywhere). It is asked of the URL after validation, the parsed value whose text gets stored, so what is judged and what is kept cannot differ, and no second parser is involved. Exactly the host `github.com` on the default port; no `endswith`, no `www.`, no trailing dot. A refused item is skipped and counted with the others; the loop still catches `ValidationError` only.
+- Q28a: a change of the score filter or of the sort fades (one deliberate action each). Typing in the search box does not (every keystroke would cut off the fade before it, and typing must feel instant). Page turns keep `row-enter`; a load's own render stays direct, because the take-back in `loadLeads` must run with no pause. One helper is the only caller of `document.startViewTransition`; it renders directly when the function is missing, the tab is hidden or reduced motion is asked for; the render runs exactly once; an error in a faded render is logged and leaves nothing stuck.
+
+**S41, done by `backend`** (`app/services/github.py`, `tests/test_sync.py`, one pin in `tests/test_security.py`)
+- `GITHUB_HOST = "github.com"` and `on_github(url)`: `url.host == GITHUB_HOST and url.port == 443`. In the loop the lead is built inside `except ValidationError` as before, then a plain `if on_github(lead.url)` keeps it, otherwise `skipped += 1`.
+- Tests, 5 cases: `test_lead_from_github_links_to_github_or_is_skipped` (route and job: nine other hosts next to a good neighbour, among them `github.com.evil.example`, `evilgithub.com`, `www.github.com`, `api.github.com`, `github.com.`, `github.com:8443`, a dotless-i look-alike and `github.com@evil.example`; all skipped, the count in the warning, the marker nowhere); `test_github_link_is_stored_as_the_validator_reads_it` (route and job: `https://GITHUB.COM/...` is stored lowercased, `https://github.com:443/...` without the port, a full-width `g` in the host as plain `github.com`); `test_lead_typed_in_by_hand_may_link_anywhere`.
+- One pin changed, openly: `test_job_skips_items_without_https` now sends `http://github.com:443/...`. Without the written port the new rule would skip the item too (an `http` URL has port 80), and the test would no longer show that the scheme refuses it. The agent checked it: with the https rule switched off the changed test fails and the old one does not.
+- Mutations by the agent on a copy, with `-B`: no host check 2; `endswith` 2; `in` 2; port not checked 2; the check moved into `LeadCreate` 42; a refused item not counted 2; a trailing dot let through 2.
+- Left alone by the agent: a lead typed in by hand can still carry `source: "GitHub"` with any link (that is S7c, which waits for the owner's choice; noted there). `on_github` does not check the scheme; that stays the validator's job.
+
+**Q28a, done by `frontend`** (`frontend/index.html`, `tests/test_dashboard.py`)
+- `motionOff()`: the one opt-in test for motion made in script (tab not visible, or no `prefers-reduced-motion: no-preference`); `countMotion()` now starts with it and behaves as before. `crossFade(render)`: a `once` wrapper around `render`; `document.startViewTransition(once)` when the function exists and motion is on, inside a `try`; when no fade was started, `once()` directly; otherwise a handler on `updateCallbackDone` that writes the error with `console.error`, and silent handlers on `ready` and `finished`. The listeners of `score-filter` and `sort-select` are `() => crossFade(applyFilters)`; the search listener is unchanged.
+- One adjustment to the decision, taken over: only `updateCallbackDone` logs. `ready` also rejects when a newer change cuts a fade short, which is no error, and `finished` repeats the render's error; logging those would report an error that is none, or the same one twice. A fade that cannot be started is logged too.
+- Tests: 2 new text tests in `tests/test_dashboard.py` (54 to 56). No existing pin changed.
+- Node: new `.venv/tmp/dash/run_q28a.js`, 71 of 71: its stub `startViewTransition` keeps the callback and the script runs it by hand. Shown there: a load that lands between the call and the callback, and a second change before the first callback, both end on the current state, each render once. `run_q12.js` 63, `run_q38.js` 149, `run_q39.js` 94, unchanged.
+- Mutations by the agent (pytest / Node): search through the helper 1 failed / 66 of 71; no reduced-motion test 1 / 66; no hidden-tab test 1 / 68; no promise handlers 1 / 65; rendered twice 1 / 53; a load's render through the helper 3 / 50; no fallback for a throwing `startViewTransition` 1 / the script stops at 28 of 31.
+- Assumed about the browser, to be seen by a person (written on Q15): the callback is always called, once and later, also for a skipped fade; a throwing callback rejects all three promises and a skipped fade rejects `ready` only; the default fade covers the whole page and may block clicks while it runs; a fade also starts when the table will not change (before the first answer). The last two are written on Q28b.
+
+**Checked by the main session:** both diffs read; full suite **416 passed**, again with `-X dev -W error` (279 security, 56 dashboard, 10 smoke, 71 sync); the four Node checks; on a fresh copy of the tracked files with `-B`: clean 416; S41 no host check 2 failed, `endswith` 2, port not checked 2; Q28a search through the helper 1 failed and Node 66 of 71; two variants of my own: the reduced-motion test taken out of the shared `motionOff()` 2 failed and Node 65 of 71, and an extra `render()` before the fallback 1 failed and Node 41 of 71. The copy was deleted.
+
+**Nobody has checked:** the fade in a browser; a real GitHub answer.
+
+**State:** S41 and Q28a ticked. 416 tests pass. Counts 63 done, 75 open (31 security, 1 harness, 11 bugs, 26 quality, 6 features). Everything uncommitted on top of `1f94790`. Both agents idle, nothing running.
+
+---
+
+## 2026-11-28, session 10, fifth pass: S15c (odd JSON does no harm; an empty login is no login), Q12 (tags counted in a `Map`), and where the motion work stands
+
+**Asked:** "okay continue those, also i asked for motion and animations, whats going on there?" "Those" were the two tasks named as next: backend S15c, frontend Q12.
+
+**The motion question, as answered:** of the series the owner asked for on 2026-11-28 (Q22 to Q29), ten items are done: Q22 (sections fade up on load, the motion tokens, everything inside the reduced-motion opt-in), Q23 (rows enter in a stagger), Q24 (loading skeleton), Q25 (stat numbers count up), Q26 (sync tick and toast), Q26b (refresh icon shows work), Q27a (focus ring), Q27b (press and lift), Q27c (transitions on the tokens). Two are open: Q28 (cross-fade on search, filter and sort; three jobs, to be split) and Q29 (the chart draws in), which waits for Q13 because the chart is still fixed decoration. Nobody has seen any of it in a browser (Q15). The last rounds were security and correctness items, which the checklist puts first; that is why no motion item moved in this session.
+
+**Decided by the main session (design is delegated), with the reason**
+- S15c: for each odd value there are two acceptable ends, skipped and counted, or stored as a plain lead that can be listed again; anything else counts as broken and is fixed the S15a way (the value reaches the validator; no wider `except`). A key written twice: the last one counts, as for any reader of that answer, and a test pins it. A login that is text with nothing in it once the outer whitespace is gone is no login and is stored as `Unknown`: one meaning for "no author" in the table, and what the page already shows for an empty author.
+- Q12: a `Map` (no inherited names, keeps the order of first sight), keyed by `String(tag)`, the text a row prints for the tag, so the number `1` and the text `"1"` are one tag as they were in the plain object. No trimming and no case folding. A tie goes to the tag seen first; with a `Map` that is now also true for integer-like names, which a plain object lists first.
+
+**S15c, done by `backend`** (`app/services/github.py`, `tests/test_sync.py`)
+- Nothing was broken. What each case does: `NaN` or `Infinity` as `title`, `html_url` or `login`: the item is skipped; as `user`: stored with the author `Unknown`; in a field that is not read: stored unchanged. A key twice: stored with the last value (`title`, `login`); for `html_url` the last value decides between stored and skipped; `user` twice with a last `null`: `Unknown`. A lone surrogate in `title`, `html_url` or `login`: skipped (the validator refuses text that cannot be encoded); as `user` or in an unread value or key: stored. A whole surrogate pair written as escapes is the emoji it means and is stored. The parser takes a lone surrogate sent as raw bytes too, with the same outcomes.
+- The one code change, in `lead_from`: `if isinstance(login, str) and not login.strip(): login = None`.
+- Tests, 42 cases: `test_odd_json_item_is_skipped_or_stored_as_a_plain_lead` (a table of 20 raw items, `ODD_ITEMS`, each sent as bytes with a good item after it, through the route and the job: what is stored, that `GET /leads/` answers 200 with JSON that parses, the skipped count, the marker nowhere) and `test_login_with_nothing_in_it_is_no_login` (`""`, `"   "`, `"\t"` give `Unknown`, `" alice "` gives `alice`; `0`, `False`, `[]` are skipped). A table and not one batch, because 20 items are more than `PER_PAGE`. No pin changed.
+- Mutations by the agent on a copy, with `-B`: rule removed 2; rule without the strip 2; rule for every falsy login 2; other types turned into text 10; `NaN` refuses the whole answer 12; the first of a repeated key counts 10; lone surrogates replaced 4.
+- Left alone by the agent: a NUL character in a title is stored and listed on SQLite (seen once, not pinned; no other database tried). It belongs to S40 and is written there.
+
+**Q12, done by `frontend`** (`frontend/index.html`, `tests/test_dashboard.py`)
+- In `renderStats`: `const stacks = new Map();`, the count as `{ const name = String(stack); stacks.set(name, (stacks.get(name) || 0) + 1); }`, and `const top = [...stacks].sort((a, b) => b[1] - a[1])[0];`. The name still reaches the card through `textContent`.
+- Test: `test_tags_are_counted_in_a_map_keyed_by_the_text_a_row_prints`. No pin changed.
+- Node: new `.venv/tmp/dash/run_q12.js`, 63 of 63 (`constructor`, `toString`, `__proto__`, `hasOwnProperty`, `valueOf`; `1` with `"1"`; ties; no tags; 200 random answers read the same as the page in Git on every stat card); `run_q38.js` 149 of 149, `run_q39.js` 94 of 94.
+- Mutations by the agent (pytest / Node): plain object back 1 failed / 38 of 63; raw tag as key 1 / 57; the later tag wins a tie 1 / 54; `Object.create(null)` 1 / 60.
+- Found and left alone: a lead that carries the same tag twice makes the card say "2 leads" for one lead. The agent thinks it should count once per lead, since the label says leads. New item Q42.
+
+**Checked by the main session:** both diffs read; full suite **409 passed**, again with `-X dev -W error` (279 security, 54 dashboard, 10 smoke, 66 sync); the three Node checks; on a fresh copy of the tracked files with `-B`: clean 409; S15c rule removed 2 failed, no strip 2, every falsy login 2; Q12 plain object 1 failed and Node 38 of 63, raw key 1 failed and Node 57 of 63. The same numbers as the agents'. The copy was deleted. During the round the backend agent saw one failure in `tests/test_dashboard.py` in a full run, while the frontend agent was mid-edit; it was gone in the next run and is not in the final tree.
+
+**Nobody has checked:** a real GitHub answer; the page in a browser (Q15).
+
+**State:** S15c and Q12 ticked; S15 is complete (S15a, S15b, S15c); new open Q42. 409 tests pass. Counts 61 done, 76 open (32 security, 1 harness, 11 bugs, 26 quality, 6 features). Everything uncommitted on top of `1f94790`. Both agents idle, nothing running.
+
+---
+
+## 2026-11-28, session 10, fourth pass: S15b (the answer is cut to what was asked for), Q32 (search at every width), open promises, and a check of the docs
+
+**Asked:** "bs15b amd fq32, also fulfill any promises that are left. also make sure the docs are up to date they help me in the future".
+
+**Promises:** none was open. The three made in this session (check each report, re-run the suite and the mutations, update the docs, report) were kept in the second and third passes. The "Next tasks (info)" lists are information, not promises.
+
+**Decided by the main session (design is delegated), with the reason**
+- S15b: a list longer than `per_page` is cut to its first `PER_PAGE` items, not refused, and it is cut before anything in it is judged. The limit is there to bound the work and the rows of one sync; each item is validated on its own, so refusing the whole answer adds no safety and would turn a harmless surplus into a failed sync, the opposite of S15a. The first ten are the newest ten the request sorted for. One warning with the count of ignored items, nothing of their content.
+- Q32: the search box stays one element in the header (the script, the Node checks and the focus styles use that one element; a second box would need syncing). From `sm` up nothing changes; below it the header wraps and the controls take a second row where the box fills the width.
+
+**S15b, done by `backend`** (`app/services/github.py`, `tests/test_sync.py`)
+- `PER_PAGE = 10`, used by the request's `params` and by the loop: `items = data["items"]`, one warning `GitHub answer held %d item(s) more than asked for; they were ignored` when the list is longer, then `for item in items[:PER_PAGE]`.
+- Tests, 9 cases: `test_request_asks_for_as_many_items_as_are_taken` (the whole `params` dict, tied to `PER_PAGE`, and `PER_PAGE == 10`; no earlier test pinned `per_page`); `test_only_the_first_items_asked_for_are_taken` (route and job; a surplus of 0, 1 and 4,990: the first ten stored, the count in the warning, the marker of the ignored items nowhere); `test_answer_is_cut_before_its_items_are_judged` (route and job: ten bad items, then a good one, store nothing; two warnings).
+- One pin changed, openly: the agent's own S15a test `test_bad_items_are_skipped_and_the_rest_is_stored` sent 14 items in one answer, which would now be cut; it sends them as two answers of seven and expects two warnings of 4. The agent ran the S15a mutations against it again; each still fails.
+- Mutations by the agent on a copy, with `-B`: no cut 6; cut after validation 2; surplus warning dropped 6; warning counts all items 6; request keeps 10 while `PER_PAGE` is 5: 5; `[:PER_PAGE + 1]` 6; warning also at exactly `PER_PAGE` 2; the last ten taken 6; request asks for `PER_PAGE + 1`: 1.
+
+**Q32, done by `frontend`** (`frontend/index.html`, `tests/test_dashboard.py`; markup only, the script is unchanged)
+- `<header class="rise-in mb-8 flex flex-wrap items-center justify-between gap-4 sm:flex-nowrap">`, controls `<div class="flex w-full items-center gap-3 sm:w-auto sm:gap-5">`, `<label class="relative flex-1 sm:flex-initial">`, input `w-full ... sm:w-44 lg:w-56`.
+- Two departures from the classes the brief suggested, both taken over because they keep the wide layout exactly as it was: `sm:flex-nowrap` on the header (a bare `flex-wrap` could push the controls onto a second row between 640 and 767 px) and `sm:flex-initial` on the label (today's value, `flex: 0 1 auto`; the suggested `sm:flex-none` is not).
+- The brief's width figure was wrong, and the agent said so: the sidebar is never hidden and takes width from the main panel, so the row at 360 px is not 320 px. With a 62 px sidebar (the page's own small-screen rule) the row is 258 px and the box 211 px; with 94 px (if Tailwind's `w-[94px]` wins) 226 px and 179 px. The box is 176 px wide today, so it fits either way.
+- Tests: `test_search_box_is_the_only_one_and_nothing_around_it_is_hidden_at_any_width` and `test_search_row_fills_the_width_below_sm_and_every_class_that_does_it_is_undone_from_sm_up`, with the helper `search_chain()` (the elements from `<main>` down to the box, with their classes). No existing pin changed.
+- Mutations by the agent (pytest failures): `hidden sm:block` back 2; `hidden` on the controls 1; no `sm:w-44` 1; no `flex-wrap` 1; a second search input 1. `run_q38.js` 149 of 149 and `run_q39.js` 94 of 94, unchanged.
+- Found and left alone: the page's small-screen rules `.sidebar { width: 62px; }` and `.sidebar-logo { ... }` are probably overridden by the Tailwind classes on those elements (`w-[94px]`, `h-12 w-12`), since Tailwind's stylesheet is injected after the page's own (the reason the focus ring needed `!important` in Q27a). New item Q41; only a browser can confirm it.
+
+**Checked by the main session:** both diffs read; full suite **366 passed**, again with `-X dev -W error` (279 security, 53 dashboard, 10 smoke, 24 sync); both Node checks; on a fresh copy of the tracked files with `-B`: clean 366; S15b no cut 6 failed, cut after validation 2, request keeps 10 while `PER_PAGE` is 5: 5; Q32 `hidden sm:block` back 2, no `sm:w-44` 1, no `flex-wrap` 1. The same numbers as the agents'. The copy was deleted.
+
+**The docs, checked against the code while the agents worked** (the owner: "they help me in the future")
+- Walkthrough section 8 still said "259 tests" beside the pytest command: now 366.
+- Walkthrough file map: the rows of `app/api/leads.py`, `app/services/github.py`, `frontend/index.html` and the four test files described the state of several sessions ago (the list of defences in the `tests/test_security.py` row ended at S37, the dashboard row at Q27c). Brought up to today.
+- Walkthrough section 7: new lines for the Node checks that exist in this checkout, the helpers added today (`mixed_batch`, `shown`, `search_chain`) and the mutation recipe as it is used now (a fresh copy of the tracked files, `-B`).
+- Checklist "Recommended order": S7e, S37, S36 and S24 were done long ago but not marked; marked, with today's items.
+- Left as they are, on purpose: section 4 of the walkthrough and the finding tables at the end of the checklist name S15 as open; they are dated records of what was found then, and the items they point to carry the results. The README's feature list is the owner's text (Q14 holds what is not true in it).
+- `PREFERENCES.md`: the owner's shorthand for assigning tasks (`b` + item, `f` + item) and today's restatement of the docs rule were added.
+
+**Nobody has checked:** the header at a narrow width in a browser (written on Q15), a real GitHub answer.
+
+**State:** S15b and Q32 ticked; new open Q41. 366 tests pass. Counts 59 done, 77 open (33 security, 1 harness, 11 bugs, 26 quality, 6 features). Everything uncommitted on top of `1f94790`: 6 source and test files and the four docs. Both agents idle, nothing running.
+
+---
+
+## 2026-11-28, session 10, third pass: S15 split; S15a (a bad item is skipped, not the batch) and Q39 (search finds what the row shows)
+
+**Asked:** "bs15a, fq39": backend takes S15a, frontend takes Q39.
+
+**Before the briefs**
+- S15 was split in the checklist into S15a (one bad item must not fail the batch), S15b (at most `per_page` items) and S15c (odd JSON: `NaN`, duplicate keys, lone surrogates). The host rule stays S41.
+- The owner was told in plain words what each agent gets, with the two design choices below.
+
+**Decided by the main session (design is delegated), with the reason**
+- S15a: the loop keeps catching `ValidationError` only, against the item's older note that suggested adding `KeyError`, `TypeError` and `AttributeError`. A wide `except` would also swallow a programming error of our own and count it as GitHub's bad item. Instead the fields are read so that no other error can arise, and everything bad lands in the one validator, `LeadCreate`. Author rule: the login when there is one; `Unknown` when there is no user object or no login (missing or `null`); a login of another type goes to the validator, which refuses the item.
+- Q39: for the title and the author, the row and the search text take the shown text from the same function, and each stand-in text exists once in the page. Falsy values keep the display rule (`||`). The source's dash and the "Uncategorized" placeholder are not made searchable: a dash is not a word anybody types, and the tag column already shows less than what is searched. The frontend agent was asked for its view on "Uncategorized" and agreed.
+
+**S15a, done by `backend`** (`app/services/github.py`, `tests/test_sync.py`)
+- New `lead_from(item, keyword)`: `title` and `html_url` read with `.get`, the login only from a `user` that is a dict, `author="Unknown" if login is None else clip(login)`. The loop is `for item in data["items"]` (the dead `[]` default is gone): an item that is not a dict is skipped and counted, otherwise `lead_from` runs inside `except ValidationError` only.
+- Tests, 5 cases: `test_bad_items_are_skipped_and_the_rest_is_stored` (route and job: a batch of 14 stores exactly six, one with its login and five as `Unknown`, one warning with the count 8, the marker of the skipped items in no log, printed line or answer); `test_batch_of_only_bad_items_stores_nothing_and_is_no_failure` (route and job: 200 with `[]`, no 502); `test_only_a_validation_error_counts_as_a_bad_item` (the agent's own addition: a `TypeError` of ours while a lead is built stays loud). No pin changed.
+- Mutations by the agent on a copy, with `-B`, failures in the mutated run: no dict check on the item 4; `item["title"]` back 4; `item["html_url"]` back 4; the default covers only a missing login 2; `item.get("user", {}).get(...)` back 2; `(user or {})` 2; a skipped non-dict item not counted 4; the loop catches `Exception` 1.
+- Left alone by the agent: a login of `""` or only spaces is stored as the author `""` (the rule names only missing and `null`; the page shows an empty author as "Unknown"). Written on S15c. `data["items"]` and the old `.get("items", [])` behave the same, so no test tells them apart.
+
+**Q39, done by `frontend`** (`frontend/index.html`, `tests/test_dashboard.py`)
+- `function shownTitle(lead) { return lead.title || 'Untitled opportunity'; }` and `function shownAuthor(lead) { return lead.author || 'Unknown'; }` after `scoreOf`. The search text is `${shownTitle(lead)} ${shownAuthor(lead)} ${lead.source || ''} ${stack}`; the row uses `escapeHtml(shownTitle(lead))` and `By ${escapeHtml(shownAuthor(lead))}`.
+- Test: `test_search_text_and_row_take_the_shown_title_and_author_from_the_same_two_functions` (each field read once, each stand-in text once, each function called from the search and the row). No pin changed.
+- Node: new `.venv/tmp/dash/run_q39.js`, 94 of 94, with the rows and the footer equal to those of the page in Git (`.venv/tmp/dash/head_index.html`, from `git show HEAD:frontend/index.html`) for 20 varied leads over three sorts, every page, a score filter and four searches; `run_q38.js` still 149 of 149.
+- Mutations by the agent (pytest / Node): raw `lead.title` in the search text 1 failed / 79 of 94; raw `lead.author || ''` 1 / 85; the row with its own stand-in text 1 / 75; `??` in `shownTitle` 1 / 75.
+- Left alone by the agent: the search text joins its fields with spaces, so a query can match across two fields ("opportunity unknown"); it was so before. Written on Q10.
+
+**Checked by the main session:** both diffs read; full suite **355 passed**, again with `-X dev -W error` (279 security, 51 dashboard, 10 smoke, 15 sync); `run_q39.js` 94 of 94 and `run_q38.js` 149 of 149; on a fresh copy of the tracked files with `-B`: clean 355; S15a no dict check 4 failed, `login: null` giving `None` 2, `item["title"]` back 4, `except Exception` 1; Q39 raw title 1 failed and Node 79 of 94. The same numbers as the agents'. The copy was deleted.
+
+**Nobody has checked:** a real GitHub answer with a deleted user, or the page in a browser (Q15).
+
+**State:** S15a and Q39 ticked. 355 tests pass. Counts 57 done, 78 open (34 security, 1 harness, 11 bugs, 26 quality, 6 features). Everything uncommitted on top of `1f94790`. Both agents idle, nothing running.
+
+---
+
+## 2026-11-28, session 10, second pass: S4g (a refused token is named) and Q38 (the sync answer must be a list)
+
+**Asked:** "bs4g, fq38": backend takes S4g, frontend takes Q38.
+
+**Before the briefs:** the owner was told in plain words what each agent gets (announce first), together with the two design choices below. Both items were read in the code first; each is one job.
+
+**Decided by the main session (design is delegated), with the reason**
+- S4g: only a 401 for a request that carried a token is the token's fault; a 401 without a token and a 403 keep their meaning. The client gets the same fixed 502 as for any failure, so it does not learn that a token exists. The job is not changed: it keeps sending the token and does not retry without it. Stopping would need state that outlives a request, and a quiet fall back to no token would hide the wrong setting behind a sync that seems fine; one failing request an hour with a clear line is the honest and smallest behaviour. The job's `print` already shows the error's sentence, and turning it into logging is B10.
+- Q38: a 2xx sync answer that is not a list is a failed sync, on the failure path that exists (toast, no tick, no reload). The API's 200 is always a list, so anything else did not come from this API as the page knows it, and the page can neither claim a sync nor count what was added. It is the rule `loadLeads` follows (Q34), so both answers have one rule. The elements are not checked: only `added.length` is read, and what the table stores comes from the reload, which checks its own answer.
+
+**S4g, done by `backend`** (`app/services/github.py`, `app/api/leads.py`, `tests/test_security.py`)
+- `TOKEN_REFUSED = "GITHUB_TOKEN was refused by GitHub"` and `class TokenRefusedError(ProviderError)`, raised on `response.status == 401 and token`, after the rate-limit check and before the `!= 200` branch. The body is not read.
+- The route has its own `except TokenRefusedError` branch before the general one: `logger.error("GitHub sync failed: %s", error)`, no traceback, then the same 502 sentence.
+- Tests: `test_refused_token_is_named_in_the_log_and_the_job_line_only` (provider, route, job; the token and GitHub's own text in none of the error's `str` and `repr`, the answer, the log, the printed line; three requests, none repeated without the token) and `test_other_refusals_do_not_blame_the_token` (401 without a token, 403 and 500 with one). No existing pin changed.
+- Mutations by the agent on a copy, failures in the mutated run: no special case 1; token not checked 1; route log line dropped 1; another sentence for the client 1; 403 also blamed 1; traceback logged 1; no branch of its own 1; route answers 401 2; sentence carries the token 2; plain `ProviderError` 1. Its first pass was spoiled by a stale `.pyc` in the copy, so it ran every mutation again with `-B` and `PYTHONDONTWRITEBYTECODE=1`.
+
+**Q38, done by `frontend`** (`frontend/index.html`, `tests/test_dashboard.py`)
+- One line in `forceSync`, straight after the limited work and before `await loadLeads(false)`: `if (!Array.isArray(added)) throw new Error('Sync answer is not a list');`. Placed outside the limited work, as in `loadLeads`, which keeps the Q37 pin exact.
+- Test: `test_sync_answer_is_refused_before_the_reload_and_before_its_length_is_read_unless_it_is_a_list` (the check inside the `try`, before the one reload and before `added.length`; only `.length` is read from `added`). No existing pin changed.
+- Node: new `.venv/tmp/dash/run_q38.js` (plain `node:vm`, own stubs, optional page path), 149 of 149: lists of 0, 1 and 2; `{}`, `null`, text, a number, `true`, `""`, `{length: 3}` (failure toast, never "undefined", no tick, no reload request, button back); a non-ok status and a sync past its limit as before.
+- Mutations by the agent (pytest / Node): check removed 1 failed / 110 of 149; check after the reload 1 / 127; `added.length === undefined` 1 / 131.
+
+**Checked by the main session:** both diffs read line by line; full suite **349 passed**, again with `-X dev -W error` (279 security, 50 dashboard, 10 smoke, 10 sync); `run_q38.js` 149 of 149; on a fresh copy of the tracked files, with `-B`, clean 349, then S4g no special case 1 failed, token not checked 1 failed, log line dropped 1 failed, Q38 check removed 1 failed and Node 110 of 149. The copy was deleted.
+
+**Found and left alone** (written on Q10): after a 2xx answer that is not a list the server may still have stored leads, which show at the next refresh; and "Check that the backend is running" is a loose sentence for that case.
+
+**Nobody has checked:** a real refused token against GitHub, or the page in a browser (Q15).
+
+**State:** S4g and Q38 ticked. 349 tests pass. Counts 55 done, 78 open (33 security, 1 harness, 11 bugs, 27 quality, 6 features). Everything uncommitted on top of `1f94790`. Both agents idle, nothing running.
+
+---
+
+## 2026-11-28, session 10 (checkout `leadsense-v2-dev`): setup, and the two agents started with a read-only first task
+
+**Asked:** first "check preferences.md and add those as preferences for this chat" (read, all 11 sections apply here, no file changed), then "okay setup everything, and make the agents".
+
+**Where this checkout stands:** commit `1f94790` ("Sync LeadSense updates from leadsense-v2-alt"), tree clean, 25 commits, origin `ashu-s1ngh/LeadSense_v2`. One sync commit after `d30c48c`, the base of session 9. `git diff --stat d30c48c HEAD` names 11 files: the three docs, the new `PREFERENCES.md`, `README.md`, `app/core/config.py`, `app/services/github.py`, `frontend/index.html`, `tests/conftest.py`, `tests/test_dashboard.py` and `tests/test_security.py`. Those are the files the session 9 entries name (S4d, S4f, S4c; Q26b, Q36, Q37), so nothing has to be redone.
+
+**Setup**
+- As in every checkout: `mkdir -p .venv/tmp` first, then `python3 -m venv .venv` and `pip install -r requirements-dev.txt` with `TMPDIR=$PWD/.venv/tmp`, `PIP_CONFIG_FILE=/dev/null`, `PIP_NO_CACHE_DIR=1`, `PIP_DISABLE_PIP_VERSION_CHECK=1`. Python 3.15.2, run in the background while the code was read, exit 0, log in `.venv/tmp/pip-install.log`. It ended in this turn.
+- `.venv/bin/python -m pytest`: **344 passed in 0.83 s**; again 344 with `-X dev -W error`. The number the docs name. Per file: 275 security, 49 dashboard, 10 smoke, 10 sync.
+- Ticks counted in the checklist before this entry: 53 done, 77 open, as its header said.
+- The Node checks of session 9 (`run_q26b.js`, `run_q36.js`, `run_q37.js`, `with_abort.js`) are not in this checkout: `.venv/` is not in Git (the standing sub-point on Q10). Their counts in the docs are records of session 9.
+
+**The two agents**
+- The owner was told the tasks before they were given (the announce-first rule): each agent's first task is a read-only look at its own files.
+- Started once, by name, both in the foreground of this turn, side by side: `backend` (owns `app/**`, `tests/conftest.py`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_sync.py`) and `frontend` (owns `frontend/index.html`, `tests/test_dashboard.py`). The same roles as in session 9. Each brief carried the rules of `PREFERENCES.md`: nothing outside the repo, no network, no Git write, no docs edits, one task, nothing left running. They are reused with SendMessage from now on; no third agent is ever started.
+- Why a read-only first task: an agent has to exist before it can be reused, and a first task that changes nothing lets it learn its files and at the same time compares the open items with the code. Neither agent ran a command that needs `.venv` (it was still being installed). `git status` was clean after both.
+
+**What `backend` reported** (S15, S4g, S4e; read again by the main session in the code before it was written down)
+- S15 is partly out of date and holds several jobs. Done already: the title cut, the content-type check (S4d), `http://` refused (S7e), `items: null` and a list answer refused whole (S4f), a 2 MB title impossible (the 1 MB cap). Left: (a) `user: null`, a missing `title` and an item that is not an object still fail the whole batch, because the loop catches only `ValidationError`; (b) at most `per_page` items; (c) the odd-JSON test batch (`NaN`, duplicate keys, a lone surrogate), probably tests only. Written into S15 as a sub-point.
+- S4g and S4e match the code; each is one small job in `app/services/github.py` and `tests/test_security.py`.
+- New: `login: null` stores the author `None`, not `Unknown` (`.get("login", "Unknown")` only covers a missing key); written into S15 as part of job (a). `test_sync_maps_github_failures_to_fixed_answers` accepts either sentence for either status, and no other test pins the 429 sentence: new item Q40. The double import in `app/main.py` is already in B11.
+
+**What `frontend` reported** (Q31, Q32, Q12, Q28; the two new findings read again in the page)
+- Q31 matches and is two jobs (the status element with its three texts; `aria-hidden` on the decorative icons). Q32 and Q12 match and are one job each; in Q12 a `Map` counts the tag `1` and the tag `"1"` apart where the plain object merges them, to be decided in the item.
+- Q28 is partly out of date: page turns and later loads already animate their rows (`renderTable(true)`, `row-enter`); only search, filter and sort are abrupt. `startViewTransition` runs its callback later, which would break the take-back in `loadLeads` that must happen with no pause in between, so loads must stay direct. Written into Q28 as a sub-point.
+- New: `forceSync` never checks that the sync answer is a list (an object gives "undefined new opportunities added.", `null` gives "Sync failed" after a sync that worked): new item Q38. The search text uses `lead.title` raw, so a lead without a title is found by "undefined" or "null" and not by "Untitled": new item Q39.
+
+**Decided:** the three new findings became items (Q38, Q39, Q40) and not notes, because each is one small job with its own test. Nothing was fixed: this turn was setup and the agents.
+
+**State:** no source file changed. Edited: this entry; the checklist (header, one standing-rules line, sub-points on S15, Q28, Q31, new Q38 to Q40, counts); the walkthrough (header, one lesson); the date line of `PREFERENCES.md`. 344 tests pass. Counts 53 done, 80 open. Docs edits uncommitted on top of `1f94790`. Nothing is running: no background task, no routine, both agents idle.
+
+---
+
 ## 2026-11-28, session 9, ninth pass: final report given
 
 **Asked:** "give me one final report of what was done".
