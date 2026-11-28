@@ -17,6 +17,7 @@ os.environ["CORS_ORIGINS"] = "http://127.0.0.1:5500"
 os.environ["DB_ECHO"] = "false"
 os.environ["SCHEDULER_ENABLED"] = "true"
 os.environ["SYNC_INTERVAL_MINUTES"] = "60"
+os.environ["MAX_BODY_BYTES"] = "65536"
 
 import pytest
 from multidict import CIMultiDict

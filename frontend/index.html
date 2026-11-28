@@ -62,8 +62,10 @@
         .toast { opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) var(--motion-ease-exit); }
         .toast.visible { opacity: 1; transition-duration: var(--motion-base); transition-timing-function: var(--motion-ease-enter); }
         .loading .sync-icon { animation: sync-pulse var(--motion-loop) var(--motion-ease-standard) infinite alternate; }
+        .skeleton-bar { animation: sync-pulse var(--motion-loop) var(--motion-ease-standard) infinite alternate; }
         @keyframes sync-pulse { to { opacity: .35; } }
         @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes skeleton-sweep { to { transform: translateX(100%); } }
         @keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
         /* Movement is opt-in: with "reduce motion" set, nothing below applies and the page is static and fully visible. */
         @media (prefers-reduced-motion: no-preference) {
@@ -86,6 +88,8 @@
             .row-enter:nth-child(6) { --row-step: 5; }
             .row-enter:nth-child(7) { --row-step: 6; }
             .row-enter:nth-child(8) { --row-step: 7; }
+            .skeleton-bar { position: relative; overflow: hidden; animation: none; }
+            .skeleton-bar::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .65), transparent); transform: translateX(-100%); animation: skeleton-sweep var(--motion-loop) var(--motion-ease-standard) infinite; }
         }
         @media (max-width: 767px) {
             .main-panel { border-radius: 28px 0 0 28px; }
@@ -160,7 +164,7 @@
                             <div class="relative z-10 flex items-start justify-between">
                                 <div>
                                     <p class="mb-2 text-sm font-medium text-slate-500">Total opportunities</p>
-                                    <p id="total-leads" class="font-display text-4xl font-bold tracking-tight">—</p>
+                                    <p id="total-leads" class="font-display text-4xl font-bold tabular-nums tracking-tight">—</p>
                                 </div>
                                 <span id="sync-status" class="inline-flex items-center gap-2 rounded-full bg-ink px-3 py-1.5 text-[11px] font-semibold text-white"><i class="h-1.5 w-1.5 rounded-full bg-emerald-400"></i>Live sync</span>
                             </div>
@@ -172,15 +176,15 @@
 
                         <div id="stack" class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:col-span-6">
                             <article class="rise-in rise-2 soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-lavender p-5">
-                                <div><p class="mb-2 text-xs font-semibold text-slate-500">High matches</p><p id="high-score" class="font-display text-2xl font-bold">—</p></div>
+                                <div><p class="mb-2 text-xs font-semibold text-slate-500">High matches</p><p id="high-score" class="font-display text-2xl font-bold tabular-nums">—</p></div>
                                 <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-violet-700 shadow-sm">4+</span><span class="text-xs font-bold text-violet-700">score</span></div>
                             </article>
                             <article class="rise-in rise-3 soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-sage p-5">
-                                <div><p class="mb-2 text-xs font-semibold text-slate-500">Avg. score</p><p id="average-score" class="font-display text-2xl font-bold">—</p></div>
+                                <div><p class="mb-2 text-xs font-semibold text-slate-500">Avg. score</p><p id="average-score" class="font-display text-2xl font-bold tabular-nums">—</p></div>
                                 <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-emerald-700 shadow-sm">★</span><span class="text-xs font-bold text-emerald-700">/ 10</span></div>
                             </article>
                             <article class="rise-in rise-4 soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-butter p-5">
-                                <div><p class="mb-2 text-xs font-semibold text-slate-500">Sources</p><p id="source-count" class="font-display text-2xl font-bold">—</p></div>
+                                <div><p class="mb-2 text-xs font-semibold text-slate-500">Sources</p><p id="source-count" class="font-display text-2xl font-bold tabular-nums">—</p></div>
                                 <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-amber-700 shadow-sm">↗</span><span class="text-xs font-bold text-amber-700">active</span></div>
                             </article>
                             <article class="rise-in rise-5 soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-slate-100 p-5">
@@ -249,10 +253,15 @@
     <script>
         const API_BASE = window.LEADSENSE_API_URL || 'http://127.0.0.1:8000';
         const ROWS_PER_PAGE = 8;
+        // Q24: stand-in for one lead row while the first GET /leads/ runs. Same cells and paddings as a real row, and the first cell keeps a real row's avatar and two line boxes, so the table keeps its height when the answer lands.
+        const SKELETON_ROW = '<tr class="skeleton-row" aria-hidden="true"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="skeleton-bar h-10 w-10 shrink-0 rounded-xl bg-slate-200"></div><div class="min-w-0"><p class="text-sm"><span class="skeleton-bar inline-block h-3 w-48 rounded bg-slate-200 align-middle"></span></p><p class="mt-1 text-[11px]"><span class="skeleton-bar inline-block h-2.5 w-28 rounded bg-slate-200 align-middle"></span></p></div></div></td><td class="px-4 py-4 text-sm"><span class="skeleton-bar inline-block h-3 w-14 rounded bg-slate-200 align-middle"></span></td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5"><span class="skeleton-bar h-5 w-12 rounded-md bg-slate-200"></span><span class="skeleton-bar h-5 w-16 rounded-md bg-slate-200"></span></div></td><td class="px-4 py-4 text-center"><span class="skeleton-bar inline-block h-6 w-9 rounded-full bg-slate-200 align-middle"></span></td><td class="px-5 py-4 text-right"><span class="skeleton-bar inline-block h-7 w-14 rounded-lg bg-slate-200 align-middle"></span></td></tr>';
         let allLeads = [];
         let filteredLeads = [];
         let currentPage = 1;
         let toastTimer;
+        let firstLoad = true;
+        let skeletonShown = false;
+        const counters = {};
 
         const $ = (id) => document.getElementById(id);
 
@@ -301,21 +310,87 @@
             chart.innerHTML = `<defs><linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#74b2dc" stop-opacity=".32"/><stop offset="1" stop-color="#74b2dc" stop-opacity="0"/></linearGradient></defs><polyline points="0,135 ${coordinates} 600,135" fill="url(#chart-fill)" stroke="none"/><polyline points="${coordinates}" fill="none" stroke="#4d98c8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
         }
 
+        // Q25: the stat numbers count up to their value. Motion made in script has to opt in by itself, so this answers "may it move, and how"
+        // only when the tab is visible, the browser reports no reduced-motion preference, and the duration and curve can be read from the CSS
+        // motion tokens (the motion budget stays in the <style> block). In every other case it returns null or throws, and the value is written at once.
+        function countMotion() {
+            if (document.visibilityState !== 'visible' || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return null;
+            const tokens = getComputedStyle(document.documentElement);
+            const time = /^([\d.]+)(m?)s$/.exec(tokens.getPropertyValue('--motion-slow').trim());
+            const [x1, y1, x2, y2] = /^cubic-bezier\(([^)]+)\)$/.exec(tokens.getPropertyValue('--motion-ease-enter').trim())[1].split(',').map(Number);
+            const duration = time[1] * (time[2] ? 1 : 1000);
+            if (!(duration > 0) || ![x1, y1, x2, y2].every(Number.isFinite)) return null;
+            const curve = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t ** 2 * (1 - t) + t ** 3;
+            // Eased progress: solve the curve's x for t by bisection, then read y. Clamped, so a count never leaves the range between its start and its end.
+            const ease = (x) => {
+                let low = 0, high = 1;
+                for (let i = 0; i < 20; i++) { const mid = (low + high) / 2; if (curve(x1, x2, mid) < x) low = mid; else high = mid; }
+                return Math.min(1, Math.max(0, curve(y1, y2, (low + high) / 2)));
+            };
+            return { duration, ease };
+        }
+
+        // `format` turns a number into the card's text and is used for every frame and for the end, so the digits never change style mid-count.
+        function countTo(id, value, format) {
+            const element = $(id);
+            const counter = counters[id] ||= { shown: 0, text: null, frame: 0, timer: 0 };
+            const text = format(value);
+            if (text === counter.text) return; // the same text as last time, or already on its way there: nothing new to draw the eye to
+            const stop = () => { if (counter.frame) cancelAnimationFrame(counter.frame); clearTimeout(counter.timer); counter.frame = counter.timer = 0; };
+            // The only place a final value is written. It never waits for a frame: the timer below gets here when frames stop coming (a hidden tab).
+            const finish = () => { stop(); counter.shown = value; element.textContent = text; };
+            stop();
+            counter.text = text;
+            try {
+                const motion = countMotion();
+                const from = counter.shown;
+                if (!motion || from === value) return finish();
+                let started;
+                const step = (now) => {
+                    started ??= now;
+                    const progress = (now - started) / motion.duration;
+                    if (progress >= 1) return finish();
+                    counter.shown = from + (value - from) * motion.ease(progress);
+                    element.textContent = format(counter.shown);
+                    counter.frame = requestAnimationFrame(step);
+                };
+                counter.frame = requestAnimationFrame(step);
+                counter.timer = setTimeout(finish, motion.duration);
+            } catch { finish(); }
+        }
+
         function renderStats() {
             const count = allLeads.length;
             const scores = allLeads.map(scoreOf);
             const highMatches = scores.filter((score) => score >= 4).length;
-            const average = count ? (scores.reduce((sum, score) => sum + score, 0) / count).toFixed(1) : '0.0';
+            const average = count ? scores.reduce((sum, score) => sum + score, 0) / count : 0;
+            const whole = (number) => Math.round(number).toLocaleString();
             const sources = new Set(allLeads.map((lead) => lead.source).filter(Boolean)).size;
             const stacks = {};
             allLeads.forEach((lead) => techStack(lead).forEach((stack) => { stacks[stack] = (stacks[stack] || 0) + 1; }));
             const top = Object.entries(stacks).sort((a, b) => b[1] - a[1])[0];
-            $('total-leads').textContent = count.toLocaleString();
-            $('high-score').textContent = highMatches.toLocaleString();
-            $('average-score').textContent = average;
-            $('source-count').textContent = sources.toLocaleString();
+            countTo('total-leads', count, whole);
+            countTo('high-score', highMatches, whole);
+            countTo('average-score', average, (number) => number.toFixed(1));
+            countTo('source-count', sources, whole);
             $('top-stack').textContent = top ? top[0] : '—';
             $('top-stack-count').textContent = top ? `${top[1]} lead${top[1] === 1 ? '' : 's'}` : 'No data';
+        }
+
+        // The table body has two writers only. Every real write goes through setRows, so the placeholders and the busy state always leave together.
+        function setRows(html) {
+            const body = $('leads-table-body');
+            body.innerHTML = html;
+            body.removeAttribute('aria-busy');
+            skeletonShown = false;
+        }
+
+        // Called by the first load only, from inside its try: if anything before the answer throws, there is either no skeleton at all or the error row.
+        function showSkeleton() {
+            const body = $('leads-table-body');
+            body.innerHTML = SKELETON_ROW.repeat(ROWS_PER_PAGE);
+            body.setAttribute('aria-busy', 'true');
+            skeletonShown = true;
         }
 
         function applyFilters(enter = false) {
@@ -338,19 +413,19 @@
         }
 
         function renderTable(enter = false) {
-            const body = $('leads-table-body');
+            if (skeletonShown) return; // a filter change during the first load waits for the answer, which reads the filters itself
             const start = (currentPage - 1) * ROWS_PER_PAGE;
             const visible = filteredLeads.slice(start, start + ROWS_PER_PAGE);
             if (!visible.length) {
-                body.innerHTML = `<tr><td colspan="5" class="px-5 py-14 text-center"><div class="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">⌕</div><p class="font-semibold text-slate-600">No matching opportunities</p><p class="mt-1 text-xs text-slate-400">Try changing your search or score filter.</p></td></tr>`;
+                setRows(`<tr><td colspan="5" class="px-5 py-14 text-center"><div class="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">⌕</div><p class="font-semibold text-slate-600">No matching opportunities</p><p class="mt-1 text-xs text-slate-400">Try changing your search or score filter.</p></td></tr>`);
             } else {
-                body.innerHTML = visible.map((lead) => {
+                setRows(visible.map((lead) => {
                     const stack = techStack(lead);
                     const score = scoreOf(lead);
                     const title = escapeHtml(lead.title || 'Untitled opportunity');
                     const url = escapeHtml(safeUrl(lead.url));
                     return `<tr class="table-row group${enter ? ' row-enter' : ''}"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-600">${escapeHtml((lead.source || 'L').slice(0, 2).toUpperCase())}</div><div class="min-w-0"><a href="${url}" target="_blank" rel="noopener noreferrer" class="line-clamp-1 text-sm font-bold text-slate-800 transition group-hover:text-blue-600">${title}</a><p class="mt-1 text-[11px] font-medium text-slate-400">By ${escapeHtml(lead.author || 'Unknown')} <span class="mx-1">·</span> ${formatDate(lead.created_at)}</p></div></div></td><td class="px-4 py-4 text-sm font-semibold text-slate-600">${escapeHtml(lead.source || '—')}</td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span class="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-500">${escapeHtml(item)}</span>`).join('') || '<span class="text-xs text-slate-400">Uncategorized</span>'}</div></td><td class="px-4 py-4 text-center"><span class="score-pill inline-flex justify-center rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone(score)}">${score}</span></td><td class="px-5 py-4 text-right"><a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:border-slate-900 hover:bg-slate-900 hover:text-white">View</a></td></tr>`;
-                }).join('');
+                }).join(''));
             }
             const totalPages = Math.ceil(filteredLeads.length / ROWS_PER_PAGE);
             $('pagination-info').textContent = filteredLeads.length ? `Showing ${start + 1}–${Math.min(start + ROWS_PER_PAGE, filteredLeads.length)} of ${filteredLeads.length}` : 'No opportunities found';
@@ -359,17 +434,22 @@
         }
 
         async function loadLeads(showError = true) {
+            const first = firstLoad;
+            firstLoad = false;
             $('refresh-button').classList.add('loading');
             try {
+                if (first) showSkeleton();
                 const response = await fetch(`${API_BASE}/leads/`, { headers: { Accept: 'application/json' } });
                 if (!response.ok) throw new Error(`API returned ${response.status}`);
                 allLeads = await response.json();
                 renderStats();
-                applyFilters(true);
+                skeletonShown = false;
+                // The first rows take the placeholders' place as they are: the section's own entrance (Q22) may still be running, and a second fade inside it would overlap. Later loads bring rows in with the row entrance (Q23).
+                applyFilters(!first);
                 $('last-updated').textContent = `Updated ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date())}`;
             } catch (error) {
                 console.error('LeadSense API error:', error);
-                if (showError) { showToast('Could not connect to the LeadSense API.'); $('leads-table-body').innerHTML = '<tr><td colspan="5" class="px-5 py-14 text-center text-sm font-semibold text-rose-500">Backend unavailable. Start FastAPI and refresh.</td></tr>'; }
+                if (showError || first) { setRows('<tr><td colspan="5" class="px-5 py-14 text-center text-sm font-semibold text-rose-500">Backend unavailable. Start FastAPI and refresh.</td></tr>'); showToast('Could not connect to the LeadSense API.'); }
             } finally { $('refresh-button').classList.remove('loading'); }
         }
 

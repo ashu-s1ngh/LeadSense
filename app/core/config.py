@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     SCHEDULER_ENABLED: bool = True
     # The floor protects the GitHub search quota from a mistyped value.
     SYNC_INTERVAL_MINUTES: int = Field(default=60, ge=5)
+    # Largest request body the API accepts, in bytes. The floor keeps every valid lead accepted
+    # when the value is mistyped: the fullest one is about 22 KB in its longest JSON spelling.
+    MAX_BODY_BYTES: int = Field(default=65_536, ge=32_768)
     # Browser origins that may call the API; comma-separated in the environment.
     # Port 5500 is where the dashboard is served, port 8000 is the API itself.
     CORS_ORIGINS: Annotated[list[str], NoDecode] = [

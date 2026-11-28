@@ -4,6 +4,116 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-28, session 7, third pass: S16 split and S16a (declared body size limit), Q25 (stat numbers count up)
+
+**Asked:** "okay continue the same way".
+
+**Arrangement:** the same two agents, resumed with a message each (`backend`, `frontend`); no new agent was started. Files divided as before, with app code added for the backend this time: `app/main.py`, `app/core/config.py`, `tests/test_security.py`, `tests/conftest.py` and one table row in `README.md`; the frontend kept `frontend/index.html` and `tests/test_dashboard.py`. Docs written here afterwards.
+
+**Picking the items**
+- Backend: S7f and S7c still wait for the owner. Next is S16, which its own text and the header mark as "split when started". Split here before the agent began, so that it got one slice and knew what was not its job:
+  - S16a: a size the client declares above the limit gets 413, before the body is read. Given to the agent.
+  - S16b: bodies without a usable `Content-Length` (chunked, or not a number): count what really arrives.
+  - S16c: the optional nesting depth limit.
+  - S16d was not in my split; it came out of the agent's report (the server still drains the refused body).
+- Frontend: Q25, the next motion item.
+
+**Backend: S16a**
+- The part I expected to cost most was not the middleware but the existing tests: three of them send bodies above 64 KB on purpose. The brief said so in advance and forbade the easy way out (a huge limit pinned in `conftest.py`), because a suite that runs with a limit the real app does not have proves nothing about the real app. Outcome per test: one body shrunk to 60 KB with its point intact; one test raises the limit for itself, labelled, because what it proves (the parser's own 400) cannot be reached at the default any more; one renamed and given a small broken body, its 2 MB case having become the new 413 test.
+- Where the check sits. Three layers now: origin check (outermost), CORS, size check (innermost). The agent's reasoning, which I agree with: the two outer layers never read the body, so running them first costs nothing, and it keeps two answers right. A foreign site's oversized write gets the same 403 as any other foreign write (no hint about limits), and the owner's own dashboard can read the 413, because the CORS headers are added to it on the way out. Both other positions were tried as mutations and each fails a test.
+- A detail worth keeping: the length is compared as text (leading zeros dropped, then length, then digits). `int("9" * 5000)` raises in Python (it refuses to convert more than 4,300 digits), and that would have been a 500 from a header. Compared as text, a 5,000-digit length is simply too large.
+- Proof that the body is not read: a status code cannot show that, and the test client hands the body over whether asked or not. The test therefore calls the app as a bare ASGI function with a `receive` that records being called. Above the limit: never called. At the limit: called. The mutation "check after the body read" fails only this test, which is the reason the test exists.
+- Floor of the setting, 32,768: not a round guess. The fullest lead the field rules allow is about 22 KB when every character is written as two `\uXXXX`; a test builds it and posts it at the floor.
+- 8 tests (23 cases), 11 mutation checks on copies, all caught.
+- What S16a does not do, in plain words: it believes the number the client states. A chunked body, or no stated length, is not limited yet (S16b).
+- For later, from the report: after a 413 uvicorn goes on receiving and throwing away the rest of the body (read in its source, not run). `Connection: close` would stop that. New item S16d, to be confirmed before anything is changed.
+
+**Frontend: Q25**
+- The item said "skip when `prefers-reduced-motion: reduce` matches". The agent turned the question round: count only when `no-preference` matches. The difference shows in a browser that cannot answer (no `matchMedia`, or an unknown feature): asking for `reduce` gets "no", so it would animate; asking for `no-preference` gets "no", so it stays still. Static stays the default, as in the CSS.
+- One budget. The script could have had `const DURATION = 400`. Then the tokens in the `<style>` block and the numbers in the script drift apart the first time someone tunes one. The script reads `--motion-slow` and `--motion-ease-enter` from the page and evaluates the curve itself. That is ten lines of maths in a dashboard page, which I weighed against the alternative and accepted: the Node check changes a token and sees the count follow.
+- The final value. Browsers stop animation frames in a hidden tab, so a count that finishes "on the last frame" can leave 37 on a card whose value is 52 until the user comes back. `finish` is reached by the last frame or by a timer of the same length, whichever is first, and it is the only place the final text is written.
+- Two loads close together: each card has one counter record; a new value stops the running frame and timer and starts from the number on screen.
+- The average is counted in tenths through the same formatter that writes the end value, so it is ready for the 0 to 5 scale (B5).
+- 3 pytest text checks (red first), a Node run with 37 checks (the old page fails 14), 20 mutation checks.
+- Not solved, sent to Q15: whether the font has tabular figures at all, and whether numbers counting from zero next to a shimmering skeleton is too much on first load.
+
+**Checked here before accepting**
+- Both diffs read in full, app code line by line. Scope held: the agents changed `app/main.py`, `app/core/config.py`, `README.md` (one row), `tests/conftest.py` (one line), `tests/test_security.py`, `frontend/index.html`, `tests/test_dashboard.py`. No docs, nothing staged.
+- `.venv/bin/python -m pytest`: **168 passed** in 0.44 s (142 + 23 backend + 3 frontend); also with `-X dev -W error`.
+- `node .venv/tmp/dash/run_q24.js` and `run_q25.js`: all checks pass. No inline `style` attribute in the page.
+- One small thing seen in the count-up and left: the fallback timer starts a few milliseconds before the first frame's clock, so the count can end one frame early; with ease-out that last step is almost nothing.
+
+**Not checked:** a running server (the 413 against a real client, a chunked body), and how the count-up looks. Both are on Q15.
+
+**State:** S16a and Q25 ticked; S16b, S16c, S16d new; two notes on Q15. Counts 31 done, 80 open. 168 tests pass. Everything uncommitted on top of `4f036ca`. Docs script: `.venv/tmp/docs_s16a_q25.py`.
+
+---
+
+## 2026-11-28, session 7, second pass: S37b (lone surrogate pinned with a test) and Q24 (loading skeleton)
+
+**Asked:** "okay continue, make two agents, one for backend logic and all, and one for frontend and design and such, both should handle only one task each from the check list nothing more, if the task gets too long split it into smaller ones and add into todo and we will do them later".
+
+**Arrangement**
+- Two agents, named `backend` and `frontend`, started once, in the background, in this folder. No agents existed in this conversation (the two of session 6 belonged to the `leadsense-try` conversation), so these two are the pair for this checkout and will be reused for later rounds, not replaced.
+- Files divided before they started: backend may edit `tests/test_security.py` only; frontend `frontend/index.html` and `tests/test_dashboard.py` only. Neither edits the three docs or runs a Git command that writes. Each was told that failures in the other's test file are the other's half-done work.
+- Both got the owner's rules in the brief: stay inside the repo, `TMPDIR=$PWD/.venv/tmp`, scratch under `.venv/tmp/`, no installs, no network, short command output, probes as pytest files.
+- The docs were written here afterwards from the two reports, after each diff had been read and the checks re-run.
+
+**Picking the items**
+- Backend: S7f waits for decision D8 and S7c for a choice, so the first item that waits for nobody: S37b, one regression test.
+- Frontend: Q24, the next motion item. It looked like the larger of the two, so the brief said: do the smallest complete part and report the rest as proposed items.
+
+**Backend: S37b**
+- The item asked for five places where a lone surrogate (`\ud800`, half of a two-part character) can sit in a lead. The brief added one instruction: run each case before asserting anything, and if one still gives a 500, leave it out and report it, do not touch app code.
+- My doubt was the unknown-key case. S36b records that unknown key names come back in `loc`, and a surrogate cannot be written into a UTF-8 answer, so that looked like a 500 waiting to be found. It was not: the answer is 422 `string_unicode` at `["body"]`. A key that is not valid text fails the whole body before the unknown-field rule looks at it, so the name never gets into the answer.
+- Result: `test_lone_surrogate_is_refused_not_a_crash`, five cases, all 422 `string_unicode` with the fixed message `Invalid value`, nothing stored. 22 lines added to one file.
+- Mutation check on a copy of the repo under `.venv/tmp/mut/s37b/` (a mutation in place would have broken the frontend agent's suite runs): handler line removed, all five fail with `UnicodeEncodeError` from Starlette's response writer. I ran it again myself: 5 failed.
+- Also probed: the other half (`\udc00`), a surrogate in the middle of a title and in `source` behave the same; a complete emoji pair is accepted and stored.
+
+**Frontend: Q24**
+- Decision 1, where the placeholders live. In the markup they would show a few milliseconds earlier, but a script that failed to load would leave eight shimmering rows and `aria-busy="true"` for good. Built by the script (`showSkeleton()` at the start of the first load), the failure case is the empty table we had before. Chosen: script.
+- Decision 2, how they leave. Rather than remember to remove them in each branch, every real write to the table body now goes through one function, `setRows(html)`, which also clears `aria-busy`. Lead rows, the no-match row and the error row all use it. "Forgot to clear the skeleton in one branch" can no longer be written without also bypassing `setRows`, and a test counts the writers of the body (exactly two).
+- Decision 3, reduced motion. The bars pulse their opacity by default (the existing `sync-pulse`); only inside the opt-in block does a gradient sweep across them (`transform`). Same policy as the sync icon in Q22: keep the signal, drop the movement.
+- Decision 4, the overlap noted on the item (rows fading in while the section is still fading up). Simplest answer taken: the first rows replace the placeholders without the row entrance; refresh, sync and paging keep it. This changes what Q23 did on first load, so Q23 carries a note and the owner can reverse it.
+- A case nobody had listed: typing in the search box during the first load called `renderTable`, which would have swapped the placeholders for "No matching opportunities" before any lead had arrived. `renderTable` now returns while the skeleton is up.
+- Checks: 4 pytest text checks (red first), a Node run of the real page script with 21 checks (the old page fails 6), 14 mutation checks with the page compared byte for byte afterwards.
+- Split off instead of done: Q30 (the footer says "No opportunities yet" under the skeleton) and Q31 (nothing is announced to screen readers). A third point, layout shift when rows of other heights arrive, needs a browser and went onto Q15.
+
+**Checked here before accepting**
+- Both diffs read in full. Scope held: three files changed by the agents (`tests/test_security.py`, `frontend/index.html`, `tests/test_dashboard.py`), no app code, no docs, nothing staged.
+- `.venv/bin/python -m pytest`: **142 passed** in 0.43 s (133 + 5 + 4); also with `-X dev -W error`.
+- `node .venv/tmp/dash/run_q24.js`: all checks pass. No inline `style` attribute in the page.
+- One thing looked at and left: if a sync's silent reload succeeds while the first load is still pending and the first load then fails, the error row replaces good rows. That was already so before Q24 (the first load always shows its error), and it needs a sync click within the first request; noted here, no item.
+
+**Not checked:** how the skeleton looks. Nobody has opened the page in a browser (Q15).
+
+**State:** S37b and Q24 ticked; Q30 and Q31 new; notes on Q23, Q15 and S36b. Counts 29 done, 79 open. 142 tests pass. Everything uncommitted on top of `4f036ca`. Docs script: `.venv/tmp/docs_s37b_q24.py`.
+
+---
+
+## 2026-11-28, session 7 (checkout `leadsense-edit`): setup and read-only survey
+
+**Asked:** the four standing rules again (offline mocked tests with `.venv` and `TMPDIR` inside the repo; the three docs kept current; one small step per turn; next steps in their own closing section). Then: read the dependency files, build `.venv`, install the dependencies with `pytest`, read the three docs, inspect the code, change no source file, and end the reply with three next steps.
+
+**Where this checkout stands:** commit `4f036ca` ("Sync LeadSense updates from leadsense-try"), tree clean. It carries everything session 6 left uncommitted in `leadsense-try`. `git diff --stat 8757fbe HEAD` lists eight files: the three docs, `app/main.py` (S36), `app/schemas/lead.py` (S7e), `frontend/index.html` (S24, Q22, Q23), `tests/test_security.py` and the new `tests/test_dashboard.py`. Those are exactly the files the session 6 entries name, so nothing is waiting in another folder and nothing came along that the journal does not explain. Every "uncommitted" in the session 6 entries below is committed in `4f036ca`.
+
+**Setup**
+- Dependency files: `requirements.txt` (UTF-16 LE with CRLF, 70 pins, read through `iconv`; `aiohttp==3.14.4`), `requirements-dev.txt` (UTF-8: the runtime file plus `pytest==9.2.0` and `httpx2==2.16.2`). No `pyproject.toml`, `setup.py` or `setup.cfg`.
+- `python3 -m venv .venv`, then `pip install -r requirements-dev.txt` with `TMPDIR=$PWD/.venv/tmp`, `PIP_CONFIG_FILE=/dev/null` and `PIP_NO_CACHE_DIR=1` (no cache or temporary file outside the repo). Run in the background on Python 3.15.2; log in `.venv/tmp/pip-install.log`, exit 0.
+- `.venv/bin/python -m pytest`: **133 passed in 0.36 s**, no warnings. Same number as the docs name. The four test files hold 69 test functions (12 dashboard, 40 security, 10 smoke, 7 sync); the rest of the 133 are parametrised cases.
+
+**Survey (read only)**
+- Every file under `app/` was read again (427 lines; 401 in session 6's first pass, the difference is S7e and S36). It matches the docs: the three URL validators in `app/schemas/lead.py` in the order scheme, credentials, length; `extra="forbid"`; `hide_input_in_validation_errors` with the 15 names of `PLAIN_ERROR_TYPES` in `app/main.py`; `app/services/leads.py` as the single writer for the route and the job.
+- `frontend/index.html` (402 lines) holds `safeUrl()`, the `--motion-*` tokens and the `row-enter` class, as S24, Q22 and Q23 describe.
+- Ticks counted in the checklist: 27 done, 79 open, as its header says.
+- Still as the open items describe: `/health` answers a fixed `not_connected` (B9); the job uses `print` and the fixed keyword `fastapi` (B10); `created_at` has a default computed once at import (B3); `POST /leads/` stores no score (B6) and the score is a sum (B5); the GitHub client has no timeout or headers (S4); `leads` is imported twice in `app/main.py` (B11); `.gitignore` has no `.ink/` line, the Ink worktrees are hidden only by `.git/info/exclude` (B11).
+
+**Order found in the checklist:** unchanged. S7f waits for decision D8 (may a lead URL point at `localhost`, an IP address or a private network) and S7c for a choice between its two options. The first item that waits for nobody is S37b (one regression test, `tests/test_security.py` only), then S16 (marked "split when started"). Next motion item: Q24. Nothing was started.
+
+**State:** no source file changed. Edited: this entry, the header lines of the other two docs, one lesson in the walkthrough (script `.venv/tmp/docs_s7.py`). 133 tests pass. Docs edits uncommitted on top of `4f036ca`.
+
+---
+
 ## 2026-11-28, session 6, fourth pass: S37 (deep JSON bodies: already fixed, now pinned) and Q23 (lead rows appear in a stagger)
 
 **Asked:** "continue". Same arrangement: the two existing agents, one item each, docs written here afterwards.

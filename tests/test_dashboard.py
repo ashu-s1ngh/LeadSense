@@ -2,6 +2,8 @@
 
 S24: only http(s) links (behaviour was checked in Node). Q22: motion rules of the page's own <style> block.
 Q23: lead rows get their entrance class only on renders that bring fresh rows.
+Q24: placeholder rows during the first load only (behaviour was checked in Node).
+Q25: stat numbers count up in script, opt-in, with the duration and curve read from the CSS tokens (behaviour was checked in Node).
 """
 import re
 from pathlib import Path
@@ -130,3 +132,76 @@ def test_row_entrance_is_switched_on_per_render_only():
     assert SCRIPT.count("row-enter") == 1 and "${enter ? ' row-enter' : ''}" in SCRIPT
     assert "row-enter" not in PAGE[PAGE.index("<body"):PAGE.rindex("<script>")]
     assert not re.search(r"addEventListener\([^)]*,\s*(applyFilters|renderTable)\)", SCRIPT)
+
+
+# Q24: loading skeleton
+
+def test_skeleton_shimmer_is_opt_in_and_reduced_motion_still_pulses():
+    assert set(re.findall(r"([\w-]+)\s*:", KEYFRAMES["skeleton-sweep"])) == {"transform"}
+    sweep = [media for media, _, _, value in declarations("animation") if "skeleton-sweep" in value]
+    assert sweep and all(OPT_IN in media for media in sweep)
+    assert all(OPT_IN in media for media, selector, _ in RULES if selector.startswith(".skeleton") and "::" in selector)
+    still = [value for media, selector, _, value in declarations("animation") if selector == ".skeleton-bar" and not media]
+    assert len(still) == 1 and "sync-pulse" in still[0] and "infinite" in still[0]
+    assert set(re.findall(r"([\w-]+)\s*:", KEYFRAMES["sync-pulse"])) == {"opacity"}
+
+
+def test_skeleton_is_one_page_of_rows_built_by_the_script():
+    row = re.search(r"const SKELETON_ROW = '(.*)';", SCRIPT).group(1)
+    assert row.count("<tr") == 1 and row.count("<td") == PAGE.count("<th ") == 5
+    assert 'aria-hidden="true"' in row and "skeleton-bar" in row
+    assert "SKELETON_ROW.repeat(ROWS_PER_PAGE)" in SCRIPT
+    assert "skeleton" not in PAGE[PAGE.index("<body"):PAGE.rindex("<script>")]
+
+
+def test_placeholders_and_busy_state_leave_with_any_row_write():
+    writers = re.findall(r"(?:body|\$\('leads-table-body'\))\.innerHTML\s*=\s*([^;]*);", SCRIPT)
+    assert sorted(writers) == ["SKELETON_ROW.repeat(ROWS_PER_PAGE)", "html"]
+    set_rows = re.search(r"function setRows\(html\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    assert "body.innerHTML = html;" in set_rows and "body.removeAttribute('aria-busy');" in set_rows
+    assert SCRIPT.count("setAttribute('aria-busy', 'true')") == 1 and "aria-busy" not in PAGE[:PAGE.rindex("<script>")]
+
+
+def test_skeleton_is_for_the_first_load_only_and_every_way_out_removes_it():
+    load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
+    assert SCRIPT.count("showSkeleton()") == 2 and re.search(r"try \{\s*if \(first\) showSkeleton\(\);", load)
+    assert "const first = firstLoad;" in load and SCRIPT.count("firstLoad = false;") == 1
+    # Success: the answer releases the placeholders, and the first rows swap in without the row entrance.
+    assert re.search(r"skeletonShown = false;\n(\s*//.*\n)?\s*applyFilters\(!first\);", load)
+    # Failure: the error row replaces them even on a silent load. Meanwhile a filter change leaves them alone.
+    assert "if (showError || first) { setRows('<tr>" in load
+    assert re.search(r"function renderTable\(enter = false\) \{\s*if \(skeletonShown\) return;", SCRIPT)
+
+
+# Q25: stat count-up
+
+def test_stat_numbers_use_tabular_figures_and_go_through_the_counter():
+    for stat in ("total-leads", "high-score", "average-score", "source-count"):
+        assert re.search(rf'<p id="{stat}" class="[^"]*\btabular-nums\b', PAGE), stat
+        assert SCRIPT.count(f"countTo('{stat}', ") == 1 and f"$('{stat}').textContent" not in SCRIPT
+    assert "$('top-stack').textContent = " in SCRIPT and "countTo('average-score', average, (number) => number.toFixed(1));" in SCRIPT
+
+
+def test_count_up_is_opt_in_and_takes_its_budget_from_the_css_tokens():
+    probe = SCRIPT[SCRIPT.index("function countMotion("):SCRIPT.index("function countTo(")]
+    assert "document.visibilityState !== 'visible'" in probe and "matchMedia('(prefers-reduced-motion: no-preference)').matches" in probe
+    root = next(body for _, selector, body in RULES if selector == ":root")
+    used = set(re.findall(r"getPropertyValue\('(--motion-[\w-]+)'\)", SCRIPT))
+    assert used == {"--motion-slow", "--motion-ease-enter"} <= set(re.findall(r"(--motion-[\w-]+)\s*:", root))
+    # No second set of numbers: the token's time and any curve literal stay out of the script.
+    code = SCRIPT[SCRIPT.index("function countMotion("):SCRIPT.index("function renderStats(")]
+    assert re.search(r"--motion-slow:\s*(\d+)ms", root).group(1) not in code and not re.search(r"cubic-bezier\(\s*[\d.]", SCRIPT)
+    assert "time[1] * (time[2] ? 1 : 1000)" in probe and "Math.min(1, Math.max(0, curve(y1, y2, " in probe
+
+
+def test_count_up_ends_on_the_real_value_without_waiting_for_a_frame_and_runs_one_loop():
+    count = SCRIPT[SCRIPT.index("function countTo("):SCRIPT.index("function renderStats(")]
+    assert "setTimeout(finish, motion.duration)" in count and "catch { finish(); }" in count
+    assert "if (text === counter.text) return;" in count
+    stop = re.search(r"const stop = \(\) => \{(.*?)\};\n", count).group(1)
+    assert "cancelAnimationFrame(counter.frame)" in stop and "clearTimeout(counter.timer)" in stop
+    assert re.search(r"const finish = \(\) => \{ stop\(\); .*element\.textContent = text; \};", count) and re.search(r"\n\s*stop\(\);\n", count)
+    assert count.count("requestAnimationFrame(step)") == 2 and count.count(".textContent = ") == 2
+    # A count starts from the number on screen, ends through finish, and formats every frame like the end.
+    assert "const from = counter.shown;" in count and "if (!motion || from === value) return finish();" in count
+    assert "if (progress >= 1) return finish();" in count and "element.textContent = format(counter.shown);" in count

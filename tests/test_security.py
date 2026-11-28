@@ -353,7 +353,7 @@ AS_JSON = {"Content-Type": "application/json"}
 
 
 @pytest.mark.parametrize("path, sent, error", [
-    ("/leads/", {"json": {**LEAD, "title": "SENT" * 25_000}}, ("string_too_long", ["body", "title"], "String should have at most 255 characters")),
+    ("/leads/", {"json": {**LEAD, "title": "SENT" * 15_000}}, ("string_too_long", ["body", "title"], "String should have at most 255 characters")),
     ("/leads/", {"json": {**LEAD, "url": "https://user:secret@example.com/x"}}, ("url_has_credentials", ["body", "url"], "URL should not contain a user name or password")),
     ("/leads/", {"json": {**LEAD, "url": "SENT not a url"}}, ("url_parsing", ["body", "url"], "Input should be a valid URL, relative URL without a base")),
     ("/leads/", {"json": {**LEAD, "tech_stack": ["SENT"] * 21}}, ("too_long", ["body", "tech_stack"], "List should have at most 20 items after validation, not 21")),
@@ -398,15 +398,124 @@ def test_deeply_nested_body_is_refused_not_a_crash(client, depth, key, error):
     assert (listed.status_code, listed.json()) == (200, [])
 
 
-def test_body_too_deep_for_the_json_parser_gets_a_fixed_400(client):
+def test_body_too_deep_for_the_json_parser_gets_a_fixed_400(client, monkeypatch):
     # The parser stops when the stack is full (about 131,000 levels on 16 MB); FastAPI answers for it.
+    # Out of reach since S16a: this 2 MB body gets 413, and the 32,000 levels that fit in 64 KB are parsed.
+    # The limit is raised for this test alone, to keep the proof for a server that is set to accept more.
+    monkeypatch.setattr(settings, "MAX_BODY_BYTES", 4_000_000)
     response = client.post("/leads/", content=nested(1_000_000), headers=AS_JSON)
     assert (response.status_code, response.json()) == (400, {"detail": "There was an error parsing the body"})
     listed = client.get("/leads/")
     assert (listed.status_code, listed.json()) == (200, [])
 
 
-def test_deep_body_is_not_parsed_where_no_body_is_expected(client, fake_github):
+def test_body_is_not_parsed_where_no_body_is_expected(client, fake_github):
+    # Parsed, this body would be a 422. (It was a 2 MB nested one until S16a, which now answers that with 413.)
     fake_github()
-    assert client.post("/leads/sync", content=nested(1_000_000), headers=AS_JSON).status_code == 200
-    assert client.request("GET", "/leads/", content=nested(1_000_000), headers=AS_JSON).status_code == 200
+    assert client.post("/leads/sync", content="{oops", headers=AS_JSON).status_code == 200
+    assert client.request("GET", "/leads/", content="{oops", headers=AS_JSON).status_code == 200
+
+
+# S37b: half of a UTF-16 pair (a lone surrogate) is refused like any other wrong value.
+# It was a 500 while the 422 answer repeated the input: the half cannot be written as UTF-8.
+# Sent as bytes, because the test client cannot write it either. An unknown key is not named in `loc`.
+def lone_surrogate(**fields):
+    return json.dumps({**LEAD, **fields}).replace("HALF", "\\ud800").encode()
+
+
+@pytest.mark.parametrize("fields, loc", [
+    ({"title": "HALF"}, ["body", "title"]),
+    ({"author": "HALF"}, ["body", "author"]),
+    ({"tech_stack": ["python", "HALF"]}, ["body", "tech_stack", 1]),
+    ({"url": "https://example.com/HALF"}, ["body", "url"]),
+    ({"HALF": 1}, ["body"]),
+])
+def test_lone_surrogate_is_refused_not_a_crash(client, fields, loc):
+    response = client.post("/leads/", content=lone_surrogate(**fields), headers=AS_JSON)
+    assert response.status_code == 422
+    assert response.json() == {"detail": [{"type": "string_unicode", "loc": loc, "msg": "Invalid value"}]}
+    listed = client.get("/leads/")
+    assert (listed.status_code, listed.json()) == (200, [])
+
+
+# S16a: a request that declares a body above MAX_BODY_BYTES gets a fixed 413 before the body is read
+LIMIT = 65_536
+TOO_LARGE = {"detail": "Request body too large"}
+
+
+def padded(size):
+    """A valid lead of exactly `size` bytes: JSON allows spaces after the value."""
+    return json.dumps(LEAD).ljust(size)
+
+
+@pytest.mark.parametrize("method, path", [("POST", "/leads/"), ("POST", "/leads/sync"), ("GET", "/leads/"), ("PUT", "/no-such-path")])
+def test_oversized_body_is_refused_on_every_route(client, fake_github, method, path):
+    github = fake_github()
+    response = client.request(method, path, content=padded(LIMIT + 1), headers=AS_JSON)
+    assert (response.status_code, response.json()) == (413, TOO_LARGE)
+    assert len(response.content) < 100
+    assert github.calls == []
+    assert client.get("/leads/").json() == []
+
+
+def test_body_limit_is_exact(client):
+    assert client.post("/leads/", content=padded(LIMIT), headers=AS_JSON).status_code == 200
+    assert client.post("/leads/", content=padded(LIMIT + 1), headers=AS_JSON).status_code == 413
+    assert len(client.get("/leads/").json()) == 1
+
+
+@pytest.mark.parametrize("declared, status, body_asked_for", [(LIMIT + 1, 413, False), (LIMIT, 422, True)])
+def test_oversized_body_is_never_read(client, declared, status, body_asked_for):
+    # Straight to the app, with only a declared length: the test client would hand the body over unasked.
+    asked, sent = [], []
+
+    async def receive():
+        asked.append("body")
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "http",
+        "path": "/leads/", "raw_path": b"/leads/", "query_string": b"", "root_path": "",
+        "headers": [(b"content-type", b"application/json"), (b"content-length", str(declared).encode())],
+        "client": ("127.0.0.1", 50_000), "server": ("127.0.0.1", 8000),
+    }
+    asyncio.run(app(scope, receive, send))
+    assert (sent[0]["status"], bool(asked)) == (status, body_asked_for)
+
+
+def test_oversized_body_keeps_the_origin_rules(client):
+    # Another site's write still gets its 403, and the dashboard's browser may read the 413.
+    assert client.post("/leads/", content=padded(LIMIT + 1), headers={**AS_JSON, "Origin": EVIL}).status_code == 403
+    allowed = client.post("/leads/", content=padded(LIMIT + 1), headers={**AS_JSON, "Origin": ALLOWED})
+    assert (allowed.status_code, allowed.headers["access-control-allow-origin"]) == (413, ALLOWED)
+
+
+@pytest.mark.parametrize("declared, status", [
+    ("0065537", 413), ("9" * 5_000, 413), ("0065536", 200),
+    # Not a plain number: not judged here, and never a crash. Counting the bytes that really arrive is S16b.
+    ("abc", 200), ("-1", 200), ("+65537", 200), ("65537, 65537", 200), ("", 200),
+])
+def test_declared_length_is_judged_only_when_it_is_a_plain_number(client, declared, status):
+    assert client.post("/leads/", content=json.dumps(LEAD), headers={**AS_JSON, "Content-Length": declared}).status_code == status
+
+
+def test_body_limit_defaults_to_64_kb(defaults):
+    assert defaults.MAX_BODY_BYTES == settings.MAX_BODY_BYTES == LIMIT
+
+
+@pytest.mark.parametrize("size", ["0", "-1", "64", "32767", "64KB"])
+def test_body_limit_has_a_floor(size):
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, MAX_BODY_BYTES=size)
+
+
+def test_body_limit_floor_still_fits_the_fullest_lead(client, monkeypatch):
+    floor = Settings.model_fields["MAX_BODY_BYTES"].metadata[0].ge
+    monkeypatch.setattr(settings, "MAX_BODY_BYTES", floor)
+    fullest = {"title": "😀" * 255, "source": "😀" * 255, "author": "😀" * 255, "tech_stack": ["😀" * 50] * 20, "url": "https://example.com/".ljust(255, "a")}
+    body = json.dumps(fullest)  # the longest spelling: every character as two `\uXXXX`
+    assert 20_000 < len(body) < floor
+    assert client.post("/leads/", content=body, headers=AS_JSON).status_code == 200
