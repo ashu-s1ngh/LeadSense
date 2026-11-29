@@ -460,7 +460,7 @@
             $('top-stack-count').textContent = top ? `${top[1]} lead${top[1] === 1 ? '' : 's'}` : 'No data';
         }
 
-        // The table body has two writers only. Every real write goes through setRows, so the placeholders and the busy state always leave together.
+        // The table body has two writers only. Every real change goes through setRows, so the placeholders and the busy state always leave together.
         function setRows(html) {
             const body = $('leads-table-body');
             body.innerHTML = html;

@@ -4,6 +4,196 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-29, session 16, eighth pass: wrap-up of the session
+
+**Asked:** "All right start wrapping up the chat. If there are any promises left hanging by you that you say that you do but you do not do, then just fulfill them. We don't want anything to be left hanging around. Also keep your response to only one line."
+
+**Promises:** none open. Every round that was started is finished, checked and in the docs. The lists under "Next tasks (info)" are information, not promises (the owner's rule), and nothing of them was started.
+
+**Final check:** 793 tests pass (619 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`. Nothing runs: no routine on the account, no background task or monitor in this conversation, both agents idle, no mutation copy left, no stray file in `frontend/`, `app/` or `tests/`.
+
+**What the session did** (it began with 789 tests, 113 done, 92 open; it ends with 793 tests, 121 done, 93 open):
+
+| Pass | Asked | Done |
+|---|---|---|
+| 1 | the rules from `PREFERENCES.md`; setup | `.venv`, 789 pass; all of session 15 found in Git at `65858d1` |
+| 2 | S17d, Q71 | the two agents created; both done; Q72, Q73 new |
+| 3 | S11f, Q72 | both done; S11l, Q74, Q75 new |
+| 4 | S11l, Q73 | both done (the backend agent stopped once and was sent on with a new decision); S11m new |
+| 5 | S11m, Q74 | both done; S11n, Q76, Q77 new |
+| 6 | run the tests; one-line replies | 793 pass; the rule written into `PREFERENCES.md` |
+| 7 | close background work | nothing to close |
+
+**What changed for a user:** nothing. All eight items are tests; the page changed in one comment. What changed for whoever works on the code: an import added to `app/services/automation.py`, and a comment in the page's scripts that says "write" or one of the forbidden names, now fail a test until the test is changed openly.
+
+**Rules given or changed in the session**, in `PREFERENCES.md`: replies are one line (section 4). One item per agent per round stayed as it was.
+
+**Uncommitted, on top of `65858d1`** (7 paths, no new file; no commit was made, commits are the owner's): `frontend/index.html` (one comment), `tests/test_security.py`, `tests/test_dashboard.py`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`, `PREFERENCES.md`. Scratch under `.venv/tmp/` (docs scripts `docs_s16_p1..p8.py`, mutation runners `mut/run_s16a..d.py`) is not in Git and does not travel to another checkout.
+
+**Docs against the code:** the checklist's and the walkthrough's counts and commands agree with the run (121 done and 93 open counted from the file; 793 tests); every setting of `app/core/config.py` is named in the walkthrough. Known gap, as session 15 left it and not closed in a wrap-up: `README.md` has no row for `API_DOCS_ENABLED` (S17c, the main session's, nothing holds it). Seen in the same check and written here only: `README.md` does not name `PROJECT_NAME` either; the README was not touched in this session.
+
+**New in the session, open:** S11n, Q75, Q76, Q77; notes on Q64 and Q70.
+
+**Next, for whoever goes on** (information, not a promise): backend S11n, then S11i, S11g, S11k, Q46, 1.4; frontend Q75, then Q77, Q76, S11h (after S11g), Q68, Q69, S11j, Q70, Q64, Q49, Q53; the main session S17c, the lookup for Q66, then S10g and the lookup for S10e. One item per agent per round; check each item's size before it goes out.
+
+**Waiting for the owner, as before:** S39 (D7), S7f (D8), S7c, S13 (D3), Q13, S12 (D2); and the commit of this session's 7 paths.
+
+---
+
+## 2026-11-29, session 16, seventh pass: background work checked, asked by the owner
+
+**Asked:** "Okay if there is any background task automation or scheduled cron job or whatever that might be running in the background or just sitting idly, then just stop it or delete it. We don't want anything in the background. Also keep your response to only one-liners."
+
+**Found:** nothing to stop or delete. The account has no routine; this conversation has no background task and no monitor; the two agents, `backend` and `frontend`, are finished with their last items, hold no task and run nothing; no mutation copy is left under `.venv/tmp/mut/`, only the four runner scripts. Two processes seen on the machine are not this project's and were left alone: a `pytest` whose working folder is under `alfred-v2-dev`, and a `node` job in a temporary folder of the system.
+
+**State:** 793 tests pass (run in the sixth pass; no file but this journal changed since). The same seven paths are uncommitted on `65858d1`. One-line replies, said again, are already in `PREFERENCES.md` section 4.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11n; frontend Q75; the main session S17c.
+
+---
+
+## 2026-11-29, session 16, sixth pass: the tests run once more, asked by the owner; replies are one-liners from now on
+
+**Asked:** "All right let's just run the tests for now. Keep your responses to only one-liners."
+
+**Result:** 793 pass (619 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`. No code, test or page file changed in this pass.
+
+**Rule given:** replies are one line from now on. Written into `PREFERENCES.md` (section 4) in this turn, with the reading: the result first, and the cards, bullets and the list of next tasks stay in the journal and the checklist. The agents got no task and are idle; nothing runs in the background.
+
+**Uncommitted, on top of `65858d1`, as before:** `frontend/index.html` (one comment), `tests/test_security.py`, `tests/test_dashboard.py` and the four docs.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11n; frontend Q75; the main session S17c.
+
+---
+
+## 2026-11-29, session 16, fifth pass: S11m (the job's module imports only its five) and Q74 (the page's script does not name `execCommand`)
+
+**Asked:** "S11M to backend and Q74 to frontend."
+
+**Size, before the briefs:** both items stayed whole, and both decisions were written on the items first.
+- S11m: the item said to hold that the job's module says none of three words. A helper under another name on another module would pass that, so the decision changed: the test holds the module's import statements, read with `ast` wherever they stand. Every way of giving the job a limit of its own that was found so far needs an import. The owner was told.
+- Q74: one name into `ASKS`; `designMode` and `contentEditable` stay out, since alone they write nothing.
+
+**S11m, backend agent.** One new test, `test_job_module_imports_only_these_five_wherever_an_import_stands`. Nothing in `app/` changed.
+- My mutations, each on a fresh copy, each failing the new test alone: the cooldown from the environment; the object kept on the route's module, imported inside the job; a name added to one of the five lines. The agent ran two more that fail.
+- Survivors of the expected kind, written on the item, no item made: a module reached without an import statement (`__import__`, `logging.time`, an import inside a string given to `exec`, an imported function's `__globals__`).
+- One survivor of a new kind, confirmed by me (793 pass): a `Cooldown` kept on something the job already imports. It is the new item S11n: the app builds one `Cooldown`, the route's.
+
+**Q74, frontend agent.** `execCommand` joined Q72's line in `ASKS`. The page did not change.
+- My mutations, each on a fresh copy, each failing Q52a's test alone: the `execCommand('insertHTML', ...)` line and `document['execCommand'](...)`.
+- Survivors, five confirmed by me (793 pass each), written down as two new items: Q76 (newer names that ask the network or leave the page: `fetchLater`, `WebSocketStream`, `RTCPeerConnection`, `WebTransport`, `navigation`, `customElements`) and Q77 (a style value set by the script; the script sets no style by itself today). What a browser does with these names is from the agent's memory and was not run; the items say so.
+
+**Result:** 793 tests pass (619 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`. One of the plain runs took 14 seconds instead of 3 while another project's tests ran on the machine; no single test came near the 10 seconds that end a run. Counts: 121 done, 93 open (34 security, 1 harness, 11 bugs, 41 quality, 6 features).
+
+**Docs:** checklist (two items ticked with their Done blocks, S11m's title changed with its decision, S11n, Q76 and Q77 added, counts, order and command lines), walkthrough (file map, section 7, section 8, one lesson), this entry. `PREFERENCES.md` did not change: no rule was given.
+
+**Uncommitted, on top of `65858d1`:** `frontend/index.html` (one comment, from the fourth pass), `tests/test_security.py`, `tests/test_dashboard.py` and the four docs. No commit was made. Nothing runs in the background; both agents are idle; the mutation copies are deleted.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11n; frontend Q75; the main session S17c.
+
+---
+
+## 2026-11-29, session 16, fourth pass: S11l (the job has no cooldown of its own) and Q73 (the page's script does not name `write` at all)
+
+**Asked:** "S11L to backend and Q73 to frontend."
+
+**Size, before the briefs:** both items stayed whole, and both decisions were written on the items first.
+- S11l: I looked at what a module read anew imports. It takes its database session from `app.db.session` itself, not the one the tests' fixture puts in; so the decision gives the fresh job the fixture's session in its own globals.
+- Q73: the item's steps said to look for the word in `CODE`, the scripts without their comments. I read the pattern that cuts the comments: it also cuts whatever follows a ` //` inside a string, so one line could hide a call from it. The decision changed: the one comment of the page that says "write" is reworded, and the word is then forbidden in the scripts as they stand. The owner was told that Q73 therefore touches one comment of the page.
+
+**S11l, backend agent, in two steps.** The agent stopped before writing the test, as its brief asks: reading `app/services/automation.py` anew under the name `<run_path>` leaves a logger of that name behind for the rest of the run. It had probed a way round and named its cost. I decided to read the module under its own name, wrote that on the item, told the owner and sent the agent on.
+- The test: `test_job_read_anew_with_an_hour_in_the_cooldown_setting_still_runs_twice_in_a_row`. Nothing in `app/` changed.
+- My mutations, each on a fresh copy, each failing the new test alone: a cooldown of the job's own from the setting, claimed at the start, and claimed before the save. The agent ran four more that fail.
+- Two survivors, both confirmed by me (792 pass): the number read from the environment, and the object kept on another module. Both are the new item S11m: one text test that the job's module names nothing of the cooldown.
+
+**Q73, frontend agent.** One comment of the page reworded ("Every real change goes through setRows"), one part of `ASKS` widened from the call to the word. No code line of the page changed.
+- My mutations, each on a fresh copy, each failing Q52a's test alone: `document['write']`, `.write.call`, the tagged template, the line with `' //'` in front, the comment's old wording put back.
+- Survivors are all names the script does not spell out (pieces, an escape, `toLowerCase()`, `atob`): the known limit of a text test, written on the item, no new item.
+
+**Result:** 792 tests pass (618 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`. Counts: 119 done, 92 open (34 security, 1 harness, 11 bugs, 40 quality, 6 features).
+
+**Docs:** checklist (two items ticked with their Done blocks, the second decision on S11l, S11m added, counts, order and command lines), walkthrough (file map, section 7 with two sentences that had become false, section 8, one lesson), this entry. `PREFERENCES.md` did not change: no rule was given.
+
+**Uncommitted, on top of `65858d1`:** `frontend/index.html` (one comment), `tests/test_security.py`, `tests/test_dashboard.py` and the four docs. No commit was made. Nothing runs in the background; both agents are idle; the mutation copies are deleted.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11m; frontend Q74; the main session S17c.
+
+---
+
+## 2026-11-29, session 16, third pass: S11f (the scheduled job and the sync cooldown do not touch) and Q72 (no other writer of markup from a text)
+
+**Asked:** "S11F to backend and Q72 to frontend."
+
+**Size, before the briefs:** both items stayed whole. S11f is one test in two halves; the halves share one setup and each sees a mutation the other cannot, so they were not cut apart. Q72 is one line in `ASKS`; two of its names were shortened to their beginnings (`setHTML`, `parseHTML`) so that the spellings with `Unsafe` behind are held too. Both decisions were written on the items first; the owner was told which agent gets what. The same two agents were used again by name.
+
+**S11f, backend agent.** One new test, `test_scheduled_job_is_not_held_back_by_the_cooldown_and_leaves_the_window_alone`: inside a window of the route the job runs twice and GitHub is asked each time, the window stays the route's; with no window the job starts none and the route answers 200. Nothing in `app/` changed.
+- The agent made the test stronger than my decision in three places, each because one of its own mutations passed the test as I had decided it: the hand clock stands at `10**12` instead of 1,000 (a job asking a real clock saw the window as over), the setting is set to 10 too (a job claiming only when the setting is above 0 passed), and the window's end is held (a job that made a running window longer passed). I read the three and kept them.
+- My mutations, each on a fresh copy, each failing the new test alone: the job claims and returns, by both spellings of the import; the job claims and goes on. The agent ran eight more, all failing.
+- One survivor, confirmed by me (791 pass): a job with a cooldown of its own, built from the setting when the module is read. It is the new item S11l: a test that reads the job's module anew with the setting on.
+
+**Q72, frontend agent.** One line more in `ASKS`: `outerHTML`, `createContextualFragment`, `DOMParser`, `parseFromString`, `setHTML`, `parseHTML`. The page did not change.
+- The agent ran eight lines before and after: all passed before, each fails Q52a's test alone now. I ran five again: the same.
+- Survivors, three confirmed by me (791 pass each) and written down: `execCommand('insertHTML', ...)` is Q74; a rule given to the stylesheet by `insertRule` is Q75; an existing `<link>` pointed elsewhere by `.href = ...` is a note on Q64. Names spelled with an escape or put together from pieces stay out of reach of a text test.
+
+**Result:** 791 tests pass (617 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`. Counts: 117 done, 93 open (34 security, 1 harness, 11 bugs, 41 quality, 6 features).
+
+**Docs:** checklist (two items ticked with their Done blocks; S11l, Q74 and Q75 added; a note on Q64; counts, order and command lines), walkthrough (file map, section 7, section 8, one lesson), this entry. `PREFERENCES.md` did not change: no rule was given.
+
+**Uncommitted, on top of `65858d1`:** `tests/test_security.py`, `tests/test_dashboard.py` and the four docs. No commit was made. Nothing runs in the background; both agents are idle; the mutation copies are deleted.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11l; frontend Q73; the main session S17c.
+
+---
+
+## 2026-11-29, session 16, second pass: S17d (the app read anew with the docs setting on) and Q71 (the page's script may not write markup by `write` or `insertAdjacentHTML`)
+
+**Asked:** "S17D to backend and Q71 to frontend."
+
+**Size, before the briefs:** both items stayed whole: each is one small change in one test file. The decisions were written on the two items first (how the setting is set and the fresh app asked, for S17d; why only the call `write(` can be forbidden and not the word, for Q71). The owner was told which agent gets what.
+
+**Agents:** `backend` and `frontend` were created in this conversation for the first time, once, each with the rules, its files and its one item; they worked side by side in the same folder and are reused by name from here on. Both are idle now.
+
+**S17d, backend agent.** One new test, `test_app_read_anew_with_the_docs_setting_on_answers_200_on_each_docs_path`: the setting set to `True`, `app/main.py` read anew, the four docs paths answer 200 and the fresh app's three arguments are FastAPI's own paths. Nothing in `app/` changed.
+- The agent looked first at what reading the module anew starts or leaves behind: nothing (app, router, settings, threads, schedulers compared before and after).
+- My mutations, each on a fresh copy, each failing the new test alone: three `None` by hand in `FastAPI(`; `docs_url` alone off; `openapi_url` alone off. The agent ran eight of its own, all failing.
+- Two survivors, accepted, no item made: the three arguments written by hand with the same question to the setting (differs only for a value that is truthy and not `True`, which a setting declared `bool` never holds), and `None` by hand plus the app's own setup call when the setting is on (the same pages by another road). The reason is on the item.
+
+**Q71, frontend agent.** One line more in `ASKS` in `tests/test_dashboard.py`: the calls `write(` and `writeln(`, and the name `insertAdjacentHTML`. The page did not change.
+- My mutations, each on a fresh copy, each failing Q52a's test alone: `document.write(...)` with a tag made of pieces, `writeln`, `write (` with a space, `insertAdjacentHTML`.
+- The agent named twelve ways past the line; I ran seven of them again and all pass 790 tests. They became two new items and one note: Q72 (other writers of markup from a text: `outerHTML`, `createContextualFragment`, `DOMParser`, `setHTMLUnsafe`, `parseHTMLUnsafe`), Q73 (`write` named without being called at once: `document['write']`, `.call`, `Reflect.apply`, a tagged template), and `head.innerHTML +=`, which is the open Q70's. Names put together from pieces or spelled with an escape stay out of reach of any text test and are written as such.
+
+**Result:** 790 tests pass (616 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`. Counts: 115 done, 92 open (34 security, 1 harness, 11 bugs, 40 quality, 6 features).
+
+**Two things from the agents' reports about the work itself:** macOS has no `timeout` command, which my brief named; the backend agent bounded its runs another way (the next briefs say `subprocess` with `timeout=90`). And one long output of a probe was kept by the Ink tool in its own folder outside the repo: that is the tool's own record, not a file the agent wrote, and nothing of the project is in a place where it does not belong.
+
+**Docs:** checklist (two items ticked with their Done blocks, Q72 and Q73 added, counts, order and command lines), walkthrough (file map, section 3, section 7, section 8, one lesson), this entry. `PREFERENCES.md` did not change: no rule was given.
+
+**Uncommitted, on top of `65858d1`:** `tests/test_security.py`, `tests/test_dashboard.py` and the four docs. No commit was made. Nothing runs in the background; the mutation copies are deleted.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11f; frontend Q72; the main session S17c.
+
+---
+
+## 2026-11-29, session 16, first pass: the rules read and setup in checkout `leadsense-v2-core`
+
+**Asked:** "Hey check out the preferences and we are going to use them as a rulebook and go on with setting up the environment and all."
+
+**Preferences:** `PREFERENCES.md` read in full (93 lines, 11 sections) and taken as the rules of this conversation from this turn on. Nothing in it was new and no rule changed; only its "Last updated" line names this session.
+
+**How "setting up the environment and all" was read:** the setup turn of section 1 of the rules: dependency files, `.venv`, the install, the three docs, a look at the code, the tests, no source file edited. The two agents were not started: the message does not name them, and section 6 says they get work only on the owner's word. The owner was told this reading.
+
+**Base:** commit `65858d1` ("Sync LeadSense updates from leadsense-v2-base"), clean tree. `git diff --stat f14b3a7 HEAD` shows exactly the 10 paths session 15 left uncommitted: all of session 15 is in Git.
+
+**Setup:** `.venv` built inside the repo by the recipe of the walkthrough (Python 3.15.2, `TMPDIR` is `.venv/tmp`, pip without cache or config file). 789 tests pass (615 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`.
+
+**Docs against the code:** the checklist's counts (113 done, 92 open: 35 security, 1 harness, 11 bugs, 39 quality, 6 features) were counted again from the file and agree; the walkthrough's commands and its test count agree with the run. The known gap is as session 15 left it: `README.md` has no row for `API_DOCS_ENABLED` (S17c, open, the main session's).
+
+**Changed:** this entry and the "Last updated" lines of the checklist, the walkthrough and `PREFERENCES.md`. Nothing in `app/`, `tests/` or `frontend/`. No commit, nothing in the background, no agent exists in this conversation yet.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S17d; frontend Q71; the main session S17c. One item per agent per round.
+
+---
+
 ## 2026-11-29, session 15, seventh pass: wrap-up of the session
 
 **Asked:** "Wrap up the chat."

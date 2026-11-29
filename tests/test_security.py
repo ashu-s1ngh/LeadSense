@@ -1,10 +1,12 @@
 """One short test per defence. Each was checked by switching the defence off and seeing it fail."""
+import ast
 import asyncio
 import json
 import os
 import re
 import runpy
 import selectors
+import sys
 import time
 import traceback
 import unicodedata
@@ -2134,6 +2136,62 @@ def test_sync_whose_fetch_fails_has_started_its_window_all_the_same(client, fake
     assert len(github.calls) == 1
 
 
+# S11f: the window is for callers of the route. The scheduled job calls the service and runs on its schedule whatever
+# a user pressed: inside a window it asks GitHub all the same, and it neither starts a window nor moves or ends one.
+# The route's own cooldown is set on the object itself, not replaced: a job that held it under a name of its own would
+# hold this one. Its clock stands ahead of every real one and the setting says what the object says, as at a real
+# start: a job that asked a real clock or the setting first is seen as well.
+def test_scheduled_job_is_not_held_back_by_the_cooldown_and_leaves_the_window_alone(client, fake_github, monkeypatch):
+    far = 10**12
+    monkeypatch.setattr(settings, "SYNC_COOLDOWN_SECONDS", 10)
+    for name, value in [("seconds", 10), ("clock", lambda: far), ("ends", None)]:
+        monkeypatch.setattr(sync_cooldown, name, value)
+    github = fake_github()
+    assert client.post("/leads/sync").status_code == 200
+    asyncio.run(auto_sync_github_gigs())
+    asyncio.run(auto_sync_github_gigs())
+    assert len(github.calls) == 3 and sync_cooldown.ends == far + 10
+    assert client.post("/leads/sync").json() == TOO_SOON and len(github.calls) == 3
+    monkeypatch.setattr(sync_cooldown, "ends", None)
+    asyncio.run(auto_sync_github_gigs())
+    assert len(github.calls) == 4 and sync_cooldown.ends is None
+    assert client.post("/leads/sync").status_code == 200 and len(github.calls) == 5
+
+
+# S11l: nor has the job a window of its own. One built from the setting when the module is read would never refuse in
+# the tests, whose setting says 0: so the module is read anew with an hour in the setting. It is read under its own
+# name, so the fresh job logs where the job logs and no logger is left behind; the imported module stays the one in
+# place. The fresh job finds its session in its own globals. Run twice in a row, it asks GitHub both times and saves
+# what each answer brings.
+def test_job_read_anew_with_an_hour_in_the_cooldown_setting_still_runs_twice_in_a_row(client, session_factory, fake_github, issue, monkeypatch):
+    monkeypatch.setattr(settings, "SYNC_COOLDOWN_SECONDS", 3_600)
+    name = "app.services.automation"
+    job = runpy.run_path(str(ROOT / "app" / "services" / "automation.py"), run_name=name)["auto_sync_github_gigs"]
+    assert sys.modules[name].auto_sync_github_gigs is auto_sync_github_gigs is not job
+    monkeypatch.setitem(job.__globals__, "session", session_factory)
+    for number in (1, 2):
+        github = fake_github([issue(number)])
+        asyncio.run(job())
+        assert len(github.calls) == 1 and len(client.get("/leads/").json()) == number
+
+
+# S11m: the two tests above see a window the job takes from the route or builds from the setting. A number from another
+# source or an object kept on another module passes both, and so would the next such way; what each of them needs is
+# an import, at the top of the file or inside the job. So the text is held: the import statements of the job's module,
+# wherever they stand, are these five, each as written. What it costs: an import added to that file, or a name added
+# to one of these, fails this test until the list is changed, openly.
+def test_job_module_imports_only_these_five_wherever_an_import_stands():
+    tree = ast.parse((ROOT / "app" / "services" / "automation.py").read_text(encoding="utf-8"))
+    imports = [ast.unparse(node) for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))]
+    assert sorted(imports) == sorted([
+        "import logging",
+        "from sqlalchemy.exc import SQLAlchemyError",
+        "from app.services.github import GitHubProvider",
+        "from app.services.leads import save_new_leads",
+        "from app.db.session import AsyncSessionLocal as session",
+    ])
+
+
 # S17a: the pages at `/docs` and `/redoc` run scripts from a CDN on the API's own origin, and `/openapi.json` describes
 # every endpoint. A setting, off as shipped, decides the three arguments `FastAPI(...)` takes for them; the app itself
 # is built with them since S17b, below. The whole dict is compared: without the schema both pages answer 404 whatever
@@ -2169,3 +2227,14 @@ def test_fresh_app_built_with_docs_urls_has_the_four_docs_paths_only_when_they_a
 def test_app_with_the_docs_setting_off_answers_404_on_each_docs_path(client):
     assert [(answer.status_code, answer.json()) for answer in map(client.get, DOCS_PATHS)] == [(404, NOT_FOUND)] * 4
     assert {name: getattr(app, name) for name in DOCS_OFF} == DOCS_OFF
+
+
+# S17d: with the setting off, three `None` written by hand in `FastAPI(` answer the same, and the setting would switch
+# nothing on. So the module is read anew with the setting on, as a server started with it reads it: the fresh app has
+# the four paths and FastAPI's own three arguments. No `with`: the lifespan must not run, or a scheduler would start.
+def test_app_read_anew_with_the_docs_setting_on_answers_200_on_each_docs_path(monkeypatch):
+    monkeypatch.setattr(settings, "API_DOCS_ENABLED", True)
+    again = runpy.run_path(str(ROOT / "app" / "main.py"))
+    fresh = TestClient(again["app"], base_url=f"http://{HOST}")
+    assert [fresh.get(path).status_code for path in DOCS_PATHS] == [200] * 4
+    assert {name: getattr(again["app"], name) for name in DOCS_ON} == DOCS_ON

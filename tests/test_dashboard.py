@@ -1024,9 +1024,11 @@ def test_both_requests_build_their_address_from_the_one_constant_and_the_script_
 # and `safeUrl` holds what it may be (S24). What a text test cannot see: a name put together from pieces (`window['ev' + 'al']`).
 INLINE = re.findall(r"<script>(.*?)</script>", PAGE, re.S)
 CODE = [re.sub(r"(?m)(^|\s)//.*$", "", code) for code in INLINE]  # the same without comments: some of them say `fetch` or `<style>`
-ASKS = re.compile(  # the other ways to ask the network or to load something; what builds a loading tag without any text; the ways to run text as code
+ASKS = re.compile(  # the other ways to ask the network or to load something; what builds a loading tag without any text or writes one from pieces of text; the ways to run text as code
     r"\b(?:XMLHttpRequest|WebSocket|EventSource|importScripts|Image|Audio|navigator|eval|Function)\b"  # `navigator`: sendBeacon, serviceWorker; `Function` works without `new`
     r"|Work(?:er|let)\b|createElement"  # also SharedWorker, and a worklet's `addModule`; createElementNS
+    r"|\b(?:write|writeln)\b|insertAdjacentHTML"  # `'<' + 'script ...'` written into the page; the word itself, called or not (`document['write']`), in comments too; `rewrite` is not it
+    r"|outerHTML|createContextualFragment|DOMParser|parseFromString|setHTML|parseHTML|execCommand"  # the other writers and readers of markup from a text; `setHTML` and `parseHTML` also with `Unsafe` behind; `execCommand`: its `insertHTML`
     r"|\b(?:import|open)\s*\("  # a dynamic import; window.open and a request object's open
     r"""|\bset(?:Timeout|Interval)\(\s*['"`]""")  # a timer given text to run
 TAGS = {"a", "bdi", "defs", "div", "linearGradient", "p", "polyline", "span", "stop", "td", "tr"}  # none of them loads anything by itself
