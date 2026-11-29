@@ -4,6 +4,211 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-29, session 13, eighth pass: wrap-up of the session
+
+**Asked:** "All right start wrapping up the chat and fulfill any promises that might have been left hanging"
+
+**Promises:** none is open. Every "Promises" section of this conversation said the same two things (check each agent's result when it reports; update the docs after the second report), and each was kept in the round it was made in. The lists headed "Next tasks (info)" are information, not promises (the owner's rule of 2026-11-28), so nothing of them was started. One thing is written on an item and is owed only when that item starts: the main session reads the browser rule for `Sec-Fetch-Site` at MDN before S10e is decided.
+
+**Done for the wrap-up:** the whole check once more, then this entry and the header lines of the checklist and the walkthrough. No source file was touched, nothing was committed (commits are the owner's), nothing was deleted.
+
+**Final check:** 742 tests pass (580 security, 77 dashboard, 10 smoke, 75 sync), and again with `-X dev -W error`. No `__pycache__` under `app/` or `tests/`; `frontend/` holds `index.html` alone. No process has this folder as its working folder; no routine exists in the account; no background task; the two agents are idle. Counts in the checklist counted again, phase by phase: 91 done, 84 open (30 security, 2 harness, 11 bugs, 35 quality, 6 features). Standing parts read against the code: the checklist's Commands block and the walkthrough's section 8 say 742; the file map names `app/core/uncaught_errors.py`; the layer diagram has six layers of ours, as the layer-order test has six rows.
+
+**What session 13 did** (checkout `leadsense-v2-next`, on top of `a08afa6`; the session began with 726 tests, 83 done, 77 open):
+
+| Pass | Backend agent | Frontend agent |
+|---|---|---|
+| 1 | setup: `.venv`, 726 tests; both agents started with a read-only look at their next items; two findings repeated as mutations | |
+| 2 | S45: a test holds `frontend/` on disk to `index.html` | S10f: the page served by the API asks the address it came from |
+| 3 | Q50: a test holds the four default `CORS_ORIGINS` | Q48a: a test holds the toast's show and hide together |
+| 4 | S44a: a probe, no file changed: our own layer can answer the 500 | Q48b: the toast's state class is `toast-shown` |
+| 5 | S44b: an error nobody caught gets one fixed JSON 500 through every layer | Q52a: the scripts ask the network through `fetch` only and write eleven known tags |
+| 6, 7, 8 | the tests run once more; background work checked, none found; this wrap-up | |
+
+Eight items done, 16 tests added. Three items were split before they went out: Q48 into Q48a and Q48b (both done), S44 into S44a, S44b (both done) and S44c, Q52 into Q52a (done), Q52b and Q52c. Every decision was written into its item before the task went out; every result was read, run again and repeated with mutations of the main session's own on a fresh copy before it was written down: 74 mutations in passes 2 to 5, 70 caught; of the four survivors three became items (Q52, Q53, Q56) and one is a limit its test names. Twice a first decision turned out wrong before any code was written and was made again: Q50's reason had gone stale with S10f, and Q52a's list did not fit the page, which the frontend agent saw and stopped for.
+
+**How two of the owner's messages were read:** "Q52 backend" (third pass) as Q50, since Q52 is a test of the page in the frontend agent's file and Q50 was the backend task named as next; "S44B and Q52 are two backends and a frontend respectively" (fifth pass) as S44b to the backend agent and Q52 to the frontend agent. The owner was told each reading in the first reply of its turn.
+
+**The owner's rules said again in this session:** keep the docs updated (twice; `PREFERENCES.md`, section 11). `PREFERENCES.md` was read at the start and held nothing that was not known.
+
+**New open items found in the session:** Q51 (a comment in the page still waits for Q28b), Q53 (a Tailwind class on the toast's markup can hide or show it), Q54 (`pointer-events: none` on the unseen toast is held by no test), Q55 (no test reads the page's script as JavaScript), Q56 (where the toast's slide ends), Q57 (three ways to load without a name on the list), Q58 (a tag behind ` // ` in a template), 1.5 (a test that hangs stops the whole suite), and from the splits S44c, Q52b, Q52c. Notes with a pick for the day each starts are on S10e, S10g, Q49 and Q31.
+
+**Waiting for the owner:** S39 (decision D7), S7f (D8), S7c (a choice between its two options), S13 (D3), Q13 (the chart: real data or remove it; Q29 waits for it), S12 (on hold, D2). S10g will bring two more questions about the allow-list, as one table, when it starts.
+
+**Next that waits for nobody:** backend S44c, then 1.5, S11, S17, Q46; frontend Q52b, then Q52c, Q49, Q53, Q54, Q56, Q55, Q57, Q58, Q51, Q31, Q45, Q47; the main session S10g (the README) and the lookup for S10e.
+
+**Uncommitted on top of `a08afa6`, 10 files:** `app/core/config.py` (a comment), `app/core/uncaught_errors.py` (new, untracked), `app/main.py`, `frontend/index.html`, `tests/test_dashboard.py`, `tests/test_security.py`, and the docs `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. The new file must be added by name or with its folder when the session is committed, or the app will not start from the commit: `app/main.py` imports it.
+
+**For the next checkout:** everything under `.venv/tmp/` is scratch and does not travel: the docs scripts `docs_s13_p1.py` to `p8.py`, the mutation runners under `mut/` (each run has a limit of 90 seconds since the fifth pass), the probe `s44_probe.py`, and the Node checks and mutation scripts under `dash/`. Run the suite with `-B`. A copy for mutation runs takes its file list from `git ls-files -co --exclude-standard` while a new file is untracked. Nothing but `index.html` may lie in `frontend/`, or the suite fails (S45).
+
+---
+
+## 2026-11-29, session 13, seventh pass: background work checked, nothing found
+
+**Asked:** "Close or delete any background task or automation that might be running because I don't want anything in the background."
+
+**Checked, and what was there:**
+- Routines, in the whole account: none.
+- Background tasks and monitors of this conversation: none.
+- The two agents, `backend` and `frontend`: both finished and idle. They hold no process; they stay, to be reused.
+- Processes: no `pytest`, `uvicorn`, static server or Node check is running anywhere on the machine, and no process has this folder as its working folder. Nothing listens on port 8000 or 5500.
+
+**Done:** nothing had to be stopped or deleted. No file but this journal was touched.
+
+---
+
+## 2026-11-29, session 13, sixth pass: the tests run once more, asked by the owner
+
+**Asked:** "Okay run the tests one final time."
+
+**Done:** the whole suite, twice, and each file alone; nothing else was run or changed. This entry is the only edit of the pass.
+
+**Result:** 742 tests pass (580 security, 77 dashboard, 10 smoke, 75 sync), and again with `-X dev -W error`. No `__pycache__` under `app/` or `tests/`; `frontend/` holds `index.html` alone. The numbers are those of the fifth pass: nothing has changed since.
+
+**State:** on top of `a08afa6`, uncommitted, the 10 files named in the fifth pass's entry; `app/core/uncaught_errors.py` is new and untracked and must be in the commit. Counts as before: 91 done, 84 open. No process of this folder is running; the two agents are idle.
+
+---
+
+## 2026-11-29, session 13, fifth pass: S44b (our own layer answers the 500) and Q52a (the scripts ask the network through `fetch` only)
+
+**Asked:** "continue with S44B and Q52 are two backends and a frontend respectively." Read as: S44b to the backend agent and Q52 to the frontend agent; there are two agents and no more.
+
+**Before the round** (`.venv/tmp/docs_s13_p5a.py`): sizes looked at first, and each item lost a part to an item of its own. S44c, a test of what the new layer cannot catch, was cut from S44b, which kept the layer, its place and its own tests. Q52 was made Q52a, the script, and Q52b, what the markup loads by address (four tags in the head, held by no test). The owner was told both tasks, and what had been cut off, before they went out.
+
+**The frontend agent stopped before writing a line,** as its brief asks when a decision is false for the page. Two points were: `url(` is in the script (`fill="url(#chart-fill)"` in the chart's template, a pointer inside the same drawing), and the text the tests call `SCRIPT` begins with its own `<script>` tag. It proposed a list of the tags the script may write in place of a list of bad ones. The main session read both points in the page, decided again and wrote it on the item (`.venv/tmp/docs_s13_p5a2.py`): `url(` only when no `#` follows; the scripts read without their tags; the eleven tags of today as an allow-list; a longer list of names on the script's side; the head's script read too. The attributes of the templates were cut off as Q52c, and the agent went on.
+
+**S44b, backend agent** (`app/core/uncaught_errors.py`, new; `app/main.py`; `tests/test_security.py`): `UncaughtErrorMiddleware`, added first and so the innermost of our layers. An error nobody caught gets `{"detail": "Internal Server Error"}` as a JSON 500 that leaves through the body limit, CORS, the origin check, the host check and the headers layer like any other answer, and the same error is raised again, so the server logs it once and the tests see it. `BodyRefused` passes untouched; after an answer has begun nothing is sent; what is not `http` is passed through; nothing is logged in the layer. The agent's mutations: 9 planned caught; of the unplanned, four survived at first and each got a case that catches it now; one survivor is equal in effect.
+
+**Q52a, frontend agent** (`tests/test_dashboard.py` only): two tests. Neither script of the page names another way to ask the network or to run text as code, and `fetch` is only ever called; the page's own script writes exactly eleven known tags and no `url(` but one that points inside the drawing. The agent's mutations: 18 planned caught; 37 unplanned, 24 caught; the rest sorted into the limit the test names (names in pieces), items that exist (Q52b, Q52c) and two new ones.
+
+**Checked by the main session:** both diffs read in full; `frontend/` holds `index.html` alone and the page has no change of this round. Then 26 mutations of the main session's own on a fresh copy (`.venv/tmp/mut/run_s13_p5.py`, each run with a limit of 90 seconds after the agent's hang; the copy deleted afterwards): 14 for S44b, all caught; 12 for Q52a, 11 caught. The survivor is `window['op' + 'en'](...)`, a name put together from pieces, which the test's own comment says it cannot see. The survivor of S10f, `XMLHttpRequest` to a relative address, is caught now.
+
+**Effect on security:** the last answer of the app that left without the security headers, in plain text and without closing a connection whose body is unread, is gone for errors of the routes and of what they call. What stays: an error raised inside one of our own layers still gets Starlette's plain 500 (S44c will hold that as a known limit). The 500 says one fixed sentence; the error's text is held out of it by a test.
+
+**New open items:** 1.5 (a test that hangs stops the whole suite: a mutated layer made it hang for nine minutes; `call_app`'s guard is an hour), Q57 (three ways to load or to go somewhere without a name on Q52a's list), Q58 (a tag behind ` // ` inside a template is hidden from the tags' test).
+
+**Result:** 742 tests pass (580 security, 77 dashboard, 10 smoke, 75 sync), also with `-X dev -W error`; no `__pycache__` under `app/` or `tests/`. Counts: 91 done, 84 open (30 security, 2 harness, 11 bugs, 35 quality, 6 features).
+
+**Docs:** checklist (header, Commands count, counts, S44b and Q52a ticked with their Done blocks, a note on S44c, new 1.5, Q57, Q58; before and during the round S44c, Q52b, Q52c), this entry, walkthrough (header; file map: the new module's row, the rows of the headers layer and of the security tests; section 3: a new bullet and the headers bullet's limits; the layer diagram; the threat model's row; two lessons; sections 7 and 8). Script: `.venv/tmp/docs_s13_p5b.py`.
+
+**Uncommitted on top of `a08afa6`, 10 files:** `app/core/config.py`, `app/core/uncaught_errors.py` (new, untracked: it must be added by name or with its folder when the session is committed, or the app will not start from the commit), `app/main.py`, `frontend/index.html`, `tests/test_dashboard.py`, `tests/test_security.py`, and the docs `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Nothing was committed; nothing is running; the two agents are idle.
+
+**Next that waits for nobody:** backend S44c, then 1.5, S11, S17, Q46 (S10e waits for the main session's lookup); frontend Q52b, then Q52c, Q49, Q53, Q54, Q56, Q55, Q57, Q58, Q51, Q31, Q45, Q47; the main session S10g (the README, and the two questions about the allow-list as one table). Waiting for the owner as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13, S12.
+
+---
+
+## 2026-11-29, session 13, fourth pass: S44a (a probe: our own layer can answer the 500) and Q48b (the toast's class is `toast-shown`)
+
+**Asked:** "Okay assign S44 to backend and Q48B to frontend."
+
+**Before the round** (`.venv/tmp/docs_s13_p4a.py`): sizes looked at first. S44 was a little too big: the pick among its ways rested on things nobody had run, and the fix is a new module, a change of `app/main.py` and several tests. It was made two items: S44a, a probe that changes no file of the repo, and S44b, the layer, which waits for the probe's answers. The owner was told in the first reply of the turn that the backend agent gets S44a and not all of S44. Q48b stayed whole: four places in the page and three tests, all named on the item from Q48a's run.
+
+**S44a, backend agent** (one scratch file, `.venv/tmp/s44_probe.py`; no file of the repo): the third way works. A catching layer put at the innermost place of our layers answers the 500 as JSON through all of them (the table of headers once each, `Connection: close` while a body is unread, CORS headers for an allowed origin), and the error still arrives outside as its own type, so the server logs it and the tests see it. `BodyRefused` is not disturbed. What the layer cannot catch was run too: an error in a layer outside it, an error after the answer has begun, and the answers that are no errors at all (404, 405, 422). Through uvicorn's own code the connection is closed with the layer and without it. The probe can also run as a pytest plugin: the whole suite against the app with the layer in place gives 730 of 732, and the two that fail are the two S44b must change.
+
+**Decided from it (the main session):** S44b takes the third way; its shape, its fixed sentence (`{"detail": "Internal Server Error"}`), its tests and its limits are written on the item. A handler for `BaseException` in place of a layer is ruled out by a run (Starlette refuses it and the app answers nothing).
+
+**Q48b, frontend agent** (`frontend/index.html`, `tests/test_dashboard.py`): the class is `toast-shown` in exactly four places; three tests changed in the name only; `visible` went onto `TAILWIND_NAMES`. Q48a's test was not touched and passes, which is what it was built for in the pass before. Node check 18 of 18. Its mutations: every planned one caught but one, `visible` left off the list, judged and left (the list is the test's own data); 17 unplanned, 13 caught; one survivor is a real gap of the suite: a script that is not valid JavaScript passes every test.
+
+**Checked by the main session:** the probe run again as a script (same output) and as a plugin (the same two failures); `git status` shows no file of the backend agent's; the frontend's diff read in full; the Node check run again; `frontend/` holds `index.html` alone. Then 11 mutations of the main session's own on a fresh copy (`.venv/tmp/mut/run_s13_p4.py`, the copy deleted afterwards), 10 caught. The survivor: the motion block's rule that brings the shown toast to its place, removed, leaves all green. It was so before the rename too.
+
+**New open items:** Q55 (no test reads the page's script as JavaScript; proposal: `node --check` where Node is, a skip with its reason where it is not) and Q56 (no test holds where the toast's slide ends).
+
+**Result:** 732 tests pass (572 security, 75 dashboard, 10 smoke, 75 sync), also with `-X dev -W error`; no `__pycache__` under `app/` or `tests/`. Counts: 89 done, 80 open (30 security, 1 harness, 11 bugs, 32 quality, 6 features).
+
+**Docs:** checklist (header, counts, S44a and Q48b ticked with their Done blocks, the decision on S44b, a note on Q53, new Q55 and Q56), this entry, walkthrough (header, two lessons, section 7). Script: `.venv/tmp/docs_s13_p4b.py`.
+
+**Uncommitted on top of `a08afa6`, 8 files, as after the third pass:** `app/core/config.py`, `frontend/index.html`, `tests/test_dashboard.py`, `tests/test_security.py`, and the docs `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Nothing was committed; nothing is running; the two agents are idle.
+
+**Next that waits for nobody:** backend S44b, then S11, S17, Q46 (S10e waits for the main session's lookup); frontend Q52, then Q49, Q53, Q54, Q56, Q55, Q51, Q31, Q45, Q47; the main session S10g (the README, and the two questions about the allow-list as one table). Waiting for the owner as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13, S12.
+
+---
+
+## 2026-11-29, session 13, third pass: Q50 (the default allow-list is held by a test) and Q48a (the toast's show and hide are held together)
+
+**Asked:** "Okay keep on going with Q52 backend and Q48A to frontend. Also remember to keep the documentation up to date."
+
+**How "Q52 backend" was read:** Q52 is a test of the page. It lies in `tests/test_dashboard.py`, the frontend agent's file, and Q48a was to be written into the same file in the same round. The backend task named as next in the reply before was Q50. So the message was read as Q50 for the backend agent, the owner was told so in the first reply of the turn, and Q52 stays open for the frontend agent.
+
+**Before the round** (`.venv/tmp/docs_s13_p3a.py`): sizes looked at first. Q48 was made two items, as the first look had proposed: Q48a, the pin of `showToast` as it is, a test only; Q48b, the rename of the state class to `toast-shown`, which waits. Q50 stayed one item: its comment is one line about the same four values its test holds. The decisions went into the items before the briefs, and the docs rule, said once more, into `PREFERENCES.md`, section 11. The owner was told both tasks before they went out.
+- Q50, decided, and one sentence of its Why corrected first: since S10f the page served by the API asks its own origin, so the two port-8000 defaults are no longer needed for a call from `localhost` to `127.0.0.1`. They are needed because a browser puts `Origin` on every `POST`, a same-origin one too, and the origin check passes the mounted page's sync only because the API's own origin is listed.
+- Q48a, decided: the class name is read from the page, not written into the test, so that Q48b's rename changes no line of it.
+
+**Q50, backend agent** (`tests/test_security.py`, and one comment in `app/core/config.py`): it first checked the decision's reason with the test client (403 unlisted, 200 listed), then wrote `test_cors_origins_default_to_the_four_local_pages_and_no_other`, removed the prefix line the new test makes needless, and rewrote the comment. Its mutations: every one that changes what is allowed is caught; three survive and are equal in effect (order, spelling that the settings bring to one form, a tuple).
+
+**Q48a, frontend agent** (`tests/test_dashboard.py` only; the page untouched): `test_toast_is_shown_by_one_class_that_its_own_timer_takes_away_again`. Its mutations: 10 planned runs caught; the full rename passes the new test and fails three others, which is now the list on Q48b; 24 unplanned, 19 caught, 5 survive, of which three are real gaps of the tests.
+
+**Checked by the main session:** both diffs read in full; in `app/` only the comment changed; `frontend/` holds `index.html` alone and the page has only S10f's change. Then 19 mutations of the main session's own on a fresh copy (`.venv/tmp/mut/run_s13_p3.py`, the copy deleted afterwards): 6 for Q50, all caught; 13 for Q48a, 12 caught, each by the new test alone. One of the twelve is worth a line of its own: the toast's message written with `innerHTML` in place of `textContent`. Before Q48a no test held that, and a sync's failure text ends in the toast; it is held now. The survivor, Tailwind's `hidden` on the toast's markup, is the agent's gap seen again.
+
+**New open items:** Q53 (a Tailwind class on the toast's markup can hide or show it unnoticed; best after Q49, which builds the list it needs) and Q54 (no test holds `pointer-events: none` on the unseen toast).
+
+**Result:** 732 tests pass (572 security, 75 dashboard, 10 smoke, 75 sync), also with `-X dev -W error`; no `__pycache__` under `app/` or `tests/`. Counts: 87 done, 79 open (30 security, 1 harness, 11 bugs, 31 quality, 6 features).
+
+**Docs:** checklist (header, Commands count, counts, Q50 and Q48a ticked with their Done blocks, a note on Q48b, new Q53 and Q54), this entry, walkthrough (header, the row of `app/core/config.py` checked, two lessons, section 7, section 8's count), `PREFERENCES.md` (before the round). Script: `.venv/tmp/docs_s13_p3b.py`.
+
+**Uncommitted on top of `a08afa6`, 8 files:** `app/core/config.py`, `frontend/index.html`, `tests/test_dashboard.py`, `tests/test_security.py`, and the docs `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Nothing was committed; nothing is running; the two agents are idle.
+
+**Next that waits for nobody:** the main session S10g (the README, and the two questions about the allow-list as one table); backend S44, then S11, S17, Q46 (S10e waits for the main session's lookup); frontend Q48b, then Q52, Q49, Q53, Q54, Q51, Q31, Q45, Q47. Waiting for the owner as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13, S12.
+
+---
+
+## 2026-11-29, session 13, second pass: S45 (the folder the API publishes holds one file) and S10f (the page asks the address it came from)
+
+**Asked:** "Okay, S45 to backend and S10F to frontend. Also keep the docs updated."
+
+**Before the round:** both items were looked at for size first (the owner's rule: a task that is even a little too big is split). Each is one small task and went out whole: S45 is one helper and two tests, S10f one line and two tests. The decisions were written into the items before the briefs (`.venv/tmp/docs_s13_p2a.py`), and the docs rule, said once more, into `PREFERENCES.md`, section 11. The owner was told both tasks before they went out.
+- S45, decided: a test, not a mount of named files, and it reads the disk, not Git (the first look had shown that `.gitignore` hides exactly the files the item fears). Every entry below `DASHBOARD_DIR`, folders and dot files included, must be on a list that holds `index.html`.
+- S10f, decided: the rule looks at the page's own address and the API tells the page nothing. Set by hand first; then `location.origin` when the page came over http(s) from below `/dashboard/`; then today's default. The scheme is asked for because a page opened from `file:///dashboard/...` has the origin `null`. Effect on security: in the middle case the page calls the server it was loaded from and no other, and the calls become same-origin.
+
+**S45, backend agent** (`tests/test_security.py` only): `PUBLISHED`, the helper `entries(folder)` and two tests. The agent's mutations: 6 planned and 10 unplanned caught; 3 survive, judged and left (the test's own `==` weakened two ways; `ROOT / "frontend"` for `DASHBOARD_DIR`, which another test pins as equal). It named what the test cannot reach, and one cost: an editor's temporary file in `frontend/` fails the suite while it lies there.
+
+**S10f, frontend agent** (`frontend/index.html`, `tests/test_dashboard.py`): the one line, its comment, two tests, and a Node check of 18 cases. The agent's mutations: 10 planned runs caught; 27 unplanned, 24 caught; of the 3 survivors one is a real gap of the tests, a request made without `fetch` to an address without a scheme.
+
+**Checked by the main session:** both diffs read in full; nothing in `app/` changed; `frontend/` holds `index.html` alone; the Node check run again, 18 of 18. Then 18 mutations of the main session's own wording on a fresh copy (`.venv/tmp/mut/run_s13.py`, the copy deleted afterwards): 7 for S45, all caught; 11 for S10f, 10 caught. The survivor, `new XMLHttpRequest().open('GET', '/leads/')` added to the script, is the agent's gap seen from the other side. It is not a fault of S10f's line, so it did not go back as a follow-up: it is the new open item Q52, a test that the script asks the network through its two `fetch` calls only.
+
+**Result:** 730 tests pass (571 security, 74 dashboard, 10 smoke, 75 sync), also with `-X dev -W error`; no `__pycache__` under `app/` or `tests/`. Counts: 85 done, 78 open (30 security, 1 harness, 11 bugs, 30 quality, 6 features).
+
+**Docs:** checklist (header, Commands count, counts, the "Next in order" line, S45 and S10f ticked with their Done blocks, a note on S10g, new Q52), this entry, walkthrough (header; file map rows of the page and of the security tests; section 3, the bullet of the mount brought up to date and a new one for the page's address; two lessons; sections 7 and 8), `PREFERENCES.md` (before the round). Script: `.venv/tmp/docs_s13_p2b.py`.
+
+**Uncommitted on top of `a08afa6`, 7 files:** `frontend/index.html`, `tests/test_dashboard.py`, `tests/test_security.py`, and the docs `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Nothing was committed; nothing is running; the two agents are idle.
+
+**Next that waits for nobody:** the main session S10g (the README, and the two questions about the allow-list as one table); backend Q50, then S44, S11, S17, Q46 (S10e waits for the main session's lookup); frontend Q48 (as Q48a and Q48b), then Q52, Q49, Q51, Q31, Q45, Q47. Waiting for the owner as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13, S12.
+
+---
+
+## 2026-11-29, session 13, first pass: setup in checkout `leadsense-v2-next`
+
+**Asked:** first "Alright set up your preferences in your memory from the preferences.md file.", then "All right go on."
+
+**Preferences:** `PREFERENCES.md` read in full (85 lines, 11 sections) and compared with what was already remembered; nothing in it was new, and no file was changed in that turn. All of it holds from the first turn of this conversation.
+
+**Base:** commit `a08afa6` ("Sync LeadSense updates from leadsense-v2-work", 28 commits), clean tree. `git diff --stat 9263a6f HEAD` shows exactly the 13 files session 12 left uncommitted, and the two modules that were new and untracked then, `app/core/host_check.py` and `app/core/security_headers.py`, are in the commit: all of session 12 is in Git and the app starts from it.
+
+**Setup:** `.venv` built inside the repo by the recipe of the walkthrough (`.venv/tmp` made first, `TMPDIR=$PWD/.venv/tmp`, `pip --no-cache-dir`, `PIP_CONFIG_FILE=/dev/null`; Python 3.15.2). 726 tests pass (569 security, 72 dashboard, 10 smoke, 75 sync), and again with `-X dev -W error`. Run with `-B`: no `__pycache__` under `app/` or `tests/`. No Node check exists in this checkout.
+
+**Agents:** "go on" answered a reply whose "Next (info)" had named the setup and the two agents, so both were read as asked for. The owner was told each agent's task before it went out. `backend` and `frontend` were started once, side by side and in the foreground while pip was compiling, each with one read-only first task: read the rules and its own files, then check its next three open items against the code (backend S45, S10e, S44; frontend S10f, Q48, Q49). Neither edited a file or ran python or node; both are idle now and are reused by name.
+
+**What the backend agent found** (each point re-read in the code by the main session):
+- S45: the proposed test lists the *tracked* files of `frontend/`, but the server publishes what is on disk, and `.gitignore` ignores exactly the files the item is afraid of (`.env`, `*.db`, `*.pem`, `*.key`). The test must list the folder on disk. It guards at test time only.
+- S10e: as worded the rule would refuse the dashboard itself, whose sync goes from `localhost` to `127.0.0.1` and is `cross-site` to a browser. It can apply only where `Origin` is absent, where it catches next to nothing: whether the item is worth doing is the decision. The browser rule is from memory and is to be read at MDN before the item starts.
+- S44: one sentence of the item is false (preflight answers, `/docs` and the page are not JSON either). Way (1) fails by reading FastAPI's stack builder: the handler's answer leaves from the outermost layer, outside ours. Way (2) breaks the tests that use `app.dependency_overrides`, `app.user_middleware` and `app.routes`. A third way, an innermost catching layer of our own that answers through our layers and raises again, is now on the item.
+- New: no test holds the two port-8000 defaults of `CORS_ORIGINS`, and the comment above them is behind since S10d (now Q50).
+
+**What the frontend agent found** (each point re-read in the page by the main session):
+- S10f: complete as to files. A page opened from `file:///dashboard/...` would pass the path rule with the origin `null`; the rule must ask for an http(s) page too. On another port it repairs the loads only; the sync's 403 is S10g's second question.
+- Q48: four places change; the Tests line forgot the selector list in the tests. No test reads `classList.remove`.
+- Q49: the Steps are short in three ways (the title link is built by the script and Q41's check never sees it; unknown classes stop Q41's helper; one property per class). Both named mutations would fail for the wrong reason. Better a test function of its own with a forbidden list.
+- New: a comment in the page still waits for Q28b, which is done (now Q51). B5 cites page lines that have moved (noted on B5). The same toast text twice may not be announced twice (noted on Q31, unverified).
+
+**Repeated by the main session, on a fresh copy under `.venv/tmp/mut/check/` (deleted afterwards):** the two findings of the kind "no test sees this" were turned into mutations. (1) The two port-8000 defaults removed from `app/core/config.py`: 726 pass. (2) `toast.classList.remove('visible')` given another class name: 726 pass. Both survive, so both findings are true as said; the copy passed 726 before and after.
+
+**Decided:** nothing was split and no item was started. The findings are notes on S45, S10e, S44, S10f, Q48, Q49, Q31 and B5; the picks named there (disk list for S45, the third way for S44, path plus scheme for S10f, `toast-shown` and a split into Q48a and Q48b, an own test function for Q49) are proposals written down for the turn each item starts. The two new findings became one item for each agent (Q50 backend, Q51 frontend). S10e needs a lookup by the main session before it can be decided.
+
+**Docs:** checklist (header, standing-rules line for session 13, counts 83 done and 79 open: 32 security, 1 harness, 11 bugs, 29 quality, 6 features; eight notes; new Q50, Q51), this entry, walkthrough (header, two lessons). Script: `.venv/tmp/docs_s13_p1.py`. The standing parts were checked against the code: the file map names both new modules, sections 7 and 8 say 726. No source file was touched; nothing was committed; nothing is running.
+
+**Next that waits for nobody:** frontend S10f, then Q48 (as Q48a and Q48b), Q49, Q51, Q31, Q45, Q47; backend S45 or Q50, then S44, S11, S17, Q46; the main session the lookup for S10e, and S10g after S10f. Waiting for the owner as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13, S12.
+
+---
+
 ## 2026-11-29, session 12, eighth pass: wrap-up of the session
 
 **Asked:** "Wrap up the chat and if there were any promises left hanging that I missed by any chance, then fulfill them. Go ahead with them."

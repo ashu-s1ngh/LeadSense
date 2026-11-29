@@ -72,7 +72,7 @@
         .score-pill { min-width: 34px; }
         .one-line { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
         .toast { opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) var(--motion-ease-exit); }
-        .toast.visible { opacity: 1; transition-duration: var(--motion-base); transition-timing-function: var(--motion-ease-enter); }
+        .toast.toast-shown { opacity: 1; transition-duration: var(--motion-base); transition-timing-function: var(--motion-ease-enter); }
         .loading .sync-icon { animation: sync-pulse var(--motion-loop) var(--motion-ease-standard) infinite alternate; }
         .sync-tick { display: none; }
         .synced .sync-tick { display: block; }
@@ -91,7 +91,7 @@
             :where(button, a[class*="px-"]) { transition-property: color, background-color, border-color, opacity, transform; }
             :is(button:not(:disabled), a[class*="px-"]):active { transform: scale(.98); }
             .toast { transform: translateY(12px); transition-property: opacity, transform; }
-            .toast.visible { transform: translateY(0); }
+            .toast.toast-shown { transform: translateY(0); }
             .loading .sync-icon { animation: spin var(--motion-loop) linear infinite; }
             .synced .sync-tick { animation: tick-in var(--motion-base) var(--motion-ease-enter) backwards; }
             .rise-in { animation: rise-in var(--motion-base) var(--motion-ease-enter) backwards; animation-delay: calc(var(--motion-stagger) * var(--rise-step, 0)); }
@@ -287,7 +287,10 @@
     <div id="toast" class="toast fixed bottom-5 right-5 z-50 rounded-2xl bg-ink px-4 py-3 text-sm font-semibold text-white shadow-2xl" role="status"></div>
 
     <script>
-        const API_BASE = window.LEADSENSE_API_URL || 'http://127.0.0.1:8000';
+        // S10f: the API's address follows the page. An address set by hand comes first. A page that the API itself serves, below `/dashboard/`, asks the
+        // address it came from: it needs no second origin, whatever host and port the API runs on. The scheme is asked for because a page opened
+        // from a file can lie below a folder of that name too, and its origin is the word `null`. Every other page gets the default.
+        const API_BASE = window.LEADSENSE_API_URL || (['http:', 'https:'].includes(location.protocol) && location.pathname.startsWith('/dashboard/') ? location.origin : 'http://127.0.0.1:8000');
         const ROWS_PER_PAGE = 8;
         // Q37: how long a request may take as a whole, in ms.
         const LOAD_LIMIT_MS = 10000; // the leads come from a local database read
@@ -366,9 +369,9 @@
         function showToast(message) {
             const toast = $('toast');
             toast.textContent = message;
-            toast.classList.add('visible');
+            toast.classList.add('toast-shown');
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toast.classList.remove('visible'), 3200);
+            toastTimer = setTimeout(() => toast.classList.remove('toast-shown'), 3200);
         }
 
         function renderChart() {

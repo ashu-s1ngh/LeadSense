@@ -1,6 +1,7 @@
 """One short test per defence. Each was checked by switching the defence off and seeing it fail."""
 import asyncio
 import json
+import os
 import re
 import runpy
 import selectors
@@ -30,10 +31,11 @@ from starlette.routing import Mount
 from starlette.staticfiles import StaticFiles
 from starlette.testclient import WebSocketDenialResponse
 
-from app.core.body_limit import BodyLimitMiddleware, BodyTooLarge
+from app.core.body_limit import BodyLimitMiddleware, BodyTooLarge, BodyTooSlow
 from app.core.config import Settings, settings
 from app.core.host_check import LET_IN, HostCheckMiddleware, let_in
 from app.core.security_headers import SECURITY_HEADERS, SecurityHeadersMiddleware
+from app.core.uncaught_errors import UncaughtErrorMiddleware
 from app.db.models import Lead
 from app.db.session import engine, engine_options, get_db
 from app.main import DASHBOARD_DIR, app, build_scheduler, dashboard_files, hide_input_in_validation_errors, reject_foreign_origin_writes
@@ -85,13 +87,21 @@ def test_cors_setting_refuses_loose_origins(value):
         Settings(_env_file=None, CORS_ORIGINS=value)
 
 
-def test_cors_setting_reads_a_comma_list(monkeypatch):
+def test_cors_setting_reads_a_comma_list():
     assert Settings(_env_file=None, CORS_ORIGINS="http://A.example:5500/, https://b.example").CORS_ORIGINS == [
         "http://a.example:5500", "https://b.example",
     ]
-    monkeypatch.delenv("CORS_ORIGINS")
-    defaults = Settings(_env_file=None).CORS_ORIGINS
-    assert defaults and all(origin.startswith(("http://127.0.0.1:", "http://localhost:")) for origin in defaults)
+
+
+# Q50: what the origin check and CORS allow when nothing is set, held exactly: the list neither grows nor shrinks
+# unseen. Port 5500 is the page from a second server. Port 8000 is the page the API serves itself, at `/dashboard/`:
+# a browser puts `Origin` on every `POST`, a same-origin one too, so that page's writes carry the API's own origin.
+# Sorted: each origin is looked up in the list, so their order decides nothing; one listed twice still fails.
+def test_cors_origins_default_to_the_four_local_pages_and_no_other(defaults):
+    assert sorted(defaults.CORS_ORIGINS) == [
+        "http://127.0.0.1:5500", "http://127.0.0.1:8000",
+        "http://localhost:5500", "http://localhost:8000",
+    ]
 
 
 # S14: other sites cannot trigger writes
@@ -1449,13 +1459,15 @@ def test_slash_redirect_is_built_from_an_allowed_host_only(client, method):
 
 def test_layers_are_in_their_order_and_the_host_check_has_no_www_redirect(client):
     # Outermost first. The headers layer (S10c) only adds to answers; of the layers that judge a request, the host
-    # check is the first, then the origin check, CORS and the body limit.
+    # check is the first, then the origin check, CORS and the body limit. Innermost, the layer that answers an error
+    # nobody caught (S44b): its 500 leaves through all the others.
     assert [(layer.cls, layer.args, layer.kwargs) for layer in app.user_middleware] == [
         (SecurityHeadersMiddleware, (), {}),
         (HostCheckMiddleware, (), {"allowed_hosts": settings.ALLOWED_HOSTS}),
         (BaseHTTPMiddleware, (), {"dispatch": reject_foreign_origin_writes}),
         (CORSMiddleware, (), app.user_middleware[3].kwargs),
         (BodyLimitMiddleware, (), {}),
+        (UncaughtErrorMiddleware, (), {}),
     ]
     # Seen from outside: CORS has added nothing to the refusal, and the origin check has not answered in its place.
     read = client.get("/leads/", headers={**WRONG, "Origin": ALLOWED})
@@ -1699,17 +1711,70 @@ def test_headers_layer_hands_the_lifespan_on_untouched():
     assert len(handed) == 1 and all(got is given for got, given in zip(handed[0], call, strict=True))
 
 
-# Known limit, not closed by S10c: Starlette puts its own error layer outside every layer an app adds. The 500 it
-# makes for an error nobody caught passes none of ours, so it has no table (and no `Connection: close` either).
-# This test fails on the day that changes, in Starlette or here: then the limit is gone, and the note with it.
-def test_the_500_for_an_uncaught_error_is_made_outside_our_layers_and_lacks_the_table(client, monkeypatch):
+# S44b: Starlette puts its own error layer outside every layer an app adds, so its 500 for an error nobody caught
+# passed none of ours: plain text, no table, no `Connection: close`. A layer of our own, the innermost, now answers
+# first, and its 500 leaves through all the others. It says one fixed sentence, written out here, and raises the
+# error again: the server logs it, and a test sees it.
+UNCAUGHT = {"detail": "Internal Server Error"}
+
+
+def test_uncaught_error_gets_one_fixed_500_through_every_layer_and_is_raised_again(client, monkeypatch):
     async def broken():
-        raise RuntimeError("nobody catches this")
+        raise RuntimeError(MARKER)
         yield
 
     monkeypatch.setitem(app.dependency_overrides, get_db, broken)
-    answer = call_app(pieces(100), CHUNKED, method="GET")  # a body nobody reads: an answer of ours would close for it
-    assert (answer.status, type(answer.error), carried(answer.raw), answer.connection) == (500, RuntimeError, [], [])
+    unread = call_app(pieces(100), {**CHUNKED, "Origin": ALLOWED}, method="GET")  # a body nobody reads
+    plain = call_app([], method="GET")
+    for answer, connection, allowed in [(unread, CLOSE, ALLOWED.encode()), (plain, [], None)]:
+        assert (answer.status, answer.json, answer.headers[b"content-type"]) == (500, UNCAUGHT, b"application/json")
+        assert (carried(answer.raw), answer.connection) == (sorted(TABLE.items()), connection)
+        assert (answer.asked, answer.messages, answer.headers.get(b"access-control-allow-origin")) == (0, 3, allowed)
+        assert (type(answer.error), str(answer.error)) == (RuntimeError, MARKER)
+        assert MARKER.encode() not in answer.body + b"".join(name + value for name, value in answer.raw)
+    with pytest.raises(RuntimeError, match=MARKER):  # the test client hands the server's error on, as its own type
+        client.get("/leads/")
+
+
+# The layer alone, on a stand-in for what is below it. It answers once or not at all, and the error that leaves it is
+# always the one that came: `BodyRefused` is the body limit's to answer, after an answer has begun nothing more can
+# be said, a request that is called off is no error, and what is not an HTTP request gets no HTTP answer. It writes
+# nothing to the log: the server does, once.
+@pytest.mark.parametrize("kind, error, begins, sent", [
+    ("http", Exception(MARKER), False, [("http.response.start", 500), ("http.response.body", None)]),  # any error at all
+    ("http", RuntimeError(MARKER), True, [("http.response.start", 200)]),
+    ("http", BodyTooLarge(), False, []),
+    ("http", BodyTooSlow(), False, []),
+    ("http", asyncio.CancelledError(), False, []),
+    ("websocket", RuntimeError(MARKER), False, []),
+    ("lifespan", RuntimeError(MARKER), False, []),
+], ids=["answered", "answer had begun", "body too large", "body too slow", "called off", "websocket", "lifespan"])
+def test_uncaught_error_layer_answers_once_or_not_at_all_and_raises_the_same_error(caplog, kind, error, begins, sent):
+    said = []
+
+    async def below(scope, receive, send):
+        if begins:
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+        raise error
+
+    async def send(message):
+        said.append(message)
+
+    with pytest.raises(type(error)) as raised:
+        asyncio.run(UncaughtErrorMiddleware(below)({"type": kind}, None, send))
+    assert raised.value is error and [(message["type"], message.get("status")) for message in said] == sent
+    assert MARKER.encode() not in b"".join(message.get("body", b"") for message in said) and caplog.records == []
+
+
+def test_uncaught_error_layer_hands_on_what_is_not_http_once_and_untouched():
+    handed = []
+
+    async def below(*call):
+        handed.append(call)
+
+    call = ({"type": "lifespan"}, object(), object())
+    asyncio.run(UncaughtErrorMiddleware(below)(*call))
+    assert len(handed) == 1 and all(got is given for got, given in zip(handed[0], call, strict=True))
 
 
 # S10d: the API serves the dashboard page itself, below `/dashboard/`: opened there, the page needs no second server.
@@ -1848,3 +1913,33 @@ def test_dashboard_files_need_their_folder_and_follow_no_link_out_of_it(tmp_path
     inside = TestClient(Starlette(routes=[Mount("/dashboard", app=dashboard_files(served))]))
     assert [inside.get(f"/dashboard/{name}").text for name in ("page.txt", "inside.txt")] == ["page", "page"]
     assert [inside.get(f"/dashboard/{name}").status_code for name in ("link.txt", "folder/secret.txt", "folder/")] == [404, 404, 404]
+
+
+# S45: whatever lies in the folder is published the moment it lies there, to anyone who can reach the API: a note, a
+# backup copy, an `.env`. So a new file goes onto this list on purpose, or not into the folder at all. The folder is
+# read from the disk, not from Git, which is told to overlook just such files. The test guards at test time only: a
+# file dropped into a running deployment is not seen by it.
+PUBLISHED = ["index.html"]
+
+
+def entries(folder):
+    """Every file and folder below `folder`, dot files included, as a path relative to it. A link is named, not followed."""
+    return sorted(
+        Path(here, name).relative_to(folder).as_posix()
+        for here, folders, files in os.walk(folder) for name in folders + files
+    )
+
+
+def test_dashboard_folder_holds_the_published_files_and_nothing_else():
+    assert entries(DASHBOARD_DIR) == sorted(PUBLISHED)
+
+
+# The real folder holds one file, so it cannot show what the walk sees: a made-up one does.
+def test_entries_are_dot_files_subfolders_empty_folders_and_links_too(tmp_path):
+    (tmp_path / "sub" / "deeper").mkdir(parents=True)
+    (tmp_path / "empty").mkdir()
+    for name in ("index.html", ".env", "sub/note.txt", "sub/deeper/.hidden"):
+        (tmp_path / name).write_text("")
+    (tmp_path / "link").symlink_to(tmp_path / "sub", target_is_directory=True)
+    assert entries(tmp_path) == [".env", "empty", "index.html", "link", "sub", "sub/deeper", "sub/deeper/.hidden", "sub/note.txt"]
+    assert entries(tmp_path / "missing") == []  # a folder that is not there is not the list either

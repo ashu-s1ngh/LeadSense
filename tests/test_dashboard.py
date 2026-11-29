@@ -39,6 +39,13 @@ Q44c: a lead row's own class is `lead-row`; the page's stylesheet gives no rule 
       owners.
 Q44d: the one-line clamp of the lead's title and of the top-stack card is the page's own class `one-line` with its own rule; `line-clamp-1`,
       which is Tailwind's name, is gone from the page.
+S10f: the API's address is the one set by hand, else the page's own origin for a page that came over http(s) from below `/dashboard/`, else
+      the default; both requests build their address from it (the rule's line was run in Node).
+Q48a: the toast is seen through one class: `showToast` alone gives it and its own timer takes the same one away, the timer of the toast before
+      cleared first; the stylesheet's rule for that class is the one thing between unseen and seen.
+Q48b: that class is the page's own name `toast-shown`; `visible`, which is Tailwind's name, is on the list of names the stylesheet gives no rule to.
+Q52a: the page's two scripts name no way to ask the network besides `fetch`, which is only ever called, and none to run text as code; the text
+      they write into the page holds only the eleven tags of today and no `url(` that leaves the page.
 """
 import re
 from pathlib import Path
@@ -248,7 +255,24 @@ def test_toast_is_a_status_region_that_enters_on_the_enter_curve_and_leaves_fast
     assert re.search(r'<div id="toast" class="toast [^"]*" role="status">', PAGE)
     still = {(selector, name): value for media, selector, name, value in declarations("transition") if not media}
     assert still[".toast", "transition"] == "opacity var(--motion-fast) var(--motion-ease-exit)"
-    assert (still[".toast.visible", "transition-duration"], still[".toast.visible", "transition-timing-function"]) == ("var(--motion-base)", "var(--motion-ease-enter)")
+    assert (still[".toast.toast-shown", "transition-duration"], still[".toast.toast-shown", "transition-timing-function"]) == ("var(--motion-base)", "var(--motion-ease-enter)")
+
+
+# Q48a: the toast's show and its hide are held together
+
+def test_toast_is_shown_by_one_class_that_its_own_timer_takes_away_again():
+    body = [line.strip() for line in re.search(r"function showToast\(message\) \{\n(.*?)\n        \}", SCRIPT, re.S).group(1).splitlines()]
+    (name,) = re.findall(r"classList\.add\('([\w-]+)'\)", " ".join(body))  # read from the page: a rename of the class changes no line here
+    # The class given is the class taken away, by the timer; the timer of the toast before is cleared first, so it cannot hide this one early.
+    assert body == ["const toast = $('toast');", "toast.textContent = message;", f"toast.classList.add('{name}');", "clearTimeout(toastTimer);",
+                    f"toastTimer = setTimeout(() => toast.classList.remove('{name}'), 3200);"]
+    # Nothing else in the script gives or takes that class, reaches for the toast or touches its timer.
+    assert [call for call, given in re.findall(r"classList\.(\w+)\('([\w-]+)'", SCRIPT) if given == name] == ["add", "remove"]
+    assert len(re.findall(r"""['"`][#.]?toast['"`]""", SCRIPT)) == 1 and len(re.findall(r"\btoastTimer\b", SCRIPT)) == 3
+    # The class is the one thing between unseen and seen: the toast starts without it, and of all that can hide an element its rules set these two only.
+    assert name not in re.search(r'<div id="toast" class="([^"]*)"', PAGE).group(1).split()
+    seen = [(media, selector, set_, value) for hides in ("opacity", "visibility", "display") for media, selector, set_, value in declarations(hides) if "toast" in selector]
+    assert seen == [("", ".toast", "opacity", "0"), ("", f".toast.{name}", "opacity", "1")]
 
 
 def test_sync_button_shows_work_then_a_tick_that_only_moves_when_motion_is_allowed():
@@ -431,7 +455,7 @@ def test_links_buttons_and_fields_fade_their_colours_from_the_tokens_for_everyon
     assert default == {"transition-property": FADES, "transition-duration": "var(--motion-fast)", "transition-timing-function": "var(--motion-ease-standard)"}
     # Zero specificity, so it must be the only transition these elements get: no other rule of the page may name a transition for them.
     own = {selector for _, selector, _, _ in declarations("transition")}
-    assert own == {":where(a, button, input)", ':where(button, a[class*="px-"])', ".lead-row", ".toast", ".toast.visible", "article.soft-card"}
+    assert own == {":where(a, button, input)", ':where(button, a[class*="px-"])', ".lead-row", ".toast", ".toast.toast-shown", "article.soft-card"}
     # The seven that carried the utility are such elements.
     for control in ("search-input", "refresh-button", "prev-page", "next-page", "sync-button"):
         assert re.search(rf'<(input|button) id="{control}"', PAGE), control
@@ -593,14 +617,14 @@ def test_every_class_the_stylesheet_names_is_carried_by_an_element_or_given_by_t
     assert not dead, f"the page's stylesheet has a rule for a class that nothing carries: {dead}"
     # The readers see every kind: a class of the markup, of the small-screen block, of a script template, of a `${...}` in one, of a classList call.
     # A name inside a `${...}` that is not quoted text is the script's own word, not a class.
-    assert {"bg-ink", "sidebar-bottom", "skeleton-bar", "row-enter", "visible"} <= STYLED & used and "enter" not in used
+    assert {"bg-ink", "sidebar-bottom", "skeleton-bar", "row-enter", "toast-shown"} <= STYLED & used and "enter" not in used
 
 
 # Q44c: no class with two owners
 # Names Tailwind has a rule or a meaning for. Its whole list comes from the CDN, so these are the ones that have bitten or would be an easy accident here.
-# Not on it yet: `visible`, which is Tailwind's too and the toast's state class today (found during Q44c, left for an item of its own).
 TAILWIND_NAMES = {
     "table-row", "line-clamp-1",  # have bitten (Q44)
+    "visible",  # was the toast's state class until Q48b, which is `toast-shown` now
     "table", "table-cell", "table-row-group",  # next to `lead-row`, `leads-table`, `table-wrap`
     "truncate",  # next to the page's clamp (`one-line`)
     "hidden", "invisible", "collapse",  # next to the state classes (`loading`, `synced`, `active`)
@@ -955,4 +979,51 @@ def test_a_load_cut_off_at_its_last_page_says_so_in_fixed_words_and_the_flag_is_
     assert SCRIPT.count("CAPPED_NOTE") == 2 and len(re.findall(r"\bleadsCapped\b", SCRIPT)) == 3
     # The flag tells of the list that is stored: it starts false and is set on the line after the store, from what the reader of the pages said.
     assert re.findall(r"\bleadsCapped\s*=(?!=)\s*([^;]*);", SCRIPT) == ["false", "capped"] and "\n                allLeads = leads;\n                leadsCapped = capped;\n                renderStats();\n" in SCRIPT
+
+
+# S10f: the API's address follows the page
+
+def test_api_address_is_the_one_set_by_hand_then_the_pages_own_below_dashboard_then_the_default():
+    (rule,) = re.findall(r"\n\s*const API_BASE = (.*);\n", SCRIPT)
+    by_hand, scheme, path, own, default = re.fullmatch(r"(.+?) \|\| \((.+?) && (.+?) \? (.+?) : (.+?)\)", rule).groups()
+    # In this order: what was set by hand, as before S10f; the page's own origin, which is the API's when the API served the page; the default.
+    assert (by_hand, own, default) == ("window.LEADSENSE_API_URL", "location.origin", "'http://127.0.0.1:8000'")
+    # Both must hold for the middle one: a page opened from a file has the origin `null`, and the slash closes the prefix (`/dashboardx/` is not the API's folder).
+    assert (scheme, path) == ("['http:', 'https:'].includes(location.protocol)", "location.pathname.startsWith('/dashboard/')")
+    # The rule is the only place in the whole page that reads the page's address or names the one set by hand, so the page itself never sets it.
+    assert len(re.findall(r"\blocation\b", PAGE)) == 3 and PAGE.count("LEADSENSE_API_URL") == 1
+
+
+def test_both_requests_build_their_address_from_the_one_constant_and_the_script_holds_no_other_address():
+    assert re.findall(r"fetch\(`(\$\{\w+\}/[\w/]*)", SCRIPT) == ["${API_BASE}/leads/", "${API_BASE}/leads/sync"] and SCRIPT.count("fetch(") == 2
+    # Set once and read by the two requests only; the default is the one full address in the script.
+    assert len(re.findall(r"\bAPI_BASE\b", SCRIPT)) == 3 and re.findall(r"\w+://[^\s'`]*", SCRIPT) == ["http://127.0.0.1:8000"]
+
+
+# Q52a: the page's scripts ask the network through those two requests only
+# The text of both scripts written into the page, without their tags: Tailwind's settings in the head, which can ask the network like the other, then
+# the page's own. Not a request of the page: a link the script builds from a lead's address (`<a href>`) is followed only when the reader clicks it,
+# and `safeUrl` holds what it may be (S24). What a text test cannot see: a name put together from pieces (`window['ev' + 'al']`).
+INLINE = re.findall(r"<script>(.*?)</script>", PAGE, re.S)
+CODE = [re.sub(r"(?m)(^|\s)//.*$", "", code) for code in INLINE]  # the same without comments: some of them say `fetch` or `<style>`
+ASKS = re.compile(  # the other ways to ask the network or to load something; what builds a loading tag without any text; the ways to run text as code
+    r"\b(?:XMLHttpRequest|WebSocket|EventSource|importScripts|Image|Audio|navigator|eval|Function)\b"  # `navigator`: sendBeacon, serviceWorker; `Function` works without `new`
+    r"|Work(?:er|let)\b|createElement"  # also SharedWorker, and a worklet's `addModule`; createElementNS
+    r"|\b(?:import|open)\s*\("  # a dynamic import; window.open and a request object's open
+    r"""|\bset(?:Timeout|Interval)\(\s*['"`]""")  # a timer given text to run
+TAGS = {"a", "bdi", "defs", "div", "linearGradient", "p", "polyline", "span", "stop", "td", "tr"}  # none of them loads anything by itself
+
+
+def test_scripts_name_no_way_to_ask_the_network_besides_fetch_and_none_to_run_text_as_code():
+    assert len(INLINE) == 2 and "tailwind.config = {" in INLINE[0] and INLINE[1] == SCRIPT[len("<script>"):]
+    assert [found.group(0) for code in INLINE for found in ASKS.finditer(code)] == []
+    # `fetch` is only ever called, never handed on under another name; S10f holds the two calls and what they ask for.
+    assert [re.findall(r"\bfetch\b(?!\()", code) for code in CODE] == [[], []]
+
+
+def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_address_to_load():
+    # A tag that is new stops the test until it is put on the list on purpose.
+    assert [set(re.findall(r"<([A-Za-z][\w-]*)", code)) for code in CODE] == [set(), TAGS]
+    # `url(#name)` points at something in the same drawing, as the chart's fill does; any other `url(` would be fetched.
+    assert [re.findall(r"(?i)\burl\((?!#).{0,30}", code) for code in INLINE] == [[], []]
 

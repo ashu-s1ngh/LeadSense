@@ -6,6 +6,7 @@ from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import settings
 from app.core.host_check import HostCheckMiddleware
 from app.core.security_headers import SecurityHeadersMiddleware
+from app.core.uncaught_errors import UncaughtErrorMiddleware
 from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.api import leads
@@ -50,8 +51,13 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Added first, so it runs last: another site's write still gets its 403, and the dashboard's browser may
-# read the 413 because CORS adds its headers to it. Neither of those layers reads the body.
+# Added first, so it is the innermost: the 500 it makes for an error nobody caught leaves through every layer below,
+# so it closes the connection while a body is unread and carries the CORS and the security headers like any other
+# answer. It raises the error again, so the server still logs it.
+app.add_middleware(UncaughtErrorMiddleware)
+
+# Added before the layers that judge a request, so it runs after them: another site's write still gets its 403, and
+# the dashboard's browser may read the 413 because CORS adds its headers to it. Neither of those layers reads the body.
 app.add_middleware(BodyLimitMiddleware)
 
 app.add_middleware(

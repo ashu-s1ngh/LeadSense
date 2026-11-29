@@ -42,7 +42,8 @@ class Settings(BaseSettings):
     # needs a fraction of that. The floor leaves time for lost packets to be sent again.
     BODY_TIMEOUT_SECONDS: int = Field(default=30, ge=5)
     # Browser origins that may call the API; comma-separated in the environment.
-    # Port 5500 is where the dashboard is served, port 8000 is the API itself.
+    # Port 5500 is the page from a second server. Port 8000 is the page the API serves itself, at `/dashboard/`:
+    # a browser puts `Origin` on every `POST`, a same-origin one too, so that page's writes carry the API's own origin.
     CORS_ORIGINS: Annotated[list[str], NoDecode] = [
         "http://127.0.0.1:5500",
         "http://localhost:5500",
