@@ -4,6 +4,184 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-29, session 17, seventh pass, added at the end of the wrap-up: the same items were also done in another checkout
+
+**Found:** while saving the wrap-up notes, the main session's memory of this project showed that another conversation of the owner (it calls itself session 18, checkout `leadsense-v2-edit`) started from the same commit `3a5b06f` while this one was running, did the same six items there (S11n, Q75, S11o, Q77, S11q and the `animate` item) and wrapped up, also without a commit. That folder was not read from here (the owner's rule); this is from the notes that conversation left.
+
+**What it means:** the two checkouts hold two versions of the same work on top of `3a5b06f`, and they do not fit together. The tests differ in detail (there 797 tests, here 796), and the new items carry other letters: here S11r is the folders at the repo root, S11s the `__pycache__` import, Q79 the `image-set(` in the scripts' text, Q80 the `animate` item; there, by its notes, S11r is the dotted modules, S11s `app/__init__.py`, Q79 `animate`, Q80 `image-set(`, with S11t and Q81 besides. Only one of the two should be committed; the other's findings that are missing in it (here: the root folders and `__path__` ways K1 and K2, the encoding ways with `utf-7`, the form feed in `splitlines()`; there, by its notes: symlinks under `app/`, dotted modules, `StylePropertyMap`) can be carried over as items afterwards.
+
+**Done about it:** nothing in either folder; the choice is the owner's. The owner is told in the reply.
+
+---
+
+## 2026-11-29, session 17, seventh pass: wrap-up of the session
+
+**Asked:** "Okay now wrap up the chat. Also if there are any leftover promises unfulfilled that you said you would do but ended up not doing, then just fulfill them real quick and wrap up the chat."
+
+**Promises:** none open. Every round that was started is finished, checked and in the docs; the one thing I said I would do during the rounds ("check their work and update the docs when they report") was done each time. The lists under "Next tasks (info)" are information, not promises (the owner's rule), and nothing of them was started.
+
+**Final check:** 796 tests pass (622 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`. Nothing runs: no routine on the account, no background task or monitor in this conversation, both agents idle, no mutation copy left, no stray file in `frontend/`, `app/` or `tests/`.
+
+**Docs against the code:** the checklist's counts were counted again from the file and agree (127 done, 95 open: 36 security, 1 harness, 11 bugs, 41 quality, 6 features); its command line and the walkthrough's say 796, as the run does; every setting of `app/core/config.py` (11) is named in the walkthrough. The known gap is unchanged: `README.md` has no row for `API_DOCS_ENABLED` (S17c, open, the main session's).
+
+**What the session did** (it began with 793 tests, 121 done, 93 open; it ends with 796 tests, 127 done, 95 open):
+
+| Pass | Asked | Done |
+|---|---|---|
+| 1 | the rules from `PREFERENCES.md`; setup | `.venv`, 793 pass; all of session 16 found in Git at `3a5b06f` |
+| 2 | start the agents, their tasks | the two agents created; S11n, Q75 done (two and one follow-ups on the same items); S11o, S11p, Q78, Q79 new |
+| 3 | what is next; then S11o, Q77 | both done (one follow-up for Q77); S11q and Q80 cut off before the round; S11r new |
+| 4 | continue, keep it short | S11q, Q80 done; S11s new |
+| 5 | the tests | 796 pass |
+| 6 | close background work | nothing to close |
+
+**What changed for a user:** nothing. All six items are tests; nothing in `app/` or `frontend/` changed. What changed for whoever works on the code, each until the test is changed openly: a second `Cooldown` or a changed line among the three that name it (S11n); an import under `app/` of a module that is not on the list of 23, the standard library included (S11o); a file under `app/` that is not `.py` (S11q); in the page's scripts, ten stylesheet names (Q75), `.style`, `setProperty`, `styleMap` and the word `style` in the code (Q77), five animation names (Q80).
+
+**Rules given or changed in the session:** none changed. "Keep it short. Don't do too long of a task" (fourth pass) is the small-steps rule said again; noted in `PREFERENCES.md` section 5 in this pass, which should have happened in the fourth.
+
+**Uncommitted on `3a5b06f`** (6 paths, no new file): `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Waiting for the owner:** as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13 (Q29 waits for it), S12 (D2).
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11r, then S11s, S11p (after the main session's lookup of Python's encoding line), S11i, S11g, S11k, Q46, 1.4; frontend Q78, then Q79, Q76, S11h (after S11g), Q68, Q69, S11j, Q70, Q64, Q49, Q53; the main session S17c, the lookup for Q66, S10g, the lookup for S10e.
+
+---
+
+## 2026-11-29, session 17, sixth pass: background work checked, asked by the owner
+
+**Asked:** "Okay now let's check if there is any background activity going on. If there is any scheduled task, cron job, background task, automation, or whatever that is that might be running in the background, then just stop them or delete them ... We don't want anything in the background."
+
+**Checked and found:** no routine on the account (the list for all chats is empty); no background task or monitor in this conversation; the two agents `backend` and `frontend` are idle (finished, not running); no `crontab` for the user; no process of this checkout (no `pytest`, server or mutation run; no mutation copy under `.venv/tmp/mut/`). Nothing had to be stopped or deleted.
+
+**Seen and left alone, because it is not this project's:** a `pytest` run working in `alfred-v2-main` (another conversation's live work) and a system `node` job.
+
+**State:** unchanged: 796 tests, the same six paths uncommitted on `3a5b06f`.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11r; frontend Q78; the main session S17c.
+
+---
+
+## 2026-11-29, session 17, fifth pass: the tests run once more, asked by the owner
+
+**Asked:** "All right, the tests."
+
+**Result:** 796 pass (622 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`. No code, test or page file changed in this pass; the same six paths are uncommitted on `3a5b06f`. Nothing runs in the background.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11r; frontend Q78; the main session S17c.
+
+---
+
+## 2026-11-29, session 17, fourth pass: S11q (the files under `app/` are `.py` files only) and Q80 (the page's script starts no animation of its own)
+
+**Asked:** "Okay continue where we left off. Keep it short. Don't do too long of a task."
+
+**How it was read:** "continue" is the two tasks named under "Next tasks (info)" of the third pass: backend S11q, frontend Q80, both cut off as very small items in that pass. "Keep it short": both briefs asked for small work and a short report and capped the agents' own tries at three; no follow-up round was planned and none was needed.
+
+**Before the briefs** (size and decision, written on the items first): both stayed whole. S11q: one test, `__pycache__` folders left out. Q80: one line in `ASKS` with five names (`animate`, `KeyframeEffect`, `Animation`, `getAnimations`, `setKeyframes`), from memory, not looked up.
+
+**S11q, backend agent.** `test_every_file_under_app_is_a_py_file` in `tests/test_security.py`. The briefed mutations fail it alone. The agent showed that a sentence of my decision was false: Python does import a plainly named `.pyc` from a `__pycache__` folder, as `app.__pycache__.window`. The test was not changed; the gap is S11s, and the false sentence is corrected in the item's Done block.
+
+**Q80, frontend agent.** One line in `ASKS` in `tests/test_dashboard.py`; every briefed mutation passed before and fails after; no survivor of a new kind.
+
+**Checked by the main session:** both diffs read; my own mutations on fresh copies (`.venv/tmp/mut/run_s17c.py`): 3 for S11q and 6 for Q80 fail the one test alone, one more `requestAnimationFrame` passes; the `__pycache__` survivor passes all 796.
+
+**Result:** 796 tests pass (622 security, 88 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`. Changed: `tests/test_security.py` (one test), `tests/test_dashboard.py` (one line). Nothing in `app/` or `frontend/` changed. For a user nothing changed. For whoever works on the code: a file under `app/` that is not a `.py` file (a data file too), and any of five animation names in the page's scripts, fail a test until the test is changed openly.
+
+**New item:** S11s (no import under `app/` goes through a `__pycache__` folder).
+
+**Counts:** 127 done, 95 open (36 security, 1 harness, 11 bugs, 41 quality, 6 features).
+
+**State:** uncommitted on `3a5b06f`: `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md` and the three docs. No commit. Both agents idle, no background task, no mutation copy left, `frontend/` holds only `index.html`.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11r; frontend Q78; the main session S17c. One item per agent per round.
+
+---
+
+## 2026-11-29, session 17, third pass: S11o (the app imports 23 top-level modules and no other) and Q77 (the page's script sets no style by itself)
+
+**Asked:** first "Okay what is next on the line?" (answered: backend S11o, frontend Q77, the main session S17c; nothing started), then "Okay, S11O to backend and Q77 to frontend."
+
+**Before the briefs** (size and decision, written on the items first; both items were cut):
+- S11o had two halves. The files under `app/` that are not `.py` became S11q. For the half that stayed the decision changed the Steps: not "an import names nothing of the repo root", which a package put anywhere else Python looks would pass, and `importlib` or `runpy` too, but a held list of the 23 top-level names the app imports today, and no relative import. The cost is written on the item: every new module, from the standard library too, changes the list openly.
+- Q77 lost `animate`, which became Q80. What stayed is one line of names in `ASKS` (`.style`, `setProperty`, `styleMap`) and one line that the scripts' code does not say the word `style` at all: `['style']`, `const { style } = x` and `setAttribute('style', ...)` pass any list of names and all need the word; the code did not say it (three comments do, and may).
+
+**S11o, backend agent, one step.** `test_app_imports_these_23_top_level_modules_and_none_relatively` in `tests/test_security.py`. Every briefed mutation failed it alone. The agent corrected one sentence of mine: "a module reached without an import statement" is not what the test cannot see, since `from logging import sys` is an import statement and passes; the comment now says "a module that no import names by its own first name". Two survivors of a new kind: the name stays on the list and the code is somewhere else (`app`'s own search path made longer in `app/__init__.py`; a folder `apscheduler/` at the repo root found before the installed package). The test was not changed for them.
+
+**Q77, frontend agent, two steps.**
+1. The two lines as decided; every briefed mutation passed before and failed after, Q78's `querySelector('style')` line among them. One survivor was a fault of my decision: the word was read in small letters only, and an HTML page takes `STYLE` as well.
+2. Follow-up, same item: the word in any mix of capitals.
+
+**Checked by the main session:** both diffs read; my own mutations on fresh copies (`.venv/tmp/mut/run_s17b.py`): 6 for S11o and 14 for Q77 fail the one test alone, a comment saying "style" passes; every survivor that became an item or a note was run and passes all 795.
+
+**Result:** 795 tests pass (621 security, 88 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`. Changed: `tests/test_security.py` (one test), `tests/test_dashboard.py` (one line in `ASKS`, one assert). Nothing in `app/` or `frontend/` changed. For a user nothing changed. For whoever works on the code: a new import of a module the app does not import yet, the standard library included, and the word `style` anywhere in the page's script code, fail a test until the test is changed openly.
+
+**New items:** S11q (cut from S11o: the files under `app/` are `.py` only), Q80 (cut from Q77: `animate`), S11r (a listed name finds its code where the name says: the folders at the repo root as a held list, `app/__init__.py` empty). Notes: Q78 (most of it now fails Q77's word rule; left is the `<style>` element reached by place), Q64 (the body's `background`), Q69 (the word spelled with `\x` or `\u` in the main script).
+
+**Known limits, written on the items, no item made:** a module that no import names by its own first name (`__import__`, `logging.sys`, `exec`); `['style']` behind a text with ` //` on the same line; a name put together from pieces; the style object found by a loop without a name.
+
+**Counts:** 125 done, 96 open (36 security, 1 harness, 11 bugs, 42 quality, 6 features).
+
+**State:** uncommitted on `3a5b06f`: `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md` and the three docs. No commit. Both agents idle, no background task, no mutation copy left, `frontend/` holds only `index.html`.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11q; frontend Q80; the main session S17c. One item per agent per round.
+
+---
+
+## 2026-11-29, session 17, second pass: S11n (the app names `Cooldown` on three lines) and Q75 (the page's script cannot give a stylesheet a rule from a text)
+
+**Asked:** "Okay start up the agents and assign them their respective tasks."
+
+**How it was read:** the two agents of the rules are created in this conversation (`backend`, `frontend`, roles as in section 6 of `PREFERENCES.md`) and each gets the first item of its line under "Next tasks (info)": backend S11n, frontend Q75. One item each (section 6). The owner was told the two tasks before the briefs went out.
+
+**Before the briefs** (size and decision, written on the items first):
+- S11n stayed whole, one test, but the decision widened its Steps: counting the calls of the name `Cooldown` is passed by the class under another name (`import Cooldown as Window`, `limits.Cooldown(...)`, `Second = Cooldown`), so the test holds every node that names the class, with its file and its line; a probe showed three such lines today.
+- Q75 stayed whole, one line in `ASKS`; `addRule`, the older name of `insertRule`, joined the six names from memory (a name the script does not use costs nothing on the list). One way round was named in the brief as expected to survive: text written into the `<style>` element itself.
+
+**S11n, backend agent, three steps.**
+1. The test as decided: `test_app_names_cooldown_on_these_three_lines_and_nowhere_else` in `tests/test_security.py`. All briefed mutations failed it. The agent then got past it twice: the route's line moved into a loop or into a function that runs twice reads the same once stripped (my decision had said "stripped"). A third way was a gap elsewhere: a package outside `app/`.
+2. Follow-up, same item: the lines held whole. The agent closed the two, found that `splitlines()` also cuts at a form feed (a comment with one above the line shifted the lookup by a line; now `split("\n")`), and got past the whole line three more times: the line stands at the left edge but continues a statement begun above (a keyword argument of `dict(`, a `for` ending in a backslash). It proposed the fix and had tried it on a copy.
+3. Second follow-up, same item: each node is held with the line on which its module-level statement begins. A statement that begins with one of the three lines, as written, is that statement and nothing more; anything inside a function, a loop or the class gives another line or one more entry. All ways so far fail it.
+
+**Q75, frontend agent, two steps.**
+1. The seven names on one line of `ASKS`; every briefed mutation passed before and failed after. Among the survivors one was the item's own ground: a step given to one of the page's `@keyframes` by `...sheet.cssRules[0].appendRule(...)`.
+2. Follow-up, same item: `appendRule`, `cssRules` and the whole word `sheet` joined the line. A comment in the scripts may not say "sheet" as a word any more; "stylesheet" passes.
+
+**Checked by the main session:** both diffs read; 25 mutations of my own wording run on fresh copies (`.venv/tmp/mut/run_s17a.py`, each a full run, copy deleted): 10 for S11n and 14 for Q75 fail the one test alone, a comment saying "stylesheet" passes; every survivor that became an item or a note was run and passes all 794. A copy needs `README.md`, `requirements.txt` and `.gitignore` beside the folders (both agents found the brief's list short: two tests read those files).
+
+**Result:** 794 tests pass (620 security, 88 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`. Changed: `tests/test_security.py` (one test), `tests/test_dashboard.py` (one line). Nothing in `app/` or `frontend/` changed. For a user nothing changed. For whoever works on the code: a second `Cooldown` anywhere under `app/`, or a change to one of the three lines that name it, and any of ten stylesheet names in the page's scripts (comments too), fail a test until the test is changed openly.
+
+**New items:** S11o (code of the repo's that S11n's test does not read: a package outside `app/`, a file under `app/` that is not `.py`), S11p (a `.py` file under `app/` with an encoding line of its own; needs my lookup of the pattern first), Q78 (text into the `<style>` element, or a clone of it), Q79 (`image-set(`, `@import` in the scripts' text, through Tailwind's script or settings). Notes: Q77 (`styleMap`, `setAttribute('style', ...)`, `animate`), Q64 (a clone of the stylesheet's `<link>`).
+
+**Known limits, written on the items, no item made:** the class reached without its name (`type(sync_cooldown)(...)`, `getattr`, a copy, a decorator, `runpy.run_path` of `leads.py`); a sheet reached without a name on the list; a name put together from pieces.
+
+**Counts:** 123 done, 95 open (35 security, 1 harness, 11 bugs, 42 quality, 6 features).
+
+**State:** uncommitted on `3a5b06f`: `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md` and the three docs. No commit. Both agents idle, no background task, no mutation copy left, `frontend/` holds only `index.html`.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11o; frontend Q77; the main session S17c. One item per agent per round.
+
+---
+
+## 2026-11-29, session 17, first pass: the rules read and setup in checkout `leadsense-v2-try`
+
+**Asked:** "The repo is up to date. Let's try by checking out the preferences.md file and we are going to use that as sort of a rule kind of thing for this chat. Set up the environment, or whatever that is, for this chat."
+
+**Preferences:** `PREFERENCES.md` read in full (94 lines, 11 sections) and taken as the rules of this conversation from this turn on. Nothing in it was new and no rule changed; only its "Last updated" line names this session. Replies stay one line (section 4, session 16) until the owner says otherwise.
+
+**How "set up the environment" was read:** the setup turn of section 1 of the rules: dependency files, `.venv`, the install, the three docs, a look at the code, the tests, no source file edited. The two agents were not started: the message does not name them, and section 6 says they get work only on the owner's word.
+
+**Base:** commit `3a5b06f` ("Sync LeadSense updates from leadsense-v2-core"), clean tree. `git diff --stat 65858d1 HEAD` shows exactly the 7 paths session 16 left uncommitted (`frontend/index.html`, `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md` and the three docs): all of session 16 is in Git.
+
+**Setup:** `.venv` built inside the repo by the recipe of the walkthrough (Python 3.15.2, `TMPDIR` is `.venv/tmp`, pip without cache or config file). 793 tests pass (619 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`.
+
+**Docs against the code:** the checklist's counts (121 done, 93 open) were counted again from the file and agree; the walkthrough's commands and its test count agree with the run. The known gap is as session 16 left it: `README.md` has no row for `API_DOCS_ENABLED` (S17c, open, the main session's).
+
+**Changed:** this entry and the "Last updated" lines of the checklist, the walkthrough and `PREFERENCES.md`. Nothing in `app/`, `tests/` or `frontend/`. No commit, nothing in the background, no agent exists in this conversation yet.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11n; frontend Q75; the main session S17c. One item per agent per round.
+
+---
+
 ## 2026-11-29, session 16, eighth pass: wrap-up of the session
 
 **Asked:** "All right start wrapping up the chat. If there are any promises left hanging by you that you say that you do but you do not do, then just fulfill them. We don't want anything to be left hanging around. Also keep your response to only one line."

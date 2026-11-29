@@ -1029,6 +1029,9 @@ ASKS = re.compile(  # the other ways to ask the network or to load something; wh
     r"|Work(?:er|let)\b|createElement"  # also SharedWorker, and a worklet's `addModule`; createElementNS
     r"|\b(?:write|writeln)\b|insertAdjacentHTML"  # `'<' + 'script ...'` written into the page; the word itself, called or not (`document['write']`), in comments too; `rewrite` is not it
     r"|outerHTML|createContextualFragment|DOMParser|parseFromString|setHTML|parseHTML|execCommand"  # the other writers and readers of markup from a text; `setHTML` and `parseHTML` also with `Unsafe` behind; `execCommand`: its `insertHTML`
+    r"|insertRule|addRule|appendRule|cssRules|styleSheets|adoptedStyleSheets|\bsheet\b|CSSStyleSheet|replaceSync|cssText"  # a rule or a sheet from a text, behind Q61's back (`addRule`: the older `insertRule`; `appendRule`: a keyframe; `sheet` as a word, in comments too, `stylesheet` is not it); the script changes style through `classList` only and reads two tokens (`getComputedStyle`), no `.style`
+    r"|\.style\b|setProperty|[sS]tyleMap"  # a style value given to an element behind Q61's and Q65's back; `attributeStyleMap` and `computedStyleMap` too; the word `style` itself is held in the test below
+    r"|\banimate\b|KeyframeEffect|\bAnimation\b|getAnimations|setKeyframes"  # an animation made or changed by the script: its frames are style values too; the page's motion is CSS, started by classes (Q44); `requestAnimationFrame` is another word
     r"|\b(?:import|open)\s*\("  # a dynamic import; window.open and a request object's open
     r"""|\bset(?:Timeout|Interval)\(\s*['"`]""")  # a timer given text to run
 TAGS = {"a", "bdi", "defs", "div", "linearGradient", "p", "polyline", "span", "stop", "td", "tr"}  # none of them loads anything by itself
@@ -1039,6 +1042,10 @@ def test_scripts_name_no_way_to_ask_the_network_besides_fetch_and_none_to_run_te
     assert [found.group(0) for code in INLINE for found in ASKS.finditer(code)] == []
     # `fetch` is only ever called, never handed on under another name; S10f holds the two calls and what they ask for.
     assert [re.findall(r"\bfetch\b(?!\()", code) for code in CODE] == [[], []]
+    # Nor does the code say the word `style`: `x['style']`, `const { style } = x` and `setAttribute('style', ...)` pass a list of names and all need it. The cost: the page's code may
+    # not say it (comments may; `getComputedStyle` and `stylesheet` are other words). `CODE` cuts at ` //` inside a text too, which hides the rest of that line; so `.style` is in `ASKS`.
+    # In any mix of capitals: an HTML page takes attribute and tag names in any letters (`setAttribute('STYLE', ...)`, `querySelector('STYLE')`).
+    assert [re.findall(r"(?i)\bstyle\b", code) for code in CODE] == [[], []]
 
 
 def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_address_to_load():

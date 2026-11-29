@@ -2192,6 +2192,67 @@ def test_job_module_imports_only_these_five_wherever_an_import_stands():
     ])
 
 
+# S11n: the three tests above pass a second `Cooldown` built where the job needs no new import to reach it, on
+# `GitHubProvider` for one, and claimed by the job through it. So the text of the whole app is held: in every `.py`
+# file under `app/`, whatever carries the name `Cooldown` (a name, an attribute, an import and the name it is
+# imported under, a class or a function) is held with the line on which its statement of the module begins, whole,
+# in the order of the files and the statements. A statement that begins with one of these three lines, as written,
+# is that statement and nothing more; a node inside a function, a loop or the class gives one more entry or another
+# line. What it costs: a second cooldown, wanted one day for another route, or a change to one of the three lines,
+# fails this test until the list is changed, openly; a comment or a text that says the word costs nothing. What it
+# cannot see: the class reached without its name (`type(sync_cooldown)(...)`, `getattr(limits, "Cooldown")`, a copy
+# of the route's object, `leads.py` read a second time by `runpy.run_path`), and a limit kept by hand.
+def test_app_names_cooldown_on_these_three_lines_and_nowhere_else():
+    named = []
+    for path in sorted((ROOT / "app").rglob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        lines = source.split("\n")  # as Python counts them: `splitlines()` ends a line at a form feed too
+        named += [
+            (path.relative_to(ROOT).as_posix(), lines[statement.lineno - 1])
+            for statement in ast.parse(source).body for node in ast.walk(statement)
+            if "Cooldown" in {getattr(node, field, None) for field in ("id", "attr", "name", "asname")}
+        ]
+    assert named == [
+        ("app/api/leads.py", "from app.services.limits import Cooldown"),
+        ("app/api/leads.py", "sync_cooldown = Cooldown(settings.SYNC_COOLDOWN_SECONDS)"),
+        ("app/services/limits.py", "class Cooldown:"),
+    ]
+
+
+# S11o: the test above reads the `.py` files under `app/`. A `Cooldown` built in a package outside `app/` and imported
+# by the app passes it, wherever Python finds that package, and so does code loaded by name or by path (`importlib`,
+# `runpy`); what each of these needs is an import of a module the app does not import today. So the list is held:
+# the imports of every `.py` file under `app/`, wherever they stand, name these 23 top-level modules and no other,
+# and none is relative. What it costs: every new module the app imports, from the standard library too, fails this
+# test until the list is changed, openly. What it cannot see: a module that no import names by its own first name:
+# `__import__(...)`, a module that is an attribute of an imported one (`logging.sys`, also written
+# `from logging import sys`), `exec` of a text.
+def test_app_imports_these_23_top_level_modules_and_none_relatively():
+    imports = [
+        node for path in sorted((ROOT / "app").rglob("*.py"))
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+    ]
+    assert [ast.unparse(node) for node in imports if getattr(node, "level", 0)] == []
+    named = [[node.module] if isinstance(node, ast.ImportFrom) else [alias.name for alias in node.names] for node in imports]
+    assert sorted({name.split(".")[0] for names in named for name in names}) == [
+        "aiohttp", "app", "apscheduler", "asyncio", "collections", "contextlib", "datetime", "fastapi", "itertools",
+        "json", "logging", "math", "pathlib", "pydantic", "pydantic_core", "pydantic_settings", "re", "sqlalchemy",
+        "starlette", "time", "typing", "unicodedata", "urllib",
+    ]
+
+
+# S11q: the two tests above read the `.py` files under `app/`. Code kept there in a file of another name, a text
+# run by `exec` or a compiled `.pyc` beside the sources, is read by neither. So every file under `app/`, at any depth,
+# is a `.py` file; a link counts as a file, also one to a folder, which the tests above would not walk into. What
+# stands in a `__pycache__` folder is left out: a run without `-B` makes them and Git ignores them. What it costs: a
+# data file wanted under `app/` one day changes this test, openly. What it cannot see: code kept in a text inside a
+# `.py` file, a file read from outside `app/`, a file put into a `__pycache__` folder and read by hand.
+def test_every_file_under_app_is_a_py_file():
+    files = [path.relative_to(ROOT) for path in (ROOT / "app").rglob("*") if path.is_symlink() or not path.is_dir()]
+    assert sorted(path.as_posix() for path in files if path.suffix != ".py" and "__pycache__" not in path.parts) == []
+
+
 # S17a: the pages at `/docs` and `/redoc` run scripts from a CDN on the API's own origin, and `/openapi.json` describes
 # every endpoint. A setting, off as shipped, decides the three arguments `FastAPI(...)` takes for them; the app itself
 # is built with them since S17b, below. The whole dict is compared: without the schema both pages answer 404 whatever
