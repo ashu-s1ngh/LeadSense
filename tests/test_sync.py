@@ -267,6 +267,36 @@ def test_login_with_nothing_in_it_is_no_login(client, fake_github, issue, sync, 
     assert shown(client, caplog, capsys)[0] == [SKIPPED % 3]
 
 
+# S40a: the rule for lead text is `LeadCreate`'s, so it holds for an issue as for a lead typed in by hand. An item
+# whose title or login holds a control or invisible formatting character is skipped and counted, not cleaned; a
+# line end around the text is no such character.
+@CALLERS
+def test_item_with_control_characters_is_skipped_and_the_rest_is_kept(client, fake_github, issue, sync, caplog, capsys):
+    fake_github([
+        issue(2, title=f"{MARKER} \u202egpj.exe"), issue(1, title="first"), issue(3, title=f"{MARKER}\x00b"),
+        issue(4, login=f"{MARKER}\u200b"), issue(5, title="last\n"),
+    ])
+    assert sync(client) == ([url(1), url(5)] if sync is by_route else None)
+    warnings, texts = shown(client, caplog, capsys)
+    assert warnings == [SKIPPED % 3] and stored(client) == {url(1): "first", url(5): "last"} and MARKER not in texts
+
+
+# S40b: a joiner between two other characters is part of the text, so such an issue is a lead like any other: a
+# family emoji, the rainbow flag (its joiner follows a variation selector) and a Persian word. One that ends in a
+# joiner is still skipped.
+JOINED = ["\N{MAN}\u200d\N{WOMAN}\u200d\N{GIRL}", "\N{WAVING WHITE FLAG}\ufe0f\u200d\N{RAINBOW}", "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645"]
+
+
+@CALLERS
+def test_item_with_a_joiner_between_two_characters_is_kept(client, fake_github, issue, sync, caplog, capsys):
+    fake_github([issue(4, title=f"{MARKER}\u200d")] + [issue(number, title=text, login=text) for number, text in enumerate(JOINED, 1)])
+    assert sync(client) == ([url(1), url(2), url(3)] if sync is by_route else None)
+    leads = {lead["url"]: (lead["title"], lead["author"]) for lead in client.get("/leads/").json()}
+    assert leads == {url(number): (text, text) for number, text in enumerate(JOINED, 1)}
+    warnings, texts = shown(client, caplog, capsys)
+    assert warnings == [SKIPPED % 1] and MARKER not in texts
+
+
 # S41: a row with the source "GitHub" is shown as GitHub's, so a lead from there links to `https://github.com/` or it
 # is skipped and counted like any other bad item. Exactly that host on the default port, as the validator read the
 # URL: no look-alike, no longer or shorter name, no other port. The rule is the provider's; a lead typed in by hand

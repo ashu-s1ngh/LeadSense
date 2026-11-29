@@ -67,6 +67,7 @@ PLAIN_ERROR_TYPES = frozenset({
     "missing", "extra_forbidden", "model_attributes_type", "json_invalid",
     "string_type", "string_too_short", "string_too_long", "list_type", "too_long",
     "url_type", "url_parsing", "url_scheme", "url_too_long", "url_not_https", "url_has_credentials",
+    "text_has_control_characters", "greater_than_equal", "less_than_equal",
 })
 
 @app.exception_handler(RequestValidationError)

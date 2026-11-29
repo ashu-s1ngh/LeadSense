@@ -4,6 +4,7 @@ import json
 import re
 import selectors
 import traceback
+import unicodedata
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -25,7 +26,7 @@ from app.core.config import Settings, settings
 from app.db.models import Lead
 from app.db.session import engine, engine_options
 from app.main import app, build_scheduler, hide_input_in_validation_errors
-from app.schemas.lead import TEXT_MAX_LENGTH, LeadResponse
+from app.schemas.lead import TEXT_MAX_LENGTH, LeadCreate, LeadResponse
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import HEADERS, GitHubProvider, ProviderError, RateLimitError, TokenRefusedError
 
@@ -114,18 +115,22 @@ def test_sync_hides_internal_errors(client, fake_github, caplog):
     assert "secret internal detail" in caplog.text
 
 
+SYNC_FAILED = {"detail": "Could not fetch leads from GitHub."}
+RATE_LIMITED = {"detail": "GitHub rate limit reached. Try again later."}
+
+
 @pytest.mark.parametrize("status, headers, expected", [
-    (500, {}, 502),
-    (403, {}, 502),
-    (403, {"X-RateLimit-Remaining": "0"}, 429),
-    (403, {"Retry-After": "60"}, 429),
-    (429, {}, 429),
+    (500, {}, (502, SYNC_FAILED)),
+    (403, {}, (502, SYNC_FAILED)),
+    (403, {"X-RateLimit-Remaining": "0"}, (429, RATE_LIMITED)),
+    (403, {"Retry-After": "60"}, (429, RATE_LIMITED)),
+    (429, {}, (429, RATE_LIMITED)),
 ])
 def test_sync_maps_github_failures_to_fixed_answers(client, fake_github, status, headers, expected):
     fake_github(status=status, headers=headers)
     response = client.post("/leads/sync")
-    assert response.status_code == expected
-    assert response.json()["detail"] in {"Could not fetch leads from GitHub.", "GitHub rate limit reached. Try again later."}
+    # The whole answer: each status has its own sentence, and nothing else comes with it.
+    assert (response.status_code, response.json()) == expected
 
 
 # S3: the search keyword cannot carry GitHub search syntax
@@ -429,7 +434,7 @@ def test_token_is_in_no_error_answer_log_or_printed_line(client, fake_github, mo
     with pytest.raises(Exception) as raised:
         asyncio.run(GitHubProvider().fetch_leads("fastapi"))
     response = client.post("/leads/sync")
-    assert response.status_code == status
+    assert (response.status_code, response.json()) == (status, RATE_LIMITED if status == 429 else SYNC_FAILED)
     assert asyncio.run(auto_sync_github_gigs()) is None
     assert github.session_kwargs["headers"]["Authorization"] == f"Bearer {TOKEN}" and len(github.calls) == 3
     assert TOKEN not in f"{raised.value} {raised.value!r} {response.text} {caplog.text} {''.join(capsys.readouterr())}"
@@ -439,7 +444,6 @@ def test_token_is_in_no_error_answer_log_or_printed_line(client, fake_github, mo
 # token, never what GitHub wrote. The log and the job's line say so; the client gets the same fixed 502 as for any
 # other failure, so it does not learn that a token exists.
 TOKEN_REFUSED = "GITHUB_TOKEN was refused by GitHub"
-SYNC_FAILED = {"detail": "Could not fetch leads from GitHub."}
 
 
 def test_refused_token_is_named_in_the_log_and_the_job_line_only(client, fake_github, monkeypatch, caplog, capsys):
@@ -508,12 +512,13 @@ def test_sql_echo_is_off(defaults):
 # S42: the error of a failed statement does not repeat the statement's values. SQLAlchemy puts them into the error's
 # text, and the server writes that with the traceback into its log. `DB_ECHO` is the one switch that shows values.
 def test_database_error_holds_no_lead_values(client, session_factory):
-    lead = {**LEAD, "title": f"{MARKER}\nline2", "url": "https://example.com/hidden-twin"}
+    lead = {**LEAD, "title": MARKER, "url": "https://example.com/hidden-twin"}
     assert client.post("/leads/", json=lead).status_code == 200
     with pytest.raises(IntegrityError) as by_route:  # the test client hands the server's error on
         client.post("/leads/", json=lead)
     with pytest.raises(IntegrityError) as by_session:
-        store(session_factory, title=lead["title"], url=lead["url"])
+        # A line break inside the value: the route refuses that since S40a, a session of our own does not.
+        store(session_factory, title=f"{MARKER}\nline2", url=lead["url"])
     for raised in (by_route, by_session):
         written = f"{raised.value} {raised.value!r} {''.join(traceback.format_exception(raised.value))}"
         assert "INSERT INTO leads" in written and MARKER not in written and "hidden-twin" not in written
@@ -790,6 +795,183 @@ def test_lone_surrogate_is_refused_not_a_crash(client, fields, loc):
     assert response.json() == {"detail": [{"type": "string_unicode", "loc": loc, "msg": "Invalid value"}]}
     listed = client.get("/leads/")
     assert (listed.status_code, listed.json()) == (200, [])
+
+
+# S40a: no control or invisible formatting character in lead text (Unicode categories Cc, Cf, Zl, Zp). A direction
+# override shows a title reversed, a zero-width space makes one that looks empty, and a NUL, a terminal escape or a
+# line break reaches whatever prints the text. Refused, not removed. The outer spaces and line ends go first.
+NOT_PLAIN = {
+    "direction override": "\u202eevil\u202c",
+    "zero-width space alone": "\u200b",
+    "NUL, escape and line break": "a\x00b\x1b[2J\r\nINJECT",
+    "tab inside": "a\tb",
+    "line separator inside": "a\u2028b",
+    "paragraph separator inside": "a\u2029b",
+    # S40b: the two joiners pass between two other characters and nowhere else, judged once the text is trimmed.
+    "joiner alone": "\u200d",
+    "both joiners alone": "\u200c\u200d",
+    "joiner first once trimmed": " \u200dab",
+    "non-joiner first": "\u200cab",
+    "joiner last": "ab\u200d",
+    "non-joiner last once trimmed": "ab\u200c\n",
+    "two joiners in a row": "a\u200d\u200db",
+    "joiner next to non-joiner": "a\u200c\u200db",
+    # S40b: the rest of the format characters stays refused, also between two others.
+    "byte order mark": "a\ufeffb",
+    "direction mark": "a\u200eb",
+    "tag character": "a\U000e0067b",
+    "zero-width space next to a joiner": "a\u200d\u200bb",
+}
+CONTROL = {"type": "text_has_control_characters", "msg": "Text should not contain control or invisible formatting characters"}
+
+
+@pytest.mark.parametrize("text", NOT_PLAIN.values(), ids=NOT_PLAIN)
+@pytest.mark.parametrize("field, loc", [("title", ["title"]), ("source", ["source"]), ("author", ["author"]), ("tech_stack", ["tech_stack", 1])])
+def test_control_characters_are_refused_in_every_lead_text_and_not_repeated(client, field, loc, text):
+    response = client.post("/leads/", json={**LEAD, field: ["python", text] if field == "tech_stack" else text})
+    assert response.status_code == 422
+    # No `input`, no `ctx`, and a sentence that is the same for every value: neither the text nor the character.
+    assert response.json() == {"detail": [{**CONTROL, "loc": ["body", *loc]}]}
+    assert client.get("/leads/").json() == []
+
+
+def test_control_character_error_itself_holds_no_value():
+    # As the sync meets it, without the route's filter for 422 answers.
+    with pytest.raises(ValidationError) as refused:
+        LeadCreate(**{**LEAD, "title": "\u202eevil\u202c"})
+    assert refused.value.errors(include_input=False, include_url=False) == [{**CONTROL, "loc": ("title",)}]
+
+
+@pytest.mark.parametrize("sent, stored", [
+    ("Se\u00f1or \u00c5sa \u65e5\u672c\u8a9e \N{ROCKET} \N{HEAVY BLACK HEART}\ufe0f", None),  # the last: a variation selector, a mark
+    ("title\n", "title"),
+    ("\t title\u2028\r\n", "title"),
+    # S40b: a joiner between two other characters is part of the text. In the flag it follows a variation selector.
+    ("\N{MAN}\u200d\N{WOMAN}\u200d\N{GIRL}", None),
+    ("\N{WAVING WHITE FLAG}\ufe0f\u200d\N{RAINBOW}", None),
+    ("\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645", None),
+], ids=["accents, other scripts and emoji", "line end", "tab and line ends around", "family emoji", "rainbow flag", "Persian word"])
+def test_plain_text_is_stored_and_outer_line_ends_are_removed_before_the_rule(client, sent, stored):
+    stored = stored or sent
+    created = client.post("/leads/", json={**LEAD, "title": sent, "source": sent, "author": sent, "tech_stack": [sent]})
+    assert created.status_code == 200
+    (lead,) = client.get("/leads/").json()
+    assert (lead["title"], lead["source"], lead["author"], lead["tech_stack"]) == (stored, stored, stored, [stored])
+
+
+def test_rows_stored_before_the_rule_are_still_listed(client, session_factory):
+    old = "".join(NOT_PLAIN.values())
+    store(session_factory, url="https://example.com/old", title=old, source=old, author=old, tech_stack=[old])
+    listed = client.get("/leads/")
+    assert listed.status_code == 200
+    assert [(lead["title"], lead["source"], lead["author"], lead["tech_stack"]) for lead in listed.json()] == [(old, old, old, [old])]
+
+
+# S40d: text that draws nothing but is made of letters, symbols or marks is accepted. A choice, not an oversight: a
+# blank-looking title is a nuisance and none of the threats of S40a, and no list of such characters can be complete
+# (fonts decide it). The categories are pinned, so a Unicode version that moves one into a refused one is noticed.
+LOOKS_BLANK = {
+    "Hangul filler": ("\u3164", "Lo"),
+    "Hangul choseong filler": ("\u115f", "Lo"),
+    "Hangul jungseong filler": ("\u1160", "Lo"),
+    "halfwidth Hangul filler": ("\uffa0", "Lo"),
+    "blank Braille pattern": ("\u2800", "So"),
+    "combining grapheme joiner": ("\u034f", "Mn"),
+    "variation selector": ("\ufe0f", "Mn"),
+}
+
+
+@pytest.mark.parametrize("character, category", LOOKS_BLANK.values(), ids=LOOKS_BLANK)
+def test_text_that_looks_blank_but_is_a_letter_symbol_or_mark_is_accepted(client, character, category):
+    assert unicodedata.category(character) == category
+    created = client.post("/leads/", json={**LEAD, "title": character})
+    assert (created.status_code, created.json()["title"]) == (200, character)
+    assert [lead["title"] for lead in client.get("/leads/").json()] == [character]
+
+
+# S9a: the lead list is read a page at a time, `limit` leads from `offset` on, never the whole table in one answer.
+# The order is total (newest first, then the higher id), so pages neither repeat a lead nor leave one out. The answer
+# is still a bare list: a full page is how a caller learns that there may be more.
+MOMENT = datetime(2026, 1, 1)
+
+
+def seed(session_factory, *moments):
+    """One row for each `created_at` given, with the ids 1, 2, 3 and so on, straight into the database."""
+
+    async def add():
+        async with session_factory() as db:
+            db.add_all(
+                Lead(id=number, title="Old row", url=f"https://example.com/{number}", source="manual", tech_stack=[], created_at=moment)
+                for number, moment in enumerate(moments, 1)
+            )
+            await db.commit()
+
+    asyncio.run(add())
+
+
+def page(client, query=""):
+    response = client.get(f"/leads/?{query}")
+    assert response.status_code == 200, response.text
+    return [lead["id"] for lead in response.json()]
+
+
+# Lead 1 is the newest; leads 2 to 6 are of one moment, as the leads of one sync are.
+ORDER = [1, 6, 5, 4, 3, 2]
+
+
+@pytest.mark.parametrize("query, ids", [
+    ("", ORDER),
+    ("limit=2", ORDER[:2]),
+    ("limit=2&offset=2", ORDER[2:4]),
+    ("limit=1&offset=5", ORDER[5:]),
+    ("offset=4", ORDER[4:]),
+    ("limit=500", ORDER),
+    ("offset=6", []),  # past the end: an empty page, not an error
+    ("offset=1000000", []),
+    ("limit=1&limit=2", ORDER[:2]),  # sent twice: the last one counts
+    ("LIMIT=1&page=2", ORDER),  # a name the route does not know is not read
+])
+def test_lead_list_is_one_page_of_a_total_order(client, session_factory, query, ids):
+    seed(session_factory, MOMENT + timedelta(days=1), *[MOMENT] * 5)
+    assert page(client, query) == ids
+
+
+def test_pages_of_leads_from_one_moment_hold_every_lead_once(client, session_factory):
+    seed(session_factory, *[MOMENT] * 7)
+    pages = [page(client, f"limit=3&offset={offset}") for offset in (0, 3, 6)]
+    assert pages == [[7, 6, 5], [4, 3, 2], [1]] and sum(pages, []) == page(client)
+
+
+def test_lead_list_holds_100_leads_unless_asked_and_500_at_most(client, session_factory):
+    seed(session_factory, *[MOMENT] * 501)
+    assert page(client) == list(range(501, 401, -1))
+    assert page(client, "limit=500") == list(range(501, 1, -1))
+
+
+MANY_DIGITS = "9" * 40  # a whole number, and more than SQLite can hold: unbounded it was an `OverflowError`, a 500
+
+
+@pytest.mark.parametrize("query, error", [
+    ("limit=0", ("greater_than_equal", "limit", "Input should be greater than or equal to 1")),
+    ("limit=-1", ("greater_than_equal", "limit", "Input should be greater than or equal to 1")),
+    ("limit=501", ("less_than_equal", "limit", "Input should be less than or equal to 500")),
+    (f"limit={MANY_DIGITS}", ("less_than_equal", "limit", "Input should be less than or equal to 500")),
+    ("offset=-1", ("greater_than_equal", "offset", "Input should be greater than or equal to 0")),
+    ("offset=1000001", ("less_than_equal", "offset", "Input should be less than or equal to 1000000")),
+    (f"offset={MANY_DIGITS}", ("less_than_equal", "offset", "Input should be less than or equal to 1000000")),
+    ("limit=abc", ("int_parsing", "limit", "Invalid value")),
+    ("limit=2.5", ("int_parsing", "limit", "Invalid value")),
+    ("limit=", ("int_parsing", "limit", "Invalid value")),
+    ("offset=", ("int_parsing", "offset", "Invalid value")),
+    ("limit=" + "9" * 5_000, ("int_parsing_size", "limit", "Invalid value")),  # too long for Python to read as a number
+])
+def test_page_outside_its_bounds_is_refused_and_the_value_is_not_repeated(client, session_factory, query, error):
+    seed(session_factory, MOMENT)
+    response = client.get(f"/leads/?{query}")
+    assert response.status_code == 422
+    # The whole answer: no `input`, no `ctx`. The sentence of a bound names the bound, which is ours, not what was sent.
+    kind, name, sentence = error
+    assert response.json() == {"detail": [{"type": kind, "loc": ["query", name], "msg": sentence}]}
 
 
 # S16a: a request that declares a body above MAX_BODY_BYTES gets a fixed 413 before the body is read

@@ -4,6 +4,223 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-28, session 11, ninth pass: wrap-up of the session
+
+**Asked:** "wrap up the chat".
+
+**Done for the wrap-up:** the whole check once more, then this entry and the checklist's header line. No source file was touched, nothing was committed (commits are the owner's), nothing was deleted.
+
+**Final check:** 545 tests pass (392 security, 68 dashboard, 10 smoke, 75 sync), and again with `-X dev -W error`. Node checks: `run_s40c.js` 243, `run_q42.js` 371, `run_q43.js` 309, `run_s9b.js` 251 assertions. No `__pycache__` under `app/` or `tests/`. No process has this folder as its working directory; no routine exists in the account; the two agents are idle.
+
+**What session 11 did** (checkout `leadsense-v2-main`, on top of `2410387`; the session began with 420 tests, 65 done, 73 open):
+
+| Pass | Backend agent | Frontend agent |
+|---|---|---|
+| 1 | setup: `.venv`, 420 tests; S40 split into S40a to S40d | |
+| 2 | S40a: no control or invisible formatting characters in lead text | S40c: the author sits in `<bdi>` |
+| 3 | S40b: the two joiners pass between two other characters | Q42: the top-stack card counts a lead once for a tag |
+| 4 | S40d: no rule for letters that look blank, pinned by a test | Q43: the source badge is two whole characters |
+| 5 | S9a: `GET /leads/` is a page with a total order (S9 split) | Q41: small-screen sizes said once |
+| 6 | Q40: each failure answer of the sync compared whole | S9b: the dashboard reads every page |
+| 7, 8 | open promises checked, none; background work checked, one routine of another project deleted | |
+
+Ten items done, two items split (S40 into four, S9 into two), 125 tests added. Every decision was written into its item before the task went out; every result was read, run again and repeated in part by mutation on a fresh copy before it was written down.
+
+**New open items found in the session:** Q44 (leftovers of the small-screen rules, two class names shared with Tailwind), Q45 (numbers of the line under the table when a load was cut off).
+
+**Waiting for the owner:** S39 (decision D7: which default origin the dashboard may use), S7f (D8), S7c (a choice between its two options), S13 (D3), Q13 (the chart: real data or remove it; Q29 waits for it), S12 (on hold, D2).
+
+**Next that waits for nobody:** backend S10 (host check, security headers, the dashboard served by the API; several jobs, to be split when it starts), then S11, S17; frontend Q44, then Q31.
+
+**Uncommitted on top of `2410387`, 11 files:** `app/api/leads.py`, `app/main.py`, `app/schemas/lead.py`, `frontend/index.html`, `tests/test_dashboard.py`, `tests/test_security.py`, `tests/test_sync.py`, and the docs `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`, `PREFERENCES.md`.
+
+**For the next checkout:** everything under `.venv/tmp/` is scratch and does not travel: the four Node checks, `head_index.html` and the docs scripts `docs_s11_p1.py` to `p9.py`. Three of the Node checks (`run_s40c.js`, `run_q42.js`, `run_q43.js`) compare with the page in Git and fail by design once this session's page is the one in Git; they would have to be written against the new page. Run the suite with `-B`.
+
+---
+
+## 2026-11-28, session 11, eighth pass: background work checked and closed
+
+**Asked:** "okay close any background tasks or automations that might be scheduled or running or be there".
+
+**Checked, in this conversation:** no routine was ever created here; no background task or monitor is running; the two agents, `backend` and `frontend`, have finished their last task and are idle (they stay, to be reused); no process has this folder as its working directory. Nothing had to be closed here.
+
+**Checked, in the whole account:** one routine existed, in another conversation and for another project: an hourly test run for the folder `alfred-video-base` (cron `47 * * * *`, id `8d6ee74ab7e5b20dfccb71804dc3719b`). The request said "any" and "or be there", so it was deleted; a second listing shows no routine left in the account. It is named here so that it can be asked for again in its own conversation if it was still wanted.
+
+**Left alone, and told to the owner:** `pytest` runs under the folder `alfred-try`. They belong to work that is going on in another conversation, not to a routine and not to this one; stopping another conversation's running work was not what was asked.
+
+**State:** unchanged. 545 tests pass; 75 done, 70 open; nothing committed. No file other than this journal was changed in this pass.
+
+---
+
+## 2026-11-28, session 11, seventh pass: open promises checked, none
+
+**Asked:** "okay any promises left that i might have missed? if yeah then go ahead".
+
+**Checked:** every "Promises" section of this session, one per round of agent work (first pass to sixth pass). Each held the same promise: when an agent reports, read its diff, run the full suite and some of its mutations again, write the result into the docs and tell the owner. All six were kept in the round they were made; the journal entries above record each check with its numbers.
+
+**Answer:** none is open, so nothing was started. The tasks listed under "Next tasks (info)" are not promises (the owner's rule of session 9): backend S10, to be split first, and frontend Q44 wait for the owner's word.
+
+**State:** 545 tests pass; 75 done, 70 open; the two agents are idle; no routine, monitor, server or background task of this conversation exists. Uncommitted on top of `2410387`: 7 source and test files and the four docs. No file other than this journal was changed in this pass.
+
+---
+
+## 2026-11-28, session 11, sixth pass: S9b (the dashboard reads every page) and Q40 (each failure answer is compared whole)
+
+**Asked:** "okay go on with those too, also make sure the docs are always up to date". "Those" were the two tasks named as next: frontend S9b, backend Q40.
+
+**The docs rule, said again.** It is the third time in two sessions. It was added to `PREFERENCES.md` (section 11 and the header) with the reading that "always" is literal: no round ends with the docs behind the code, and a decision made before a task is written into its item before the task goes out. That has been the practice of this session; now it is written down as the rule.
+
+**Decided before the briefs, and written into the item first** (design is delegated), for S9b: pages of 500 until one comes back short; a load stays one thing (one number, one time limit for all pages, one place that stores, all pages or nothing); at most 20 pages, with fixed words under the table when the last one is full; a lead that comes twice is kept once, because a sync between two page requests moves the later leads down by one.
+
+**S9b, frontend agent.** `fetchLeads(signal)` does the loop and returns the list with a flag; `loadLeads` lost six lines and gained one call. The flag `leadsCapped` is set in the same statement group as `allLeads`, behind the way out of Q36, so a load that is dropped cannot leave it behind. Two things came back better than the brief:
+- The words. The brief's "newest 10,000 only" read wrongly under a search with no result. The agent's version is a note that can stand after either sentence of that line.
+- A test that crosses the boundary. The dashboard test reads `MAX_LIMIT` and `MAX_OFFSET` from the API's source and checks the page's constants against them. If the API's most ever drops below 500, the page's test fails, not a user's load.
+Five older tests pinned lines of `loadLeads` that moved; each was changed openly and is named in the item. 18 mutations, all caught by pytest; the Node check (251 assertions) caught 17 and the agent said which one it cannot see and why.
+
+**The 100-lead gap is closed.** It was open for one pass: S9a landed in the fifth, S9b in the sixth, both uncommitted in between.
+
+**Q40, backend agent.** Tests only. The five cases of the failure-mapping test now carry the whole expected answer. Asked to look at the rest of the family, the agent found one more test that checked the status alone (12 cases) and tightened it in one line; the others already compared the whole body. Five mutations, all caught.
+
+**Checked by the main session:** both diffs read. Full suite 545 passed (392 security, 68 dashboard, 10 smoke, 75 sync), and again with `-X dev -W error`. Node: `run_s40c.js` 243, `run_q42.js` 371, `run_q43.js` 309, `run_s9b.js` 251 assertions. Six mutations on a fresh copy after both agents had finished: the offset not moved, no loop, the cap off and the dedupe off fail 1 test each, a long page accepted 2, the two failure sentences swapped 35 cases in eight tests; the copy passes 545 before and after and was deleted. Nothing of this conversation is running.
+
+**Found and recorded, not fixed:** four small faults in the numbers of the capped line (new item Q45). They need more than 10,000 stored leads to show.
+
+**Counts:** 75 done, 70 open (28 security, 1 harness, 11 bugs, 24 quality, 6 features). Uncommitted on top of `2410387`: 7 source and test files and the four docs.
+
+**Docs:** the two items ticked with their results and the decisions that came before them; new item Q45; header, counts and order lines; `PREFERENCES.md`; walkthrough: file map rows, two lessons, section 7 (the Node check and the cross-file pin), the test count and the Node line in section 8. Scripts: `.venv/tmp/docs_s11_p6a.py` (decisions and preferences, before the briefs), `docs_s11_p6b.py`.
+
+---
+
+## 2026-11-28, session 11, fifth pass: S9 split; S9a (the lead list is a page with a total order) and Q41 (small-screen sizes said once)
+
+**Asked:** "bs9 and fq41".
+
+**S9 split before it started.** Reading the page showed that S9 was two jobs for two owners. The dashboard loads all leads once, then filters and counts them itself, and it asks without parameters. A limit in the API alone would make the page show the newest 100 and count only those. So: S9a is the API (backend, this pass) and S9b is the page reading every page (new, open, frontend's next). The owner had named Q41 for the frontend in this pass, so the two halves could not land together; the cost of the gap is written on both items and was told to the owner before the tasks went out: until S9b the dashboard shows and counts the newest 100 leads once more than 100 are stored. Ten new issues an hour reach that in a day.
+
+**Decided before the briefs, and written into the items first** (design is delegated):
+- S9a: `limit` from 1 to 500, default 100; `offset` from 0 to 1,000,000; the order gets the `id` as a second key, because every lead of one sync has the same `created_at` (B3) and an order with ties lets two pages repeat a lead or lose one; the answer stays a bare list.
+- Q41: each size once, on the element, as a class with a breakpoint (the way Q32 took), and the competing rules leave the page's small-screen block. While reading the block for the decision, three more rules turned out to be of the same kind and went into the item: the main panel's corner loses to its class like the sidebar's width, and two rules only repeat a class.
+
+**S9a, backend agent.** Two `Query` parameters with named bounds, one more order key, two error types on the list of the 422 handler. The probes were worth more than the code: a negative `limit` is "no limit" to SQLite, so the lower bound that looked like tidiness is the defence the item is about; an `offset` of 2**63 raises `OverflowError` in the driver and would have been a 500, as expected. Four tests (24 cases), 19 mutations, none survived, no existing test changed.
+
+**Q41, frontend agent.** Three class lists changed, five rules removed from the block, three stay. The agent could not confirm the order of the two stylesheets, because the Tailwind script is not in the repo, and said so instead of asserting it; the fix does not depend on the answer. It worked out by arithmetic that the marker of the active link is 1 px off on a small screen and left it. Three tests, among them the general one the item asked for: no property of the four frame elements is set both by a Tailwind class and by a rule of the page. 15 mutations, none survived.
+
+**Checked by the main session:** both diffs read. Full suite 542 passed (392 security, 65 dashboard, 10 smoke, 75 sync), and again with `-X dev -W error`. Node: `run_s40c.js` 243, `run_q42.js` 371, `run_q43.js` 309 assertions, all still passing. Seven mutations on a fresh copy after both agents had finished: no limit 5 tests fail, no offset 6, second key out 10, upper bound of `offset` off 2, lower bound of `limit` off 2, the sidebar rule back in the block 2, `w-[94px]` alone 1; the copy passes 542 before and after and was deleted. A `pytest` process seen on the machine during the check belongs to another project's folder (`alfred-try`), not to this conversation; it was left alone.
+
+**Found and recorded, not fixed:** a dead selector, a one-pixel gap between the block's 767 px and Tailwind's 768 px, two class names the page shares with Tailwind, and the 1 px of the marker (new item Q44). Pydantic reads `1.0`, `+5` and `1_0` as whole numbers (on S9a; harmless inside the bounds).
+
+**Counts:** 73 done, 71 open (29 security, 1 harness, 11 bugs, 24 quality, 6 features). Uncommitted on top of `2410387`: 7 source and test files and the docs.
+
+**Docs:** S9 split and both halves written; the two items ticked with their results and the decisions that came before them; new item Q44; header, counts and order lines; walkthrough: file map rows, three lessons, section 7 (the helpers and the two tables of the dashboard test), the test count in section 8. Scripts: `.venv/tmp/docs_s11_p5a.py` (split and decisions, before the briefs), `docs_s11_p5b.py`.
+
+---
+
+## 2026-11-28, session 11, fourth pass: S40d (letters that look blank stay allowed, and a test says so) and Q43 (the source badge is two whole characters)
+
+**Asked:** "bs40d and fq43".
+
+**Decided before the briefs, and written into the items first** (design is delegated):
+- S40d: no rule. A title of characters that draw nothing is a nuisance and none of S40a's threats; the row's "Open" link works whatever the title looks like. A list of such characters can never be complete, because what draws nothing is decided by fonts and by a Unicode property that Python does not carry, and a rule that looks complete and is not is worse than none. The half-way rule ("at least one letter, number, punctuation mark or symbol") was weighed and left out: it would catch marks alone and pass every filler. The choice is pinned by a test, so it reads as a choice.
+- Q43: one function, `sourceBadge(lead)`, that cuts a list of code points and not the text. Whole emoji sequences stay out of scope. The order of capital and cut was left to the agent, with a lean.
+
+**S40d, backend agent.** A table of seven characters with their categories and one test of 7 cases; no source file changed. The useful part of the report is the mutations: the agent wrote each rule that had been turned down and counted what broke. Refusing the categories breaks 9 existing cases, among them accents, other scripts and the emoji that S40b had just let in. A list refused anywhere breaks 4, all through U+FE0F, which looks blank alone and is part of the heart emoji and the rainbow flag. Only "refused when alone" breaks nothing, and that is the one the decision calls incomplete. So the test table now holds the evidence for the decision, not only the decision.
+
+**Q43, frontend agent.** `Array.from((lead.source || 'L').toUpperCase()).slice(0, 2).join('')`. The agent took capitals first, then the cut, so that a letter whose capital is longer cannot widen the badge, and named the cost (`ßeta` shows `SS`). The S40c test that pins every piece of outside text in the row did its job on its first day: it failed on the new call and had to be changed openly, with the count of four escaped pieces unchanged.
+
+**Checked by the main session:** the test and the diff read. Full suite 515 passed (368 security, 62 dashboard, 10 smoke, 75 sync), and again with `-X dev -W error`. Node: `run_s40c.js` 243, `run_q42.js` 371, `run_q43.js` 309 assertions. Two mutations on a fresh copy after both agents had finished: the badge back to `slice` on the text, 1 test fails; text refused when every character is of `Lo`, `So` or `Mn`, 10 tests fail (the 7 new cases and 3 existing ones with real text made of letters alone). The copy passes 515 before and after and was deleted. Nothing of this conversation is running.
+
+**S40 is complete:** S40a (the rule), S40b (the two joiners), S40c (the author's `<bdi>`), S40d (no rule for blank-looking letters). Next in the security order is S39, which waits for the owner's decision D7, then S9, which waits for nobody.
+
+**Counts:** 71 done, 71 open (29 security, 1 harness, 11 bugs, 24 quality, 6 features). Uncommitted on top of `2410387`: 6 source and test files and the docs.
+
+**Docs:** the two items ticked with their results and the decisions that came before them, header, counts and order lines; walkthrough: file map rows, one lesson, section 7 (`LOOKS_BLANK`, the Node check), the test count and the Node line in section 8. Scripts: `.venv/tmp/docs_s11_p4a.py` (decisions, before the briefs), `docs_s11_p4b.py`.
+
+---
+
+## 2026-11-28, session 11, third pass: S40b (the two joiners pass, between two other characters) and Q42 (the top-stack card counts leads)
+
+**Asked:** "bs40b and fq42, keep the docs updated okay?", and after the stop described next, "continue".
+
+**A stop before the start: the disk was full.** Right after the request every command and every file read failed with "No space left on device"; the error came from Ink's own folder in the home directory, outside the repo. Nothing was sent to the agents: an agent that runs out of space in the middle of an edit can leave half a file. The owner was told, freed space, and said "continue". The repo was exactly as the second pass had left it (453 tests). The agents were told to keep one small mutation copy at a time.
+
+**Decided before the briefs, and written into the items first** (design is delegated):
+- S40b: exactly two characters pass, U+200D and U+200C, each only between two other characters (not first, not last, never two in a row). The position rule does three jobs with one idea: it is where a joiner works, it keeps out a text made of joiners alone without a blank rule of its own, and no text can be padded with a run of them.
+- What stays refused, each with its reason: the direction marks U+200E and U+200F (no shape, and they move the punctuation next to them), the tag characters U+E0020 to U+E007F (they draw nothing and can carry a hidden sentence of ASCII text), the Arabic number signs (nobody has needed them).
+- Q42: once per lead, by the text a row prints for the tag. No API rule against a repeated tag: the page has to count the rows that exist whatever the API does later.
+
+**S40b, backend agent.** `JOINERS` and three position checks in `refuse_control_characters()`; nothing else changed. The refused table grew by 12 values in all four fields, the passing table by the family emoji, the rainbow flag and a Persian word, and the sync got one test for both callers. Seven mutations, all caught. The agent also named the cost of the position rule, which the decision had not seen: a text that ends in a joiner is refused, and older Malayalam and Bengali spellings can end a word that way. Accepted and written on the item: it bites only when such a word is the last of the text, and the answer to a lost lead would be a narrower rule, not a wider exception.
+
+**Q42, frontend agent.** One line in `renderStats`: the lead's tags become text, then a `Set`, then the count. The order rule of Q12 (first seen on top among equals) held by itself, because a `Set` keeps the order of first sight; the Node check proves it on 120 drawn tables. The Q12 test was changed openly where it pinned the old line. Five mutations, all caught by pytest and by Node.
+
+**Checked by the main session:** both diffs read. Full suite 507 passed (361 security, 61 dashboard, 10 smoke, 75 sync), and again with `-X dev -W error`. Node: `run_q42.js` 371 assertions. Six mutations run again on a fresh copy after both agents had finished: exception widened to all of `Cf` 27 tests fail, "last" off 10, "first" off 8, "two in a row" off 8, joiner out 4, no `Set` 2; the copy passes 507 before and after and was deleted. No `__pycache__` under `app/` or `tests/`; nothing of this conversation is running.
+
+**Counts:** 69 done, 73 open (30 security, 1 harness, 11 bugs, 25 quality, 6 features). Uncommitted on top of `2410387`: 6 source and test files and the docs.
+
+**Docs:** the two items ticked with their results and the decisions that came before them, header, counts and order lines; walkthrough: file map rows, two lessons, section 7 (the two tables, the Node check), the test count and the Node line in section 8. Scripts: `.venv/tmp/docs_s11_p3a.py` (decisions, before the briefs), `docs_s11_p3b.py`.
+
+---
+
+## 2026-11-28, session 11, second pass: S40a (no control or invisible formatting characters in lead text) and S40c (the author cannot reorder its line)
+
+**Asked:** the same request as the first pass ("setup everything and assign the tasks"); this entry records what the two agents brought back and what the check of it showed.
+
+**S40a, backend agent.** Lead text (`title`, `source`, `author`, every tag) may hold no character of the Unicode categories `Cc`, `Cf`, `Zl` and `Zp`. One function, `refuse_control_characters()`, attached to the three text types in `app/schemas/lead.py` as an `AfterValidator`; the error type is `text_has_control_characters` with a fixed sentence. Because `lead_from()` builds every GitHub lead through `LeadCreate`, the sync needed no change: an issue with such a title is skipped and counted. The NUL title that S15c saw stored can no longer get in through either way.
+
+Three things the agent found while doing it:
+- **The length limit of `author` changed its meaning next to a validator.** `Optional[Annotated[str, AfterValidator]] = Field(max_length=255)` made pydantic 2.13.5 treat the limit as a limit on items (`too_long`) and run it after the rule. The fix is a type of its own, `Author`, with the limit inside `StringConstraints`, as `Text` and `Tag` already had it. The error type is `string_too_long` again and the field's JSON schema is as before.
+- **A new error type is silent until it is on the list.** The 422 handler of S36 passes a message on only for the types in `PLAIN_ERROR_TYPES` (`app/main.py`); every other gets "Invalid value". The agent added the one line, said that it lies outside the item's Files line, and proved by mutation that the test fails without it. Accepted: the item asked for the fixed sentence, and that file is the backend's.
+- **An older test stood on the thing that is now refused.** The S42 test posted a title with a line break inside. The agent did not loosen the rule or the test: the route gets a plain marker, and the line break went to the direct database write, where it tests the same thing.
+
+**S40c, frontend agent.** The author in the row is printed as `By <bdi>…</bdi> · date`. The agent looked at every place where outside text reaches the page and confirmed the reading of the brief: the author is the only one that shares a line with the page's own words; the title, the source and each tag are alone in a box. It then pinned that finding with a second test, which was not asked for: the row calls `escapeHtml` exactly four times, so whoever prints a fifth piece of outside text gets a failing test and has to decide whether it shares a line.
+
+**Checked by the main session:** both diffs read line by line. Full suite 453 passed (310 security, 60 dashboard, 10 smoke, 73 sync), and again with `-X dev -W error`. The Node check of S40c run: 243 assertions. Six mutations run again on a fresh copy of the tree, after both agents had finished (their own runs overlapped): rule off 27 tests fail, `Zl` out 4, `Cf` out 11, author left out 8, allow-list entry out 24, `<bdi>` out 2; the copy passes 453 before and after. The copy was deleted, and so were the `__pycache__` folders that the main session's first run of the suite (without `-B`) had left under `app/` and `tests/`; both agents reported them.
+
+**Found and recorded, not fixed:**
+- `Cf` holds more that real text uses than the two joiners: the direction marks U+200E and U+200F, the tag characters of three flags, the Arabic number signs (on S40b).
+- U+034F and U+FE0F alone draw nothing and pass the rule (on S40d).
+- `str(ValidationError)` holds the refused value; nothing prints it today (on S20).
+- The source badge cuts by UTF-16 unit and can halve an emoji (new item Q43).
+
+**Trade-off to remember:** until S40b, a title with a joined emoji, a Persian word with its zero-width non-joiner, or Hebrew text with a direction mark is refused by hand and skipped from GitHub. That was chosen: the strict rule exists first and the exceptions are added one by one, each with its reason.
+
+**Counts:** 67 done, 75 open (31 security, 1 harness, 11 bugs, 26 quality, 6 features). Uncommitted on top of `2410387`: 6 source and test files and the docs. Nothing is running; the two agents are idle and get more work when the owner asks.
+
+**Docs:** both items ticked with their results, notes on S40b, S40d and S20, new item Q43, header, counts and order lines; walkthrough: file map rows, three lessons, section 7 (helpers and the Node check), the test count in section 8. Script: `.venv/tmp/docs_s11_p2.py`.
+
+---
+
+## 2026-11-28, session 11, first pass: preferences applied, setup, S40 split, the two agents started (backend S40a, frontend S40c)
+
+**Asked:** first "check out the prefrences.md and set as the prefrences", then "okay setup everything and assign the tasks". Checkout `leadsense-v2-main`.
+
+**Preferences:** `PREFERENCES.md` read in full (11 sections) and in force for this conversation from its first turn. It holds no rule that was new, so the file was not changed.
+
+**Where the checkout stands:** `HEAD` is `2410387` ("Sync LeadSense updates from leadsense-v2-dev"). `git diff --stat 1f94790 HEAD` shows the 14 files the wrap-up of session 10 named (10 source and test files, 4 docs) and nothing else, so all of session 10 is in the history. Clean tree at the start.
+
+**Setup:** `.venv` built inside the repo by the recipe of walkthrough section 8 (`.venv/tmp` first, `TMPDIR` there, `pip` with no cache and no config file; log in `.venv/tmp/pip-install.log`). Python 3.15.2. The full suite: 420 passed (281 security, 58 dashboard, 10 smoke, 71 sync), and 420 passed again with `-X dev -W error`. No source file was touched for the setup.
+
+**S40 split before it started** (the rule for an item that holds several jobs). It held four: the rule for text typed in by hand, what happens to such text from GitHub, the page's `<bdi>`, and the open question of letters that look blank. Reading the code changed the cut: `lead_from()` builds every GitHub lead through `LeadCreate`, so one rule in the schema covers both ways in and the second job disappears as a job of its own. The four items now:
+
+| Item | Job | Who |
+|---|---|---|
+| S40a | control and invisible formatting characters refused in `title`, `source`, `author` and tags; a GitHub item with them is skipped | backend, now |
+| S40b | the two joiners that emoji and Persian need pass the rule | open, after S40a |
+| S40c | `<bdi>` where outside text shares a line with the page's words | frontend, now |
+| S40d | decide about letters that look blank (U+3164 and the like) | open, after S40b |
+
+**Decided for S40a** (design is delegated; the full list is in the item):
+- Skip, not strip, for GitHub text. The item's Docs line (OWASP: do not clean input) had left this open. One rule in one place cannot differ from itself, and one bad item costs one item, as everywhere else in the sync.
+- Categories `Cc`, `Cf`, and also `Zl` and `Zp`. The last two are new against the first plan: U+2028 and U+2029 are line breaks to many programs, which is the log forging the item is about.
+- Strict first, then the exception: after S40a a title with a zero-width joiner is refused. That is S40b, kept apart so that each step is small and the strict rule is the one that exists first.
+
+**Why the frontend got S40c and not Q42:** security comes first, and S40c is the one open security item on the page that waits for no decision (S13 waits for D3, S23 is large and follows S13 and S10). Reading the row template showed where it matters: the author is printed in one line with the page's own "By", dot and date, the only place where outside text can change how the page's words read.
+
+**The agents:** `backend` and `frontend` started once in this conversation, with the roles and the file ownership of session 9, each with its one item; the owner was told the two tasks before the briefs went out. Every brief carries the rules: nothing outside the repo, no network, no lookups of AI models or benchmarks, no Git command that writes, no docs edits, scratch only under `.venv/tmp/`, a mutation check for every defence, nothing left running.
+
+**Docs:** checklist header, counts (65 done, 76 open: 33 security, 1 harness, 11 bugs, 25 quality, 6 features), the "Next in order" line, a session 11 line under the standing rules, and the four items in place of S40. Script: `.venv/tmp/docs_s11_p1.py`.
+
+---
+
 ## 2026-11-28, session 10, ninth pass: wrap-up of the session
 
 **Asked:** "start wrapping up this chat".

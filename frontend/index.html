@@ -125,22 +125,20 @@
             article.soft-card { transition: transform var(--motion-fast) var(--motion-ease-standard); }
             article.soft-card:hover { transform: translateY(-2px); }
         }
+        /* Q41: only what no Tailwind class on the same element says. A size that changes with the screen is a class with its md: counterpart on the element
+           (the sidebar's width, the logo, the main panel's corners; md starts at 768px, where this block ends): a rule here with the weight of one class
+           would compete with the class, and which of the two stylesheets comes later would decide. */
         @media (max-width: 767px) {
-            .main-panel { border-radius: 28px 0 0 28px; }
-            .sidebar { width: 62px; }
-            .sidebar-logo { width: 38px; height: 38px; }
             .nav-item.active::before { left: -17px; }
             .sidebar-label, .sidebar-bottom { display: none; }
-            .main-panel { min-width: 0; }
-            .table-wrap { overflow-x: auto; }
             .leads-table { min-width: 700px; }
         }
     </style>
 </head>
 <body class="h-screen overflow-hidden font-sans text-ink">
     <div class="app-shell flex h-full min-h-full w-full">
-        <aside class="sidebar flex w-[94px] shrink-0 flex-col items-center bg-ink py-7 text-white">
-            <div class="sidebar-logo flex h-12 w-12 items-center justify-center rounded-2xl bg-butter text-ink shadow-lg shadow-black/10" aria-label="LeadSense logo">
+        <aside class="sidebar flex w-[62px] md:w-[94px] shrink-0 flex-col items-center bg-ink py-7 text-white">
+            <div class="sidebar-logo flex h-[38px] w-[38px] md:h-12 md:w-12 items-center justify-center rounded-2xl bg-butter text-ink shadow-lg shadow-black/10" aria-label="LeadSense logo">
                 <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-7 4.5 14 2.5-7H21"/></svg>
             </div>
 
@@ -164,7 +162,7 @@
             </button>
         </aside>
 
-        <main class="main-panel custom-scrollbar flex min-w-0 flex-1 flex-col overflow-y-auto rounded-l-[38px] bg-white" id="overview">
+        <main class="main-panel custom-scrollbar flex min-w-0 flex-1 flex-col overflow-y-auto rounded-l-[28px] md:rounded-l-[38px] bg-white" id="overview">
             <div class="mx-auto w-full max-w-[1440px] flex-1 px-5 py-6 sm:px-8 sm:py-8 lg:px-10">
                 <!-- Q32: below sm the header wraps and its controls take a second row at full width, where the search box fills what the refresh button leaves. Each class that does this has its sm: counterpart on the same element, so from sm up the header is as it always was. -->
                 <header class="rise-in mb-8 flex flex-wrap items-center justify-between gap-4 sm:flex-nowrap">
@@ -291,9 +289,14 @@
         // Q37: how long a request may take as a whole, in ms.
         const LOAD_LIMIT_MS = 10000; // the leads come from a local database read
         const SYNC_LIMIT_MS = 20000; // the server allows GitHub 10 s, and the page should hear the server's own answer rather than give up first
+        // S9b: one load reads the leads in pages.
+        const PAGE_SIZE = 500; // the most the API gives in one answer
+        const MAX_PAGES = 20; // then the load stops with what it has, and the line under the table says so in these words
+        const CAPPED_NOTE = ` · only the newest ${(PAGE_SIZE * MAX_PAGES).toLocaleString('en-US')} were loaded`;
         // Q24: stand-in for one lead row while the first GET /leads/ runs. Same cells and paddings as a real row, and the first cell keeps a real row's avatar and two line boxes, so the table keeps its height when the answer lands.
         const SKELETON_ROW = '<tr class="skeleton-row" aria-hidden="true"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="skeleton-bar h-10 w-10 shrink-0 rounded-xl bg-slate-200"></div><div class="min-w-0"><p class="text-sm"><span class="skeleton-bar inline-block h-3 w-48 rounded bg-slate-200 align-middle"></span></p><p class="mt-1 text-[11px]"><span class="skeleton-bar inline-block h-2.5 w-28 rounded bg-slate-200 align-middle"></span></p></div></div></td><td class="px-4 py-4 text-sm"><span class="skeleton-bar inline-block h-3 w-14 rounded bg-slate-200 align-middle"></span></td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5"><span class="skeleton-bar h-5 w-12 rounded-md bg-slate-200"></span><span class="skeleton-bar h-5 w-16 rounded-md bg-slate-200"></span></div></td><td class="px-4 py-4 text-center"><span class="skeleton-bar inline-block h-6 w-9 rounded-full bg-slate-200 align-middle"></span></td><td class="px-5 py-4 text-right"><span class="skeleton-bar inline-block h-7 w-14 rounded-lg bg-slate-200 align-middle"></span></td></tr>';
         let allLeads = [];
+        let leadsCapped = false; // the list above was cut off at the last page a load may read; set where the list is stored and nowhere else
         let filteredLeads = [];
         let currentPage = 1;
         let toastTimer;
@@ -341,6 +344,8 @@
         // Q39: the title and the author as the table prints them. The row and the search text both read them here, and each stand-in text exists here only, so a lead is found by what its row says.
         function shownTitle(lead) { return lead.title || 'Untitled opportunity'; }
         function shownAuthor(lead) { return lead.author || 'Unknown'; }
+        // Q43: the row's badge: the first two characters of the source in capitals, `L` for a lead without one. Characters are code points, so none is cut in half; capitals come before the cut, so a letter whose capital is two ("ß") cannot make the badge wider than two. An emoji built from several characters may still lose its later parts: two whole ones would not fit the box.
+        function sourceBadge(lead) { return Array.from((lead.source || 'L').toUpperCase()).slice(0, 2).join(''); }
 
         function formatDate(value) {
             if (!value) return 'Recently';
@@ -435,8 +440,9 @@
             const sources = new Set(allLeads.map((lead) => lead.source).filter(Boolean)).size;
             // Q12: counted in a Map, which has no names of its own: a tag called "constructor" is a tag like any other. The key is the text a row prints for the tag,
             // so the number 1 and the text "1" are one tag. A Map keeps the order of first sight and the sort is stable: among equal counts the tag seen first is on top.
+            // Q42: the card says leads, so a lead counts once for a tag however often it carries it: its tag texts go through a Set first, which keeps the order of first sight as well.
             const stacks = new Map();
-            allLeads.forEach((lead) => techStack(lead).forEach((stack) => { const name = String(stack); stacks.set(name, (stacks.get(name) || 0) + 1); }));
+            allLeads.forEach((lead) => new Set(techStack(lead).map(String)).forEach((name) => stacks.set(name, (stacks.get(name) || 0) + 1)));
             const top = [...stacks].sort((a, b) => b[1] - a[1])[0];
             countTo('total-leads', count, whole);
             countTo('high-score', highMatches, whole);
@@ -520,11 +526,12 @@
                     const score = scoreOf(lead);
                     const title = escapeHtml(shownTitle(lead));
                     const url = escapeHtml(safeUrl(lead.url));
-                    return `<tr class="table-row group${enter ? ' row-enter' : ''}"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-600">${escapeHtml((lead.source || 'L').slice(0, 2).toUpperCase())}</div><div class="min-w-0"><a href="${url}" target="_blank" rel="noopener noreferrer" class="line-clamp-1 text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</a><p class="mt-1 text-[11px] font-medium text-slate-400">By ${escapeHtml(shownAuthor(lead))} <span class="mx-1">·</span> ${formatDate(lead.created_at)}</p></div></div></td><td class="px-4 py-4 text-sm font-semibold text-slate-600">${escapeHtml(lead.source || '—')}</td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span class="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-500">${escapeHtml(item)}</span>`).join('') || '<span class="text-xs text-slate-400">Uncategorized</span>'}</div></td><td class="px-4 py-4 text-center"><span class="score-pill inline-flex justify-center rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone(score)}">${score}</span></td><td class="px-5 py-4 text-right"><a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-slate-900 hover:bg-slate-900 hover:text-white">View</a></td></tr>`;
+                    // S40c: the author is the one piece of outside text that shares a line with the page's own words, so it is isolated: a direction override or a right-to-left name in it cannot reorder "By", the dot and the date. The title, the source and each tag are the whole content of a box of their own.
+                    return `<tr class="table-row group${enter ? ' row-enter' : ''}"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-600">${escapeHtml(sourceBadge(lead))}</div><div class="min-w-0"><a href="${url}" target="_blank" rel="noopener noreferrer" class="line-clamp-1 text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</a><p class="mt-1 text-[11px] font-medium text-slate-400">By <bdi>${escapeHtml(shownAuthor(lead))}</bdi> <span class="mx-1">·</span> ${formatDate(lead.created_at)}</p></div></div></td><td class="px-4 py-4 text-sm font-semibold text-slate-600">${escapeHtml(lead.source || '—')}</td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span class="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-500">${escapeHtml(item)}</span>`).join('') || '<span class="text-xs text-slate-400">Uncategorized</span>'}</div></td><td class="px-4 py-4 text-center"><span class="score-pill inline-flex justify-center rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone(score)}">${score}</span></td><td class="px-5 py-4 text-right"><a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-slate-900 hover:bg-slate-900 hover:text-white">View</a></td></tr>`;
                 }).join(''));
             }
             const totalPages = Math.ceil(filteredLeads.length / ROWS_PER_PAGE);
-            $('pagination-info').textContent = filteredLeads.length ? `Showing ${start + 1}–${Math.min(start + ROWS_PER_PAGE, filteredLeads.length)} of ${filteredLeads.length}` : 'No opportunities found';
+            $('pagination-info').textContent = (filteredLeads.length ? `Showing ${start + 1}–${Math.min(start + ROWS_PER_PAGE, filteredLeads.length)} of ${filteredLeads.length}` : 'No opportunities found') + (leadsCapped ? CAPPED_NOTE : '');
             $('prev-page').disabled = currentPage <= 1;
             $('next-page').disabled = currentPage >= totalPages || totalPages === 0;
         }
@@ -536,6 +543,27 @@
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), ms);
             try { return await work(controller.signal); } finally { clearTimeout(timer); }
+        }
+
+        // S9b: every page of the leads, for one load. Asks for the next page until one comes back short, and gives up after the last page a load may
+        // read, which it reports as `capped`. Each page is checked before anything of it is kept: a list (anything else would make every later filter
+        // change throw), not longer than asked for (then it is not this API's answer), every element a lead. Whatever fails throws, so the caller gets
+        // the whole list or nothing. A sync that lands between two requests moves the later leads down by one, so a lead can come twice: leads with
+        // the same id are one lead and the first seen stays; a lead without an id is always kept.
+        async function fetchLeads(signal) {
+            const leads = [];
+            const seen = new Set();
+            for (let page = 0; page < MAX_PAGES; page++) {
+                const response = await fetch(`${API_BASE}/leads/?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`, { headers: { Accept: 'application/json' }, signal });
+                if (!response.ok) throw new Error(`API returned ${response.status}`);
+                const batch = await response.json();
+                if (!Array.isArray(batch)) throw new Error('API answer is not a list');
+                if (batch.length > PAGE_SIZE) throw new Error('API answer is longer than asked for');
+                if (!batch.every(isLead)) throw new Error('API answer holds an element that is not a lead');
+                for (const lead of batch) { if (lead.id == null || !seen.has(lead.id)) leads.push(lead); seen.add(lead.id); }
+                if (batch.length < PAGE_SIZE) return { leads, capped: false };
+            }
+            return { leads, capped: true };
         }
 
         // Q26b: the refresh button shows work exactly while a load is out. Loads overlap (a refresh during the first load or during a sync's reload),
@@ -557,17 +585,12 @@
             trackLoad(1);
             try {
                 if (first) showSkeleton();
-                // The limit covers the whole request, the body too: a server can send its headers and then stall.
-                const leads = await withTimeLimit(LOAD_LIMIT_MS, async (signal) => {
-                    const response = await fetch(`${API_BASE}/leads/`, { headers: { Accept: 'application/json' }, signal });
-                    if (!response.ok) throw new Error(`API returned ${response.status}`);
-                    return response.json();
-                });
-                // Stored only once it is known to be a list: anything else would make every later filter change throw, and would cost the last good list.
-                if (!Array.isArray(leads)) throw new Error('API answer is not a list');
-                if (!leads.every(isLead)) throw new Error('API answer holds an element that is not a lead');
+                // The limit covers the whole load, every page and every body: a server can send its headers and then stall.
+                const { leads, capped } = await withTimeLimit(LOAD_LIMIT_MS, fetchLeads);
                 if (mine < shownLoad) return;
+                // S9b: the one place that stores the leads, reached with every page or not at all; the flag is set with them, so it always tells of the list that is stored.
                 allLeads = leads;
+                leadsCapped = capped;
                 renderStats();
                 // An answer counts once it is shown: if its render throws, the claim (the flag and this load's number) is taken back here. Nothing waits between these reads and the end of the render, so the values put back cannot be stale.
                 const before = everLoaded;

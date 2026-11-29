@@ -14,7 +14,11 @@ Q34: an answer is stored only after it is known to be a list (behaviour was chec
 Q38: the sync answer is used only after it is known to be a list, and is refused before the table is fetched again (behaviour was checked in Node).
 Q39: search finds a lead by the title and author its row shows: both come from the same two functions (behaviour was checked in Node).
 Q32: the one search box is shown at every width: below `sm` the header wraps and the box fills a second row; from `sm` up nothing changed.
+Q41: on a small screen each size is said once: the sidebar, its logo and the main panel's corners by a class with its `md:` counterpart, and
+     the page's own small-screen block holds only what no class on the same element says.
 Q12: the top-stack card counts tags in a Map keyed by the text a row prints, so no tag name can reach into the counter (behaviour was checked in Node).
+Q42: that card counts a lead once for a tag, however often the lead carries it: the lead's tag texts go through a Set first (behaviour was checked in Node).
+Q43: the row's source badge is two whole characters (code points) of the source's capitals, from one function (behaviour was checked in Node).
 Q28a: a change of the score filter or of the sort goes through one helper that cross-fades where the browser can and motion is allowed, and
       renders directly otherwise; search, page turns and loads never do (behaviour was checked in Node).
 Q28b: in that cross-fade only the table takes part, for the fast token's time on the standard curve; all of it inside the opt-in block.
@@ -23,6 +27,10 @@ Q35: what is stored can be shown: every element is checked before the answer is 
 Q36: loads are numbered; one that is older than the answer on the screen changes nothing and says nothing, and the error row waits for the last
      load out (behaviour was checked in Node).
 Q37: both requests run inside a time limit that covers the fetch and the body, and end on the failure path that exists (behaviour was checked in Node).
+S9b: a load reads the leads page by page inside its one time limit and stores them in one place, all pages or nothing; a lead that comes twice is
+     kept once; a load cut off at its last page says so in fixed words under the table (behaviour was checked in Node).
+S40c: the author, the one piece of outside text that shares a line with the page's own words, sits in <bdi>; every other piece is the whole
+      content of a box of its own (behaviour was checked in Node).
 """
 import re
 from pathlib import Path
@@ -471,6 +479,76 @@ def test_search_row_fills_the_width_below_sm_and_every_class_that_does_it_is_und
     assert places == sorted(places)
 
 
+# Q41: on a small screen each size is said once
+
+SMALL = "@media (max-width: 767px)"  # ends where Tailwind's `md` starts
+FRAME = {  # the page's own class of an element -> its tag and its whole class list
+    "sidebar": ("aside", "sidebar flex w-[62px] md:w-[94px] shrink-0 flex-col items-center bg-ink py-7 text-white"),
+    "sidebar-logo": ("div", "sidebar-logo flex h-[38px] w-[38px] md:h-12 md:w-12 items-center justify-center rounded-2xl bg-butter text-ink shadow-lg shadow-black/10"),
+    "main-panel": ("main", "main-panel custom-scrollbar flex min-w-0 flex-1 flex-col overflow-y-auto rounded-l-[28px] md:rounded-l-[38px] bg-white"),
+    "table-wrap": ("div", "table-wrap overflow-x-auto"),
+}
+HOOKS = set(FRAME) | {"custom-scrollbar", "nav-item", "active", "sidebar-bottom", "leads-table"}  # the page's own classes on the elements looked at
+UTILITY = {  # a Tailwind class of those elements, without its breakpoint -> the property it sets
+    "flex": "display", "w-.+": "width", "h-.+": "height", "min-w-.+": "min-width", "shrink-0": "flex-shrink", "flex-col": "flex-direction", "flex-1": "flex",
+    "items-.+": "align-items", "justify-.+": "justify-content", "bg-.+": "background", "py-.+": "padding", "mb-.+": "margin", "text-(white|ink)": "color",
+    "text-left": "text-align", "rounded-.+": "border-radius", "shadow-.+": "box-shadow", "overflow-[xy]-.+": "overflow", "relative": "position",
+}
+
+
+def family(name):
+    """A longhand counts as its shorthand, so the rule's `border-radius` meets the class `rounded-l-[38px]`."""
+    return "border-radius" if name.endswith("radius") else next((short for short in ("overflow", "background", "padding", "margin") if name.startswith(short)), name)
+
+
+def utility_properties(tokens):
+    found = set()
+    for token in tokens - HOOKS:
+        (name,) = [name for pattern, name in UTILITY.items() if re.fullmatch(pattern, token.split(":")[-1])]  # a class the table does not know stops the test
+        found.add(name)
+    return found
+
+
+def own_properties(tokens):
+    """What the page's own stylesheet sets on an element with these classes; a rule for its ::before or its scrollbar styles another box."""
+    found = set()
+    for _, selector, name, _ in declarations(""):
+        for subject in (re.split(r"[\s>+~]+", part.strip())[-1] for part in selector.split(",")):
+            named = set(re.findall(r"\.([\w-]+)", subject))
+            if name and named and named <= tokens and "::" not in subject:
+                found.add(family(name))
+    return found
+
+
+def test_sidebar_logo_and_main_panel_say_each_size_once_as_a_class_with_its_md_counterpart():
+    for hook, (tag, classes) in FRAME.items():
+        assert PAGE.count(f'<{tag} class="{classes}"') == 1 == len(re.findall(rf'class="(?:[^"]* )?{hook}[ "]', PAGE)), hook
+    # Nothing else on them depends on the width, and each `md:` class stands right after its small-screen partner for the same property.
+    assert {hook: [token for token in classes.split() if ":" in token] for hook, (_, classes) in FRAME.items()} == {
+        "sidebar": ["md:w-[94px]"], "sidebar-logo": ["md:h-12", "md:w-12"], "main-panel": ["md:rounded-l-[38px]"], "table-wrap": []}
+    for hook, pair in (("sidebar", "w-[62px] md:w-[94px]"), ("sidebar-logo", "h-[38px] w-[38px] md:h-12 md:w-12"), ("main-panel", "rounded-l-[28px] md:rounded-l-[38px]")):
+        assert f" {pair} " in FRAME[hook][1]
+
+
+def test_small_screen_block_holds_only_the_three_rules_no_class_competes_with():
+    assert [(selector, " ".join(body.split())) for media, selector, body in RULES if media == SMALL] == [
+        (".nav-item.active::before", "left: -17px;"), (".sidebar-label, .sidebar-bottom", "display: none;"), (".leads-table", "min-width: 700px;")]
+    # The one block that looks at the width, and Tailwind's `md` is where it is by default (768px): the page's config names no screens.
+    config = PAGE[PAGE.index("tailwind.config = {"):PAGE.index("</script>", PAGE.index("tailwind.config = {"))]
+    assert [media for media, _, _ in RULES if "width" in media] == [SMALL] * 3 and "screens" not in config
+
+
+def test_no_property_is_set_both_by_a_tailwind_class_and_by_a_page_rule_on_the_same_element():
+    lists = [set(classes.split()) for classes in re.findall(r'class="([^"]*)"', PAGE[:PAGE.rindex("<script>")]) if set(classes.split()) & HOOKS]
+    assert len(lists) == 10  # sidebar, logo, four links, sign-out button, main panel, table wrapper, table
+    for tokens in lists:
+        assert not utility_properties(tokens) & own_properties(tokens), sorted(tokens)
+    # The two readers see what is there: the rules that are left, and the classes that took over.
+    assert own_properties({"main-panel", "custom-scrollbar"}) == {"box-shadow"} and own_properties({"table-wrap"}) == {"view-transition-name"}
+    assert own_properties({"leads-table"}) == {"min-width"} and own_properties({"sidebar-bottom", "nav-item"}) == {"color", "display"}
+    assert {"width"} <= utility_properties(set(FRAME["sidebar"][1].split())) and {"border-radius", "min-width", "overflow"} <= utility_properties(set(FRAME["main-panel"][1].split()))
+
+
 # Q28a: a change of the score filter or of the sort cross-fades the table
 
 def cross_fade():
@@ -554,9 +632,11 @@ def test_error_row_brings_its_own_footer_text_and_no_page_to_turn_to():
 def test_an_answer_is_stored_only_after_it_is_known_to_be_a_list():
     load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
     attempt = load[load.index("try {"):load.index("} catch")]
-    # Between the list check and the store sit the element check (Q35) and the way out for an answer older than the screen (Q36), nothing else.
-    assert re.search(r"const leads = await withTimeLimit\(LOAD_LIMIT_MS, async \(signal\) => \{\n.*\n.*\n\s*return response\.json\(\);\n\s*\}\);\n(\s*//.*\n)?\s*if \(!Array\.isArray\(leads\)\) throw new Error\([^;]*\);\n\s*if \(!leads\.every\(isLead\)\) throw [^\n]*\n\s*if \(mine < shownLoad\) return;\n\s*allLeads = leads;", attempt)
-    assert load.count("response.json()") == 1
+    # S9b: the list check is each page's own, the first thing done with a body. The load stores what the reader of the pages hands back whole, and
+    # between that and the store sits the way out for an answer older than the screen (Q36), nothing else.
+    assert re.search(r"\n\s*const batch = await response\.json\(\);\n\s*if \(!Array\.isArray\(batch\)\) throw new Error\([^;]*\);\n", page_reader())
+    assert re.search(r"const \{ leads, capped \} = await withTimeLimit\(LOAD_LIMIT_MS, fetchLeads\);\n\s*if \(mine < shownLoad\) return;\n(\s*//.*\n)?\s*allLeads = leads;", attempt)
+    assert page_reader().count("response.json()") == 1 and "json()" not in load
     # The start value and the checked answer: nothing else is ever put into the list the page filters.
     assert re.findall(r"\ballLeads\s*=(?!=)\s*([^;]*);", SCRIPT) == ["[]", "leads"]
 
@@ -579,7 +659,7 @@ def test_an_answer_counts_once_shown_and_only_its_own_attempt_takes_the_claim_ba
     load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
     # After the list check and the stats, which throw on a bad answer: read, claim, render, and the take-back if that render throws.
     # The claim is the flag and the number of the load now on the screen (Q36): both are read, set and put back side by side.
-    block = re.search(r"allLeads = leads;\n\s*renderStats\(\);\n(.*?)\n\s*\$\('last-updated'\)", load, re.S).group(1)
+    block = re.search(r"allLeads = leads;\n\s*leadsCapped = capped;\n\s*renderStats\(\);\n(.*?)\n\s*\$\('last-updated'\)", load, re.S).group(1)
     code = " ".join(line.strip() for line in block.splitlines() if not line.strip().startswith("//"))
     assert code == "const before = everLoaded; const shownBefore = shownLoad; everLoaded = true; shownLoad = mine; skeletonShown = false; try { applyFilters(!first); } catch (error) { everLoaded = before; shownLoad = shownBefore; throw error; }"
     assert re.findall(r"\bshownLoad\s*=(?!=)\s*([^;]*);", SCRIPT) == ["0", "mine", "shownBefore"]
@@ -601,8 +681,8 @@ def test_a_failed_load_writes_the_error_row_only_into_a_table_that_never_had_an_
 # Q35: what is stored can be shown
 
 def test_every_element_is_checked_before_the_answer_is_stored():
-    load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
-    assert re.search(r"const leads = await withTimeLimit\(LOAD_LIMIT_MS, async \(signal\) => \{\n.*\n.*\n\s*return response\.json\(\);\n\s*\}\);\n(\s*//.*\n)?\s*if \(!Array\.isArray\(leads\)\) throw new Error\([^;]*\);\n\s*if \(!leads\.every\(isLead\)\) throw new Error\([^;]*\);\n\s*if \(mine < shownLoad\) return;\n\s*allLeads = leads;\n\s*renderStats\(\);", load)
+    # S9b: each page is checked whole, after the list check and the length check, before one element of it is kept.
+    assert re.search(r"\n\s*if \(!Array\.isArray\(batch\)\) throw new Error\([^;]*\);\n\s*if \(batch\.length > PAGE_SIZE\) throw new Error\([^;]*\);\n\s*if \(!batch\.every\(isLead\)\) throw new Error\([^;]*\);\n\s*for \(const lead of batch\) ", page_reader())
     assert SCRIPT.count("function isLead(value) {") == 1 and SCRIPT.count("isLead") == 2
     is_lead = re.search(r"function isLead\(value\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
     assert "Object.prototype.toString.call(value) === '[object Object]'" in is_lead and "(!value.source || typeof value.source === 'string')" in is_lead
@@ -611,7 +691,8 @@ def test_every_element_is_checked_before_the_answer_is_stored():
     assert "[value.title, value.author, value.comfort_score, value.score, value.created_at].every((field) => field == null || prints(field))" in is_lead
     assert re.search(r"&& techStack\(value\)\.every\(prints\)\n\s*&& Number\.isFinite\(scoreOf\(value\)\) && scoreOf\(value\) >= 0;", is_lead)
     read = set(re.findall(r"\blead\.(\w+)", SCRIPT))
-    assert read == {"title", "author", "source", "url", "tech_stack", "comfort_score", "score", "created_at"}, "a new field is read: decide what isLead needs of it"
+    # S9b reads `id`, as the key of a Set only: any value is a key, and one that equals no other just keeps its lead, so isLead asks nothing of it.
+    assert read == {"title", "author", "source", "url", "tech_stack", "comfort_score", "score", "created_at", "id"}, "a new field is read: decide what isLead needs of it"
 
 
 def test_tag_reader_gives_a_list_for_every_value():
@@ -630,7 +711,42 @@ def test_search_text_and_row_take_the_shown_title_and_author_from_the_same_two_f
     search = re.search(r"function applyFilters\(enter = false\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
     assert "const haystack = `${shownTitle(lead)} ${shownAuthor(lead)} ${lead.source || ''} ${stack}`.toLowerCase();" in search
     table = re.search(r"function renderTable\(enter = false\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
-    assert "const title = escapeHtml(shownTitle(lead));" in table and "<p class=\"mt-1 text-[11px] font-medium text-slate-400\">By ${escapeHtml(shownAuthor(lead))} <span" in table
+    assert "const title = escapeHtml(shownTitle(lead));" in table and "<p class=\"mt-1 text-[11px] font-medium text-slate-400\">By <bdi>${escapeHtml(shownAuthor(lead))}</bdi> <span" in table
+
+
+# S40c: outside text cannot change how the page's own words read
+
+def row_template():
+    table = re.search(r"function renderTable\(enter = false\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    return table[table.index("return `<tr"):table.index("</tr>`;")]
+
+
+def test_author_is_isolated_from_the_words_of_its_line_and_still_escaped():
+    line = re.search(r'<p class="mt-1 [^"]*">(.*?)</p>', row_template()).group(1)
+    assert line == 'By <bdi>${escapeHtml(shownAuthor(lead))}</bdi> <span class="mx-1">·</span> ${formatDate(lead.created_at)}'
+    # Markup in the row only: what is searched and what shownAuthor gives hold no element (their own text is pinned under Q39).
+    assert PAGE.count("bdi") == 2 == row_template().count("bdi")
+
+
+def test_every_other_piece_of_outside_text_is_the_whole_content_of_a_box_of_its_own():
+    row = row_template()
+    alone = {"${escapeHtml(sourceBadge(lead))}": "div", "${title}": "a", "${escapeHtml(lead.source || '—')}": "td", "${escapeHtml(item)}": "span"}
+    for piece, tag in alone.items():
+        assert row.count(piece) == 1 and re.search(rf"<{tag} [^<>]*>{re.escape(piece)}</{tag}>", row), piece
+    assert row.count("escapeHtml(") == 4, "a new piece of outside text is printed: decide whether it shares a line with the page's words"
+    # The two inline elements are boxes: the title by the page's own rule, a tag as an item of its flex row.
+    assert re.search(r'<a [^<>]*class="line-clamp-1 [^<>]*>\$\{title\}</a>', row) and "display: -webkit-box" in dict((selector, body) for _, selector, body in RULES)[".line-clamp-1"]
+    assert '<div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span ' in row
+
+
+# Q43: the source badge never cuts a character in half
+
+def test_source_badge_is_two_whole_characters_of_the_capitals_from_one_function_the_row_escapes():
+    # A list of code points is cut, never the text; capitals first, so the badge is at most two characters whatever a capital grows into.
+    assert "function sourceBadge(lead) { return Array.from((lead.source || 'L').toUpperCase()).slice(0, 2).join(''); }" in SCRIPT
+    assert SCRIPT.count("sourceBadge(") == 2 and ">${escapeHtml(sourceBadge(lead))}</div>" in row_template()
+    # The one cut, the one capital and the one stand-in of the script are the function's.
+    assert SCRIPT.count(".slice(0, 2)") == 1 == SCRIPT.count(".toUpperCase()") == SCRIPT.count("'L'")
 
 
 # Q12: the top-stack card counts tags whatever they are named
@@ -639,18 +755,31 @@ def test_tags_are_counted_in_a_map_keyed_by_the_text_a_row_prints():
     stats = re.search(r"function renderStats\(\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
     code = "\n".join(line for line in stats.splitlines() if not line.strip().startswith("//"))
     assert "const stacks = new Map();" in code and not re.search(r"stacks\[|\{\}|Object\.", code)
-    assert "techStack(lead).forEach((stack) => { const name = String(stack); stacks.set(name, (stacks.get(name) || 0) + 1); })" in code
-    assert re.findall(r"\bstacks\b(\.\w+)?", code) == ["", ".set", ".get", ""] and len(re.findall(r"(?<![\w-])stack(?![\w-])", code)) == 2
+    # A tag is text before anything is done with it: the raw tag has no name of its own in the function.
+    assert ".map(String)).forEach((name) => stacks.set(name, (stacks.get(name) || 0) + 1))" in code
+    assert re.findall(r"\bstacks\b(\.\w+)?", code) == ["", ".set", ".get", ""] and not re.findall(r"(?<![\w-])stack(?![\w-])", code)
     # The entries come in the order of first sight and the sort is stable: among equal counts the tag seen first is on top.
     assert "const top = [...stacks].sort((a, b) => b[1] - a[1])[0];" in code
     # The name reaches the card as text, never as HTML.
     assert "$('top-stack').textContent = top ? top[0] : '—';" in code and "innerHTML" not in code
 
 
+# Q42: the top-stack card counts leads, not occurrences
+
+def test_a_lead_counts_once_for_a_tag_however_often_it_carries_it():
+    stats = re.search(r"function renderStats\(\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    code = "\n".join(line for line in stats.splitlines() if not line.strip().startswith("//"))
+    # One reader of the tags, and what it reads goes into a Set as text (1 and "1" are one tag) before the one place that adds.
+    assert "allLeads.forEach((lead) => new Set(techStack(lead).map(String)).forEach((name) => stacks.set(name, (stacks.get(name) || 0) + 1)));" in code
+    assert code.count("techStack(") == 1 == code.count("stacks.set(") and len(re.findall(r"\bString\b", code)) == 1
+    # The label names what is counted.
+    assert "$('top-stack-count').textContent = top ? `${top[1]} lead${top[1] === 1 ? '' : 's'}` : 'No data';" in code
+
+
 # Q36: the screen never goes back to an older request
 
 OLDER = "if (mine < shownLoad) return;"  # the one comparison: with the newest answer shown, not with the newest load started
-WRITES = re.compile(r"allLeads\s*=|renderStats\(|applyFilters\(|renderTable\(|setRows\(|setFooter\(|showToast\(|textContent|innerHTML")
+WRITES = re.compile(r"allLeads\s*=|leadsCapped\s*=|renderStats\(|applyFilters\(|renderTable\(|setRows\(|setFooter\(|showToast\(|textContent|innerHTML")
 
 
 def test_each_load_takes_its_number_when_it_starts_before_anything_is_waited_for():
@@ -664,9 +793,9 @@ def test_each_load_takes_its_number_when_it_starts_before_anything_is_waited_for
 def test_a_load_older_than_the_answer_on_the_screen_changes_nothing_and_says_nothing():
     load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
     attempt, failure = load[load.index("try {"):load.index("} catch (error) {\n")], load[load.index("} catch (error) {\n"):load.index("} finally")]
-    # A good answer: every write of the attempt (store, stats, rows, time) sits behind the comparison; before it only the first load's placeholders go up.
+    # A good answer: every write of the attempt (store, the flag of S9b, stats, rows, time) sits behind the comparison; before it only the first load's placeholders go up.
     assert attempt.count(OLDER) == 1 and WRITES.findall(attempt[:attempt.index(OLDER)]) == [] and "if (first) showSkeleton();" in attempt
-    assert len(WRITES.findall(attempt[attempt.index(OLDER):])) == 4
+    assert len(WRITES.findall(attempt[attempt.index(OLDER):])) == 5
     # A failure: the log line, then the comparison, then the error row and the toast.
     assert re.search(r"\} catch \(error\) \{\n\s*console\.error\([^;]*\);\n\s*" + re.escape(OLDER) + r"\n", failure)
     assert WRITES.findall(failure[:failure.index(OLDER)]) == [] and len(WRITES.findall(failure[failure.index(OLDER):])) == 3
@@ -685,13 +814,16 @@ def test_error_row_waits_for_the_last_load_out():
 # Q37: every request has a time limit
 
 def test_every_request_runs_inside_a_time_limit_with_its_signal_on_the_fetch_and_its_body_read_inside():
+    # The sync's request is written out in its call. S9b: a load's requests, one per page, are the work of one call: the reader of the pages is that
+    # work, gets the call's signal and hands it to every fetch, so the one limit covers all pages together.
     limited = re.findall(r"const (\w+) = await withTimeLimit\((\w+), async \(signal\) => \{\n(.*?)\n\s*\}\);\n", SCRIPT, re.S)
-    assert [(result, limit) for result, limit, _ in limited] == [("leads", "LOAD_LIMIT_MS"), ("added", "SYNC_LIMIT_MS")]
-    for _, _, work in limited:
+    assert [(result, limit) for result, limit, _ in limited] == [("added", "SYNC_LIMIT_MS")]
+    assert "const { leads, capped } = await withTimeLimit(LOAD_LIMIT_MS, fetchLeads);" in SCRIPT and SCRIPT.count("fetchLeads") == 2
+    for work, body in ((limited[0][2], "return response.json();"), ("\n".join(line for line in page_reader().splitlines() if "response" in line), "const batch = await response.json();")):
         lines = [line.strip() for line in work.splitlines()]
         # The signal goes into the fetch, and the body is read before the work ends: a server that sends headers and then stalls is inside the limit too.
         assert len(lines) == 3 and re.fullmatch(r"const response = await fetch\(`[^`]*`, \{ [^;]*, signal \}\);", lines[0])
-        assert re.fullmatch(r"if \(!response\.ok\) throw new Error\([^;]*\);", lines[1]) and lines[2] == "return response.json();"
+        assert re.fullmatch(r"if \(!response\.ok\) throw new Error\([^;]*\);", lines[1]) and lines[2] == body
     # No request and no body read outside those two: the helper is named in its definition and at the two calls, nowhere else.
     assert SCRIPT.count("fetch(") == 2 == SCRIPT.count(".json()") and SCRIPT.count("withTimeLimit(") == 3
 
@@ -710,3 +842,44 @@ def test_both_limits_are_named_constants_and_a_sync_may_take_longer_than_a_load(
     assert all(len(re.findall(rf"\b{name}\b", SCRIPT)) == 2 for name in limits) and not re.search(r"withTimeLimit\(\d", SCRIPT)
     load = SCRIPT[SCRIPT.index("async function loadLeads("):SCRIPT.index("async function forceSync(")]
     assert "withTimeLimit(LOAD_LIMIT_MS, " in load and "withTimeLimit(SYNC_LIMIT_MS, " in SCRIPT[SCRIPT.index("async function forceSync("):]
+
+
+# S9b: the dashboard reads every page of the leads
+
+def page_reader():
+    return re.search(r"async function fetchLeads\(signal\) \{\n(.*?)\n        \}\n", SCRIPT, re.S).group(1)
+
+
+def test_leads_are_read_page_by_page_with_both_parameters_from_the_constants_until_a_page_comes_back_short():
+    from app.api.leads import MAX_LIMIT, MAX_OFFSET  # what the API takes: a page size or an offset above these is a 422, and the load would fail
+
+    sizes = {name: int(number) for name, number in re.findall(r"const (PAGE_SIZE|MAX_PAGES) = (\d+);", SCRIPT)}
+    assert sizes == {"PAGE_SIZE": 500, "MAX_PAGES": 20} and sizes["PAGE_SIZE"] <= MAX_LIMIT and (sizes["MAX_PAGES"] - 1) * sizes["PAGE_SIZE"] <= MAX_OFFSET
+    lines = [line.strip() for line in page_reader().splitlines()]
+    # One request per turn of the loop, for the page the turn's number names; no bare number stands in for a constant.
+    assert lines[2] == "for (let page = 0; page < MAX_PAGES; page++) {" and not re.search(r"\d{2}", page_reader())
+    assert lines[3] == "const response = await fetch(`${API_BASE}/leads/?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`, { headers: { Accept: 'application/json' }, signal });"
+    # A page longer than asked for fails the load before anything of it is kept. A short page is the last one: the stop is the last line of the
+    # turn, behind the keep; a load that used up its pages says so in what it returns.
+    assert lines[7] == "if (batch.length > PAGE_SIZE) throw new Error('API answer is longer than asked for');"
+    assert lines[10:] == ["if (batch.length < PAGE_SIZE) return { leads, capped: false };", "}", "return { leads, capped: true };"]
+    assert [len(re.findall(rf"\b{name}\b", SCRIPT)) for name in ("PAGE_SIZE", "MAX_PAGES")] == [6, 3] and len(re.findall(r"\breturn\b", page_reader())) == 2 == page_reader().count("await")
+
+
+def test_a_lead_that_comes_twice_is_kept_once_and_a_lead_without_an_id_is_always_kept():
+    reader = page_reader()
+    assert "const leads = [];\n            const seen = new Set();\n            for (" in reader
+    assert "for (const lead of batch) { if (lead.id == null || !seen.has(lead.id)) leads.push(lead); seen.add(lead.id); }" in reader
+    # The one place that keeps a lead and the only reader of an `id`; the set lives for one load.
+    assert reader.count("leads.push(") == 1 == SCRIPT.count("leads.push(") and SCRIPT.count("lead.id") == 3 == reader.count("lead.id") and len(re.findall(r"\bseen\b", reader)) == 3
+
+
+def test_a_load_cut_off_at_its_last_page_says_so_in_fixed_words_and_the_flag_is_set_only_where_the_leads_are_stored():
+    assert "const CAPPED_NOTE = ` · only the newest ${(PAGE_SIZE * MAX_PAGES).toLocaleString('en-US')} were loaded`;" in SCRIPT
+    table = re.search(r"function renderTable\(enter = false\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    # Behind the count and behind "nothing found" alike: a search that finds nothing has looked at the newest ones only.
+    assert "$('pagination-info').textContent = (filteredLeads.length ? `Showing ${start + 1}–${Math.min(start + ROWS_PER_PAGE, filteredLeads.length)} of ${filteredLeads.length}` : 'No opportunities found') + (leadsCapped ? CAPPED_NOTE : '');" in table
+    assert SCRIPT.count("CAPPED_NOTE") == 2 and len(re.findall(r"\bleadsCapped\b", SCRIPT)) == 3
+    # The flag tells of the list that is stored: it starts false and is set on the line after the store, from what the reader of the pages said.
+    assert re.findall(r"\bleadsCapped\s*=(?!=)\s*([^;]*);", SCRIPT) == ["false", "capped"] and "\n                allLeads = leads;\n                leadsCapped = capped;\n                renderStats();\n" in SCRIPT
+

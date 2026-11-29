@@ -13,6 +13,15 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/leads", tags=["Leads"])
 
+# One answer of the lead list holds a page, not the table: the table grows with every sync, the answer must not.
+DEFAULT_LIMIT = 100
+MIN_LIMIT = 1  # a negative limit is no limit at all to SQLite
+MAX_LIMIT = 500
+MIN_OFFSET = 0
+# Far above any table this app will hold, and far below 2**63: a larger number is one SQLite cannot take, which
+# would be a 500 and not an empty page.
+MAX_OFFSET = 1_000_000
+
 @router.post("/", response_model=LeadResponse)
 async def create_lead(lead_in: LeadCreate, db: AsyncSession = Depends(get_db)):
     db_lead = Lead(**lead_in.model_dump(exclude = {"url"}), url= str(lead_in.url))
@@ -24,8 +33,15 @@ async def create_lead(lead_in: LeadCreate, db: AsyncSession = Depends(get_db)):
     return db_lead
 
 @router.get("/", response_model=list[LeadResponse])
-async def get_leads(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Lead).order_by(Lead.created_at.desc()))
+async def get_leads(
+    limit: int = Query(DEFAULT_LIMIT, ge=MIN_LIMIT, le=MAX_LIMIT),
+    offset: int = Query(MIN_OFFSET, ge=MIN_OFFSET, le=MAX_OFFSET),
+    db: AsyncSession = Depends(get_db),
+):
+    # Newest first, and the `id` as a second key: the leads of one sync share their `created_at`, and in an order
+    # that leaves them tied two pages could repeat a lead or leave one out.
+    newest_first = select(Lead).order_by(Lead.created_at.desc(), Lead.id.desc())
+    result = await db.execute(newest_first.limit(limit).offset(offset))
     leads = result.scalars().all()
     return leads
 
