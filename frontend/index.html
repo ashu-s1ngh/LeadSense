@@ -67,10 +67,10 @@
         .nav-item { color: #7f858a; }
         .nav-item:hover, .nav-item.active { color: #fff; }
         .nav-item.active::before { content: ''; position: absolute; left: -34px; top: 50%; width: 4px; height: 28px; border-radius: 0 5px 5px 0; background: #fff; transform: translateY(-50%); }
-        .table-row { transition: background-color var(--motion-fast) var(--motion-ease-standard); }
-        .table-row:hover { background: #f8fafb; }
+        .lead-row { transition: background-color var(--motion-fast) var(--motion-ease-standard); }
+        .lead-row:hover { background: #f8fafb; }
         .score-pill { min-width: 34px; }
-        .line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+        .one-line { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
         .toast { opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) var(--motion-ease-exit); }
         .toast.visible { opacity: 1; transition-duration: var(--motion-base); transition-timing-function: var(--motion-ease-enter); }
         .loading .sync-icon { animation: sync-pulse var(--motion-loop) var(--motion-ease-standard) infinite alternate; }
@@ -126,11 +126,14 @@
             article.soft-card:hover { transform: translateY(-2px); }
         }
         /* Q41: only what no Tailwind class on the same element says. A size that changes with the screen is a class with its md: counterpart on the element
-           (the sidebar's width, the logo, the main panel's corners; md starts at 768px, where this block ends): a rule here with the weight of one class
-           would compete with the class, and which of the two stylesheets comes later would decide. */
-        @media (max-width: 767px) {
-            .nav-item.active::before { left: -17px; }
-            .sidebar-label, .sidebar-bottom { display: none; }
+           (the sidebar's width, the logo, the main panel's corners; md starts at 768px): a rule here with the weight of one class
+           would compete with the class, and which of the two stylesheets comes later would decide.
+           Q44b: the block ends right below md, at 767.98px. A width between two whole pixels, which a zoomed browser can have, must not get the small
+           sidebar without these rules; max-width and not the range form (width < 768px), which a browser that does not know it would drop whole.
+           The marker's place is the wide one's (-34px) plus half of the 32px the sidebar loses, since the link is centred in it at both widths. */
+        @media (max-width: 767.98px) {
+            .nav-item.active::before { left: -18px; }
+            .sidebar-bottom { display: none; }
             .leads-table { min-width: 700px; }
         }
     </style>
@@ -221,7 +224,7 @@
                                 <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-amber-700 shadow-sm">↗</span><span class="text-xs font-bold text-amber-700">active</span></div>
                             </article>
                             <article class="rise-in rise-5 soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-slate-100 p-5">
-                                <div><p class="mb-2 text-xs font-semibold text-slate-500">Top stack</p><p id="top-stack" class="line-clamp-1 font-display text-2xl font-bold">—</p></div>
+                                <div><p class="mb-2 text-xs font-semibold text-slate-500">Top stack</p><p id="top-stack" class="one-line font-display text-2xl font-bold">—</p></div>
                                 <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-slate-700 shadow-sm">⌘</span><span id="top-stack-count" class="text-xs font-bold text-slate-500">— leads</span></div>
                             </article>
                         </div>
@@ -527,7 +530,7 @@
                     const title = escapeHtml(shownTitle(lead));
                     const url = escapeHtml(safeUrl(lead.url));
                     // S40c: the author is the one piece of outside text that shares a line with the page's own words, so it is isolated: a direction override or a right-to-left name in it cannot reorder "By", the dot and the date. The title, the source and each tag are the whole content of a box of their own.
-                    return `<tr class="table-row group${enter ? ' row-enter' : ''}"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-600">${escapeHtml(sourceBadge(lead))}</div><div class="min-w-0"><a href="${url}" target="_blank" rel="noopener noreferrer" class="line-clamp-1 text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</a><p class="mt-1 text-[11px] font-medium text-slate-400">By <bdi>${escapeHtml(shownAuthor(lead))}</bdi> <span class="mx-1">·</span> ${formatDate(lead.created_at)}</p></div></div></td><td class="px-4 py-4 text-sm font-semibold text-slate-600">${escapeHtml(lead.source || '—')}</td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span class="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-500">${escapeHtml(item)}</span>`).join('') || '<span class="text-xs text-slate-400">Uncategorized</span>'}</div></td><td class="px-4 py-4 text-center"><span class="score-pill inline-flex justify-center rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone(score)}">${score}</span></td><td class="px-5 py-4 text-right"><a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-slate-900 hover:bg-slate-900 hover:text-white">View</a></td></tr>`;
+                    return `<tr class="lead-row group${enter ? ' row-enter' : ''}"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-600">${escapeHtml(sourceBadge(lead))}</div><div class="min-w-0"><a href="${url}" target="_blank" rel="noopener noreferrer" class="one-line text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</a><p class="mt-1 text-[11px] font-medium text-slate-400">By <bdi>${escapeHtml(shownAuthor(lead))}</bdi> <span class="mx-1">·</span> ${formatDate(lead.created_at)}</p></div></div></td><td class="px-4 py-4 text-sm font-semibold text-slate-600">${escapeHtml(lead.source || '—')}</td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span class="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-500">${escapeHtml(item)}</span>`).join('') || '<span class="text-xs text-slate-400">Uncategorized</span>'}</div></td><td class="px-4 py-4 text-center"><span class="score-pill inline-flex justify-center rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone(score)}">${score}</span></td><td class="px-5 py-4 text-right"><a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-slate-900 hover:bg-slate-900 hover:text-white">View</a></td></tr>`;
                 }).join(''));
             }
             const totalPages = Math.ceil(filteredLeads.length / ROWS_PER_PAGE);

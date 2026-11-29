@@ -81,6 +81,7 @@ Settings are read from the environment or from a `.env` file in the folder the s
 |---|---|---|
 | `Database_URL` | `sqlite+aiosqlite:///./leadsense.db` | Database location |
 | `CORS_ORIGINS` | ports 5500 and 8000 on `127.0.0.1` and `localhost` | Comma-separated pages allowed to call the API |
+| `ALLOWED_HOSTS` | `127.0.0.1,localhost` | Comma-separated host names the API answers to; a request under any other name gets 400. Plain names only, no `*` and no port; an IPv6 address in brackets, `[::1]` |
 | `SYNC_INTERVAL_MINUTES` | `60` | Minutes between background fetches (minimum 5) |
 | `GITHUB_TOKEN` | empty | Optional GitHub token; with one, GitHub's search allows 30 requests a minute and not 10. Use a fine-grained token with no repository permissions and keep it in `.env`, which Git ignores |
 | `MAX_BODY_BYTES` | `65536` | Largest request body accepted, in bytes; a larger one gets 413 (minimum 32768) |
@@ -101,7 +102,7 @@ The frontend operates independently via API calls.
 2. Open `http://127.0.0.1:5500` in your browser.
 3. The dashboard will automatically fetch data from `http://127.0.0.1:8000` and populate the gig pipeline.
 
-Opening `index.html` straight from disk no longer works: the API only answers pages from the origins listed in `CORS_ORIGINS`, and it refuses write requests from any other site. To serve the dashboard from a different address, set a comma-separated list in `.env`, for example `CORS_ORIGINS=http://127.0.0.1:3000,http://localhost:3000`. Wildcards are rejected at start-up.
+Opening `index.html` straight from disk no longer works: the API only answers pages from the origins listed in `CORS_ORIGINS`, and it refuses write requests from any other site. To serve the dashboard from a different address, set a comma-separated list in `.env`, for example `CORS_ORIGINS=http://127.0.0.1:3000,http://localhost:3000`. Wildcards are rejected at start-up. If the API itself is reached under another name than `127.0.0.1` or `localhost`, add that name to `ALLOWED_HOSTS`.
 
 ## 🏗️ Project Architecture
 

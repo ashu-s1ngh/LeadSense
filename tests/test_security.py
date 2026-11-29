@@ -2,6 +2,7 @@
 import asyncio
 import json
 import re
+import runpy
 import selectors
 import traceback
 import unicodedata
@@ -19,19 +20,30 @@ from yarl import URL
 from datetime import datetime, timedelta
 
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.testclient import TestClient
+from starlette.applications import Starlette
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.cors import CORSMiddleware
+from starlette.responses import PlainTextResponse
+from starlette.routing import Mount
+from starlette.staticfiles import StaticFiles
+from starlette.testclient import WebSocketDenialResponse
 
 from app.core.body_limit import BodyLimitMiddleware, BodyTooLarge
 from app.core.config import Settings, settings
+from app.core.host_check import LET_IN, HostCheckMiddleware, let_in
+from app.core.security_headers import SECURITY_HEADERS, SecurityHeadersMiddleware
 from app.db.models import Lead
-from app.db.session import engine, engine_options
-from app.main import app, build_scheduler, hide_input_in_validation_errors
+from app.db.session import engine, engine_options, get_db
+from app.main import DASHBOARD_DIR, app, build_scheduler, dashboard_files, hide_input_in_validation_errors, reject_foreign_origin_writes
 from app.schemas.lead import TEXT_MAX_LENGTH, LeadCreate, LeadResponse
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import HEADERS, GitHubProvider, ProviderError, RateLimitError, TokenRefusedError
 
 ALLOWED = settings.CORS_ORIGINS[0]
 EVIL = "https://evil.example"
+HOST = "127.0.0.1:8000"  # where the API is run, and what the test client calls it
 ROOT = Path(__file__).resolve().parents[1]
 LEAD = {"title": "Fix my API", "url": "https://example.com/gig/1", "source": "manual"}
 
@@ -498,7 +510,7 @@ def test_sync_interval_has_a_floor(minutes):
 def test_scheduler_can_be_switched_off(monkeypatch):
     monkeypatch.setattr(settings, "SCHEDULER_ENABLED", False)
     assert build_scheduler().get_jobs() == []
-    with TestClient(app) as running:  # full start-up and shutdown, with no job to fire
+    with TestClient(app, base_url=f"http://{HOST}") as running:  # full start-up and shutdown, with no job to fire
         assert running.get("/").status_code == 200
 
 
@@ -1015,7 +1027,7 @@ def test_oversized_body_is_never_read(client, declared, status, body_asked_for):
     scope = {
         "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "http",
         "path": "/leads/", "raw_path": b"/leads/", "query_string": b"", "root_path": "",
-        "headers": [(b"content-type", b"application/json"), (b"content-length", str(declared).encode())],
+        "headers": [(b"host", HOST.encode()), (b"content-type", b"application/json"), (b"content-length", str(declared).encode())],
         "client": ("127.0.0.1", 50_000), "server": ("127.0.0.1", 8000),
     }
     asyncio.run(app(scope, receive, send))
@@ -1084,7 +1096,10 @@ def call_app(body, headers=None, method="POST", path="/leads/", target=app, wait
     """Call the app as a server does, one piece of the body per `receive`. The test client always declares a length.
 
     `waits` holds the seconds before each piece is handed over (None: never), on a clock that skips the waiting.
+    `.raw` is the answer's header list as it was sent: a header that is there twice is there twice. `.body` is its bytes.
+    A header given as None is left out: `Host` is sent unless it is.
     """
+    headers = {"Host": HOST, **AS_JSON, **(headers or {})}
     asked, sent, cancelled, left = [], [], [], []
 
     async def receive():
@@ -1105,7 +1120,7 @@ def call_app(body, headers=None, method="POST", path="/leads/", target=app, wait
     scope = {
         "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method, "scheme": "http",
         "path": path, "raw_path": path.encode(), "query_string": b"", "root_path": "",
-        "headers": [(name.lower().encode(), value.encode()) for name, value in {**AS_JSON, **(headers or {})}.items()],
+        "headers": [(name.lower().encode(), value.encode()) for name, value in headers.items() if value is not None],
         "client": ("127.0.0.1", 50_000), "server": ("127.0.0.1", 8000),
     }
     async def run():
@@ -1126,6 +1141,7 @@ def call_app(body, headers=None, method="POST", path="/leads/", target=app, wait
         status=sent[0]["status"], headers=dict(sent[0]["headers"]), json=json.loads(answer) if answer.startswith(b"{") else None,
         asked=len(asked), messages=len(sent), error=error, clock=clock, cancelled=cancelled, left=len(left),
         connection=[value for name, value in sent[0]["headers"] if name.lower() == b"connection"],
+        raw=list(sent[0]["headers"]), body=answer,
     )
 
 
@@ -1187,8 +1203,9 @@ def test_limit_passed_after_the_answer_began_cannot_become_a_413(catches, messag
     (pieces(100), {}, 200, False),
     ([b"{}"], {}, 422, False),
     (pieces(100), {"Origin": EVIL}, 403, True),  # S16h, below
+    (pieces(100), {"Host": "evil.example"}, 400, True),  # S10b, at the end
 ])
-def test_only_the_413_and_the_foreign_403_close_the_connection(client, body, headers, status, closes):
+def test_only_the_413_the_foreign_403_and_the_wrong_host_400_close_the_connection(client, body, headers, status, closes):
     answer = call_app(body, headers)
     assert (answer.status, answer.headers.get(b"connection")) == (status, b"close" if closes else None)
 
@@ -1332,3 +1349,502 @@ def test_readme_run_advice_names_only_real_uvicorn_options():
     assert {"--reload", "--host", "--limit-concurrency"} <= named
     assert "127.0.0.1" in run_section and "reverse proxy" in run_section
     assert "0.0.0.0" in run_section and not any("0.0.0.0" in command for command in commands)
+
+
+# S10a: the API answers only under the names in `ALLOWED_HOSTS`. A hostile site can point a name of its own at this
+# machine (DNS rebinding): its page then counts as same-origin, and neither CORS nor the origin check stands in its way.
+WRONG = {"Host": "evil.example"}
+HOST_REFUSED = {"detail": "Invalid host header"}
+
+# S10c, at the end: the five headers every answer carries, written out here so that a changed value fails a test.
+TABLE = {
+    b"x-content-type-options": b"nosniff",
+    b"x-frame-options": b"DENY",
+    b"content-security-policy": b"frame-ancestors 'none'",
+    b"referrer-policy": b"no-referrer",
+    b"cache-control": b"no-store",
+}
+
+
+def carried(raw):
+    """Every header of the table in a raw header list, with each value it has there: twice if it is there twice."""
+    return sorted((name.lower(), value) for name, value in raw if name.lower() in TABLE)
+
+
+def host_refused(response):
+    """One fixed answer, JSON like every other refusal, and the connection is closed (S10b)."""
+    answer = (response.status_code, response.headers.get("content-type"), response.text, response.headers.get("connection"))
+    return answer == (400, "application/json", '{"detail":"Invalid host header"}', "close")
+
+
+def behind():
+    """Stands in for the app behind the host check: reads the body to its end, answers 200, and counts its calls."""
+    calls = []
+
+    async def inner(scope, receive, send):
+        calls.append(scope["type"])
+        while (await receive()).get("more_body"):
+            pass
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    return inner, calls
+
+
+def test_wrong_host_reads_nothing_stores_nothing_and_starts_no_sync(client, fake_github):
+    github = fake_github()
+    assert client.post("/leads/", json=LEAD).status_code == 200
+    assert host_refused(client.get("/leads/", headers=WRONG))
+    assert host_refused(client.post("/leads/", json={**LEAD, "url": "https://example.com/gig/2"}, headers=WRONG))
+    assert host_refused(client.post("/leads/sync", headers=WRONG))
+    assert github.calls == []
+    assert [lead["url"] for lead in client.get("/leads/").json()] == [LEAD["url"]]
+
+
+@pytest.mark.parametrize("host", [None, ""], ids=["no header", "empty header"])
+@pytest.mark.parametrize("method, body", [("GET", []), ("POST", [json.dumps(LEAD).encode()])])
+def test_missing_host_is_refused(client, method, body, host):
+    answer = call_app(body, {"Host": host}, method=method)
+    assert (answer.status, answer.asked) == (400, 0)
+    assert client.get("/leads/").json() == []
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "127.0.0.1:8000", "localhost", "localhost:8000", "localhost:5500"])
+def test_each_allowed_name_passes_with_and_without_a_port(client, host):
+    assert client.get("/leads/", headers={"Host": host}).status_code == 200
+
+
+@pytest.mark.parametrize("host", [
+    "evil.example:8000", "127.0.0.1.evil.example", "localhost.evil.example", "evil.example.localhost", "xlocalhost",
+    "localhost.",  # the same machine to a resolver, another name to the comparison
+    "LOCALHOST", "Localhost:8000",  # compared as sent: browsers send lower case, a name typed in capitals is refused
+    "127.1", "2130706433", "0.0.0.0", "[::1]", "[::ffff:127.0.0.1]",  # other spellings of this machine: not listed
+    "127.0.0.1@evil.example", "evil.example@127.0.0.1", "localhost,evil.example", "localhost evil.example",
+    "localhost/", "http://localhost", "localhost:8000:8000", "localhost:", "*",
+])
+def test_look_alike_host_is_refused(client, host):
+    assert host_refused(client.get("/leads/", headers={"Host": host}))
+
+
+# An IPv6 address is listed in its brackets, the form the comparison is handed. The default list does not hold one.
+@pytest.mark.parametrize("host, status", [
+    ("[::1]", 200), ("[::1]:8000", 200), ("::1", 400), ("[::1", 400), ("[0:0:0:0:0:0:0:1]", 400), ("localhost", 400),
+])
+def test_ipv6_host_is_listed_and_compared_in_its_brackets(host, status):
+    (added,) = [layer for layer in app.user_middleware if layer.cls is HostCheckMiddleware]
+    listed = Settings(_env_file=None, ALLOWED_HOSTS="[::1]").ALLOWED_HOSTS
+    check = added.cls(behind()[0], **{**added.kwargs, "allowed_hosts": listed})
+    assert call_app([], {"Host": host}, method="GET", target=check).status == status
+
+
+# Without the check the router answered `/leads` with a 307 to `http://evil.example/leads/`: built from the header.
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_slash_redirect_is_built_from_an_allowed_host_only(client, method):
+    wrong = client.request(method, "/leads", headers=WRONG, follow_redirects=False)
+    assert host_refused(wrong) and "location" not in wrong.headers
+    for host in ["127.0.0.1:8000", "localhost"]:
+        good = client.request(method, "/leads", headers={"Host": host}, follow_redirects=False)
+        assert (good.status_code, good.headers["location"]) == (307, f"http://{host}/leads/")
+
+
+def test_layers_are_in_their_order_and_the_host_check_has_no_www_redirect(client):
+    # Outermost first. The headers layer (S10c) only adds to answers; of the layers that judge a request, the host
+    # check is the first, then the origin check, CORS and the body limit.
+    assert [(layer.cls, layer.args, layer.kwargs) for layer in app.user_middleware] == [
+        (SecurityHeadersMiddleware, (), {}),
+        (HostCheckMiddleware, (), {"allowed_hosts": settings.ALLOWED_HOSTS}),
+        (BaseHTTPMiddleware, (), {"dispatch": reject_foreign_origin_writes}),
+        (CORSMiddleware, (), app.user_middleware[3].kwargs),
+        (BodyLimitMiddleware, (), {}),
+    ]
+    # Seen from outside: CORS has added nothing to the refusal, and the origin check has not answered in its place.
+    read = client.get("/leads/", headers={**WRONG, "Origin": ALLOWED})
+    assert host_refused(read) and "access-control-allow-origin" not in read.headers
+    assert host_refused(client.post("/leads/", json=LEAD, headers={**WRONG, "Origin": EVIL}))
+    # A name whose `www` form is listed is refused like any other, not sent on to that form. The library is told so,
+    # and is the judge the layer asks; were it to redirect all the same, the layer would refuse (see S10b below).
+    inner, calls = behind()
+    www = HostCheckMiddleware(inner, allowed_hosts=["www.example.test"])
+    assert (type(www.judge), www.judge.www_redirect, www.judge.allowed_hosts) == (TrustedHostMiddleware, False, ["www.example.test"])
+    bare = call_app([], {"Host": "example.test"}, method="GET", target=www)
+    assert (bare.status, bare.json, b"location" in bare.headers, calls) == (400, HOST_REFUSED, False, [])
+    assert call_app([], {"Host": "www.example.test"}, method="GET", target=www).status == 200
+
+
+def test_allowed_hosts_default_to_the_two_names_of_this_machine(defaults):
+    assert defaults.ALLOWED_HOSTS == settings.ALLOWED_HOSTS == ["127.0.0.1", "localhost"]
+
+
+def test_allowed_hosts_setting_reads_a_comma_list(monkeypatch):
+    monkeypatch.setenv("ALLOWED_HOSTS", " LeadSense.Local , [::1],,127.0.0.1 ,")
+    assert Settings(_env_file=None).ALLOWED_HOSTS == ["leadsense.local", "[::1]", "127.0.0.1"]
+    assert Settings(_env_file=None, ALLOWED_HOSTS=["LOCALHOST ", ""]).ALLOWED_HOSTS == ["localhost"]
+
+
+@pytest.mark.parametrize("value, entry", [
+    ("*", "*"), ("localhost,*.example.com", "*.example.com"), ("lead*", "lead*"),
+    ("127.0.0.1:8000", "127.0.0.1:8000"), ("[::1]:8000", "[::1]:8000"), ("::1", "::1"), ("[::1", "[::1"),
+    ("http://127.0.0.1", "http://127.0.0.1"), ("localhost/", "localhost/"), ("localhost/leads", "localhost/leads"),
+    ("local host", "local host"), ("user@localhost", "user@localhost"), ("local\nhost", "local\nhost"),
+    ("", None), (" , ", None), ([], None),
+])
+def test_allowed_hosts_setting_refuses_what_is_not_a_plain_name(value, entry):
+    with pytest.raises(ValidationError, match="ALLOWED_HOSTS needs") as refused:
+        Settings(_env_file=None, ALLOWED_HOSTS=value)
+    assert entry is None or f"got {entry!r}" in str(refused.value)
+
+
+# S10b: the host check answers before every other layer, the body-limit layer included, so its refusal closes the
+# connection itself, body or none: left open, the server would take in whatever that sender still sends.
+@pytest.mark.parametrize("host", ["evil.example", None], ids=["wrong host", "no host"])
+@pytest.mark.parametrize("method, headers, body", [
+    ("POST", CHUNKED, pieces(2 * LIMIT)),
+    ("POST", {"Content-Length": "100"}, pieces(100)),
+    ("POST", {"Content-Length": str(LIMIT + 1)}, []),  # the 400 comes before the 413
+    ("POST", {"Origin": EVIL}, pieces(100)),  # and before the 403
+    ("GET", {}, []),  # no body: closed all the same
+])
+def test_refused_host_gets_one_answer_that_closes_the_connection_and_reads_nothing(client, method, headers, body, host):
+    answer = call_app(body, {"Host": host, **headers}, method=method)
+    assert (answer.status, answer.json, answer.asked, answer.connection) == (400, HOST_REFUSED, 0, CLOSE)
+    assert (answer.messages, answer.headers[b"content-type"]) == (2, b"application/json")
+    assert client.get("/leads/").json() == []
+
+
+def test_host_check_calls_the_app_once_for_a_name_it_lets_in_and_never_for_another():
+    inner, calls = behind()
+    layer = HostCheckMiddleware(inner, allowed_hosts=["127.0.0.1"])
+    allowed = call_app(SMALL, target=layer)  # the app reads the body and answers; the layer adds nothing
+    assert (allowed.status, allowed.asked, allowed.messages, allowed.headers, calls) == (200, len(SMALL), 2, {}, ["http"])
+    refused = call_app(SMALL, WRONG, target=layer)
+    assert (refused.status, refused.asked, refused.messages, refused.connection, calls) == (400, 0, 2, CLOSE, ["http"])
+
+
+async def says_nothing(scope, receive, send):
+    pass
+
+
+async def lets_in_twice(scope, receive, send):
+    await send(LET_IN)
+    await send(LET_IN)
+
+
+async def lets_in_and_answers(scope, receive, send):
+    await send(LET_IN)
+    await PlainTextResponse("made up")(scope, receive, send)
+
+
+async def says_one_other_thing(scope, receive, send):
+    await send({"type": "http.response.start", "status": 200, "headers": []})
+
+
+async def says_a_copy_of_the_word(scope, receive, send):
+    await send(dict(LET_IN))  # the same content, another object: only the layer's own stand-in holds the word itself
+
+
+# The library's check either lets in or sends its own 400; with its `www` redirect on it can also send a 307. Whatever
+# it sends stays off the wire, and only its plain "let in" opens the door.
+@pytest.mark.parametrize("judge", [
+    TrustedHostMiddleware(let_in, allowed_hosts=["www.127.0.0.1"], www_redirect=True),  # redirects 127.0.0.1 there
+    says_nothing, lets_in_twice, lets_in_and_answers, says_one_other_thing, says_a_copy_of_the_word,
+], ids=["www redirect", "says nothing", "lets in twice", "lets in and answers", "says one other thing", "says a copy of the word"])
+def test_anything_but_a_plain_let_in_from_the_library_is_our_refusal(judge):
+    inner, calls = behind()
+    layer = HostCheckMiddleware(inner, allowed_hosts=["127.0.0.1"])
+    layer.judge = judge
+    answer = call_app(SMALL, target=layer)
+    assert (answer.status, answer.json, answer.asked, answer.messages, answer.connection, calls) == (400, HOST_REFUSED, 0, 2, CLOSE, [])
+    assert b"location" not in answer.headers
+
+
+# The library's check reads no body today. Should it ever try, it is handed nothing to read with, and says so loudly.
+def test_host_check_gives_the_library_no_way_to_read_the_body():
+    asked = []
+
+    async def receive():
+        asked.append("piece")
+        return {"type": "http.disconnect"}
+
+    async def reads(scope, receive, send):
+        await receive()
+
+    inner, calls = behind()
+    layer = HostCheckMiddleware(inner, allowed_hosts=["127.0.0.1"])
+    layer.judge = reads
+    with pytest.raises(RuntimeError, match="must not read"):
+        asyncio.run(layer({"type": "http"}, receive, None))
+    assert (asked, calls) == ([], [])
+
+
+# The app serves no websocket. One under a wrong name is refused by the same check, before it is accepted.
+def test_websocket_under_a_wrong_host_is_refused_the_same_way(client):
+    with pytest.raises(WebSocketDenialResponse) as refused, client.websocket_connect("/leads/", headers=WRONG):
+        pass
+    assert (refused.value.status_code, refused.value.json()) == (400, HOST_REFUSED)
+    assert carried(refused.value.headers.raw) == sorted(TABLE.items())  # S10c: an answer like any other
+
+
+# S10c: every answer carries the same five security headers, each exactly once and with our value: the refusals of
+# every layer too, because the layer that adds them is the outermost. Not in the table on purpose: HSTS (plain http on
+# one machine), X-XSS-Protection, Permissions-Policy and a fuller Content-Security-Policy (pages: S23), Cross-Origin-*.
+PREFLIGHT = {"Access-Control-Request-Method": "POST"}
+
+
+@pytest.mark.parametrize("method, path, headers, body, waits, status", [
+    ("GET", "/leads/", {}, [], None, 200),
+    ("POST", "/leads/", {}, [json.dumps(LEAD).encode()], None, 200),
+    ("GET", "/health", {}, [], None, 200),
+    ("GET", "/", {"Origin": ALLOWED}, [], None, 200),  # CORS adds its own headers to this one
+    ("GET", "/docs", {}, [], None, 200),  # a page, open until S17: `frame-ancestors` names nothing its scripts need
+    ("GET", "/openapi.json", {}, [], None, 200),
+    ("OPTIONS", "/leads/", {"Origin": ALLOWED, **PREFLIGHT}, [], None, 200),
+    ("OPTIONS", "/leads/", {"Origin": EVIL, **PREFLIGHT}, [], None, 400),
+    ("GET", "/leads", {}, [], None, 307),
+    ("GET", "/leads/", WRONG, [], None, 400),
+    ("POST", "/leads/", {"Host": None}, pieces(100), None, 400),
+    ("POST", "/leads/", {"Origin": EVIL}, pieces(100), None, 403),
+    ("GET", "/no-such-path", {}, [], None, 404),
+    ("DELETE", "/leads/", {}, [], None, 405),
+    ("POST", "/leads/", {}, SMALL, [0, None], 408),
+    ("POST", "/leads/", {"Content-Length": str(LIMIT + 1)}, [], None, 413),
+    ("POST", "/leads/", {}, pieces(2 * LIMIT), None, 413),
+    ("POST", "/leads/", {}, [b"{}"], None, 422),
+])
+def test_every_answer_carries_the_security_headers_once_each(client, method, path, headers, body, waits, status):
+    answer = call_app(body, headers, method=method, path=path, waits=waits)
+    assert (answer.status, carried(answer.raw)) == (status, sorted(TABLE.items()))
+
+
+def test_sync_answers_carry_the_security_headers_too(client, fake_github):
+    for github, status in [({}, 200), ({"status": 500}, 502), ({"status": 429}, 429)]:
+        fake_github(**github)
+        answer = client.post("/leads/sync")
+        assert (answer.status_code, carried(answer.headers.raw)) == (status, sorted(TABLE.items()))
+
+
+def test_the_table_is_the_five_headers_and_no_other():
+    assert {name.lower().encode(): value.encode() for name, value in SECURITY_HEADERS.items()} == TABLE
+    assert len(SECURITY_HEADERS) == 5
+
+
+# One layer, one value: a header of the table that an answer brings along is replaced, in any spelling and however
+# often it is there, so no route or library can weaken it or send it twice. The rest is left alone, in its order.
+def test_own_value_of_a_header_in_the_table_is_replaced_and_the_others_are_untouched():
+    async def brings_its_own(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": (
+            (b"content-type", b"text/html"), (b"X-Frame-Options", b"SAMEORIGIN"), (b"set-cookie", b"a=1"),
+            (b"x-frame-options", b"ALLOWALL"), (b"Cache-Control", b"public, max-age=31536000"), (b"Set-Cookie", b"b=2"),
+            (b"content-security-policy", b"default-src *"), (b"x-cache-control", b"kept"), (b"connection", b"close"),
+            (b"Referrer-Policy", b"no-referrer"),  # our own value: still not sent twice
+        )})
+        await send({"type": "http.response.body", "body": b""})
+
+    answer = call_app([], method="GET", target=SecurityHeadersMiddleware(brings_its_own))
+    assert answer.raw == [
+        (b"content-type", b"text/html"), (b"set-cookie", b"a=1"), (b"Set-Cookie", b"b=2"), (b"x-cache-control", b"kept"),
+        (b"connection", b"close"), *TABLE.items(),
+    ]
+
+
+# The table is on an answer whatever its status: the layer does not look at it.
+def test_the_table_does_not_depend_on_the_status():
+    started = []
+
+    async def send(message):
+        started.append((message["status"], carried(message["headers"])))
+
+    async def answers(scope, receive, send):
+        await send({"type": "http.response.start", "status": scope["status"], "headers": []})
+
+    for status in range(100, 600):
+        asyncio.run(SecurityHeadersMiddleware(answers)({"type": "http", "status": status}, None, send))
+    assert started == [(status, sorted(TABLE.items())) for status in range(100, 600)]
+
+
+# What S16 and S10b rely on: the layer reads nothing and holds nothing back. An answer in several pieces goes on
+# piece by piece, each as it was sent; only the message that starts the answer is another, and the app's own is not
+# written into.
+def test_headers_layer_passes_an_answer_on_piece_by_piece_and_reads_nothing():
+    asked, sent, sent_so_far = [], [], []
+    start = {"type": "http.response.start", "status": 200}  # no header list at all: the table is the whole of it
+    body = [{"type": "http.response.body", "body": b"a", "more_body": True}, {"type": "http.response.body", "body": b"b"}]
+
+    async def receive():
+        asked.append("piece")
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        sent.append(message)
+
+    async def answers_in_pieces(scope, receive, send):
+        for message in (start, *body):
+            await send(message)
+            sent_so_far.append(len(sent))
+
+    asyncio.run(SecurityHeadersMiddleware(answers_in_pieces)({"type": "http"}, receive, send))
+    assert (sent_so_far, asked, start) == ([1, 2, 3], [], {"type": "http.response.start", "status": 200})
+    assert sent[0] == {**start, "headers": list(TABLE.items())} and sent[1] is body[0] and sent[2] is body[1]
+
+
+# Start-up and shutdown are no answers: that scope goes to the app as it came. (The lifespan itself is run through
+# every layer by `test_scheduler_can_be_switched_off`.)
+def test_headers_layer_hands_the_lifespan_on_untouched():
+    handed = []
+
+    async def inner(*call):
+        handed.append(call)
+
+    call = ({"type": "lifespan"}, object(), object())
+    asyncio.run(SecurityHeadersMiddleware(inner)(*call))
+    assert len(handed) == 1 and all(got is given for got, given in zip(handed[0], call, strict=True))
+
+
+# Known limit, not closed by S10c: Starlette puts its own error layer outside every layer an app adds. The 500 it
+# makes for an error nobody caught passes none of ours, so it has no table (and no `Connection: close` either).
+# This test fails on the day that changes, in Starlette or here: then the limit is gone, and the note with it.
+def test_the_500_for_an_uncaught_error_is_made_outside_our_layers_and_lacks_the_table(client, monkeypatch):
+    async def broken():
+        raise RuntimeError("nobody catches this")
+        yield
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, broken)
+    answer = call_app(pieces(100), CHUNKED, method="GET")  # a body nobody reads: an answer of ours would close for it
+    assert (answer.status, type(answer.error), carried(answer.raw), answer.connection) == (500, RuntimeError, [], [])
+
+
+# S10d: the API serves the dashboard page itself, below `/dashboard/`: opened there, the page needs no second server.
+# Starlette's `StaticFiles` keeps a request inside the one folder; no path is judged by code of ours. The page is the
+# frontend's: it is read here to compare bytes, and nothing in it is pinned.
+PAGE = ROOT / "frontend" / "index.html"
+NOT_FOUND = {"detail": "Not Found"}
+NOT_ALLOWED = {"detail": "Method Not Allowed"}
+
+
+@pytest.mark.parametrize("path", ["/dashboard/", "/dashboard/index.html"])
+def test_dashboard_page_is_served_as_html_with_the_security_headers(path):
+    page = PAGE.read_bytes()
+    got = call_app([], method="GET", path=path)
+    assert (got.status, got.body, got.headers[b"content-type"]) == (200, page, b"text/html; charset=utf-8")
+    head = call_app([], method="HEAD", path=path)
+    assert (head.status, head.body, head.headers[b"content-length"]) == (200, b"", str(len(page)).encode())
+    assert carried(got.raw) == carried(head.raw) == sorted(TABLE.items())
+
+
+# The router sends `/dashboard` on to `/dashboard/`, at the name that was asked for: one the host check has let in.
+@pytest.mark.parametrize("host", [HOST, "localhost"])
+def test_dashboard_without_its_slash_is_sent_on_at_the_allowed_host_that_was_asked(host):
+    answer = call_app([], {"Host": host}, method="GET", path="/dashboard")
+    assert (answer.status, answer.headers[b"location"], answer.body) == (307, f"http://{host}/dashboard/".encode(), b"")
+    assert carried(answer.raw) == sorted(TABLE.items())
+
+
+# What is, pinned and not changed: Starlette's file answer offers an `ETag`, a `Last-Modified` and byte ranges. Beside
+# our `Cache-Control: no-store` the first two are idle: a browser keeps no copy, so it has nothing to ask about. A
+# client that asks all the same gets Starlette's answer, with the table and without one byte too many.
+def test_dashboard_answers_about_a_kept_copy_or_a_part_carry_the_table(client):
+    first = client.get("/dashboard/")
+    assert (first.status_code, first.content, carried(first.headers.raw)) == (200, PAGE.read_bytes(), sorted(TABLE.items()))
+    for asked, status, body in [
+        ({"If-None-Match": first.headers["etag"]}, 304, b""),
+        ({"If-None-Match": "*"}, 304, b""),
+        ({"If-Modified-Since": first.headers["last-modified"]}, 304, b""),
+        ({"If-None-Match": '"another"'}, 200, first.content),
+        ({"Range": "bytes=0-9"}, 206, first.content[:10]),
+        ({"Range": "bytes=999999999-"}, 416, b""),
+    ]:
+        again = client.get("/dashboard/", headers=asked)
+        assert (again.status_code, again.content, carried(again.headers.raw)) == (status, body, sorted(TABLE.items())), asked
+
+
+# Files of the repo that a request must never get, each there today, so that a 404 says something.
+BESIDE = ["README.md", "app/main.py", "tests/conftest.py", "requirements.txt", ".gitignore", "pytest.ini"]
+OUTSIDE_PATHS = [
+    *BESIDE, ".env", ".git/config",  # as if the repo itself were the folder
+    *[f"../{name}" for name in BESIDE], "../.env", "../.git/config", "..", "../", "../../",
+    "./../README.md", "index.html/../../README.md", "x/../../README.md", "....//README.md", ".../README.md",
+    "..%2fREADME.md", "%2e%2e/README.md", "%2e%2e%2fREADME.md",  # as they arrive when sent encoded twice
+    "..\\README.md", "\\..\\README.md", "\\README.md", "..\\..\\README.md",
+    "/README.md", "//README.md", str(ROOT / "README.md"), "/" + str(ROOT / "README.md"), "file://" + str(ROOT / "README.md"),
+    "../README.md\x00", "\x00", "index.html\x00", "../README.md\x00.html", "index.html\x00/../../README.md",
+    "~/README.md", "a" * 5_000, "a/" * 3_000, "../" * 3_000 + "README.md",
+]
+
+
+def test_files_the_outside_paths_reach_for_are_there():
+    assert all((ROOT / name).is_file() for name in BESIDE)
+
+
+@pytest.mark.parametrize("path", OUTSIDE_PATHS, ids=[ascii(path[:40]) for path in OUTSIDE_PATHS])
+def test_no_spelling_of_a_path_gets_a_file_outside_the_folder(path):
+    answer = call_app([], method="GET", path=f"/dashboard/{path}")  # as a server hands it over: decoded, dots and all
+    assert (answer.status, answer.json, answer.error) == (404, NOT_FOUND, None)
+    assert carried(answer.raw) == sorted(TABLE.items())
+
+
+@pytest.mark.parametrize("path", [
+    "%2e%2e/README.md", "..%2fREADME.md", "%2e%2e%2fREADME.md", "..%5cREADME.md", "%5c..%5cREADME.md", "%00", "index.html%00",
+    "%252e%252e/README.md", "..%252fREADME.md",
+])
+def test_no_encoded_spelling_gets_a_file_outside_the_folder(client, path):
+    answer = client.get(f"/dashboard/{path}")
+    assert answer.request.url.raw_path == f"/dashboard/{path}".encode()  # sent as written, not tidied by the client
+    assert (answer.status_code, answer.json()) == (404, NOT_FOUND)
+
+
+# The layers stand in front of the page as of every route, and the mount itself answers reads only.
+@pytest.mark.parametrize("method, path, headers, body, status, said, asked, connection", [
+    ("GET", "/dashboard/", WRONG, [], 400, HOST_REFUSED, 0, CLOSE),
+    ("GET", "/dashboard/index.html", {"Host": None}, [], 400, HOST_REFUSED, 0, CLOSE),
+    ("POST", "/dashboard/", {"Origin": EVIL, **CHUNKED}, pieces(2 * LIMIT), 403, {"detail": "Origin not allowed"}, 0, CLOSE),
+    ("POST", "/dashboard/", {"Content-Length": str(LIMIT + 1)}, [], 413, TOO_LARGE, 0, CLOSE),
+    ("POST", "/dashboard/", CHUNKED, pieces(2 * LIMIT), 405, NOT_ALLOWED, 0, CLOSE),  # refused unread, so it closes
+    ("POST", "/dashboard/index.html", {"Origin": ALLOWED}, [], 405, NOT_ALLOWED, 0, []),
+    ("PUT", "/dashboard/index.html", {}, [], 405, NOT_ALLOWED, 0, []),
+    ("PATCH", "/dashboard/index.html", {}, [], 405, NOT_ALLOWED, 0, []),
+    ("DELETE", "/dashboard/index.html", {}, [], 405, NOT_ALLOWED, 0, []),
+    ("OPTIONS", "/dashboard/", {}, [], 405, NOT_ALLOWED, 0, []),  # with an `Origin` and a method asked for, CORS answers
+])
+def test_layers_stand_in_front_of_the_dashboard_and_it_answers_reads_only(method, path, headers, body, status, said, asked, connection):
+    page = PAGE.read_bytes()
+    answer = call_app(body, headers, method=method, path=path)
+    assert (answer.status, answer.json, answer.asked, answer.connection) == (status, said, asked, connection)
+    assert carried(answer.raw) == sorted(TABLE.items()) and PAGE.read_bytes() == page
+
+
+# The mount is a route, not a layer (the order of the layers is pinned above), and the last route: it stands in
+# front of no other, and no other is below `/dashboard`.
+def test_dashboard_mount_is_the_last_route_and_serves_the_one_folder(client, monkeypatch, tmp_path):
+    *others, mount = app.routes
+    assert (type(mount), mount.path, mount.name, type(mount.app)) == (Mount, "/dashboard", "dashboard", StaticFiles)
+    assert not any(isinstance(route, Mount) or getattr(route, "path", "").startswith("/dashboard") for route in others)
+    served = mount.app
+    assert DASHBOARD_DIR == ROOT / "frontend" and DASHBOARD_DIR.is_absolute()
+    assert (served.directory, served.all_directories, served.packages) == (DASHBOARD_DIR, [DASHBOARD_DIR], None)
+    assert (served.html, served.follow_symlink) == (True, False)
+    monkeypatch.chdir(tmp_path)
+    assert client.get("/dashboard/").content == PAGE.read_bytes()
+
+
+# A server may be started in any folder. The module is read anew from another one, as such a server reads it: a
+# folder taken from where the server stands would not be there, and the mount would refuse to be built.
+def test_dashboard_folder_is_found_from_the_code_whatever_the_working_folder(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    again = runpy.run_path(str(ROOT / "app" / "main.py"))
+    assert again["DASHBOARD_DIR"] == again["app"].routes[-1].app.directory == ROOT / "frontend"
+
+
+# Starlette's defaults, kept: a folder that is not there stops the start, and a link that leads out of the folder is
+# not followed, to a file or to a folder. Shown on a folder of the test's own, built the way the app builds its own.
+def test_dashboard_files_need_their_folder_and_follow_no_link_out_of_it(tmp_path):
+    with pytest.raises(RuntimeError, match="does not exist"):
+        dashboard_files(tmp_path / "missing")
+    served, secret = tmp_path / "served", tmp_path / "secret.txt"
+    served.mkdir()
+    (served / "page.txt").write_text("page")
+    secret.write_text("secret")
+    (served / "link.txt").symlink_to(secret)
+    (served / "folder").symlink_to(tmp_path, target_is_directory=True)
+    (served / "inside.txt").symlink_to(served / "page.txt")
+    inside = TestClient(Starlette(routes=[Mount("/dashboard", app=dashboard_files(served))]))
+    assert [inside.get(f"/dashboard/{name}").text for name in ("page.txt", "inside.txt")] == ["page", "page"]
+    assert [inside.get(f"/dashboard/{name}").status_code for name in ("link.txt", "folder/secret.txt", "folder/")] == [404, 404, 404]

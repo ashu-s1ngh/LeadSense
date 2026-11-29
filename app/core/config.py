@@ -9,6 +9,10 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 # fit; one pasted with quotes or with `Bearer ` in front is refused at start-up, not by GitHub an hour later.
 TOKEN_PATTERN = r"[A-Za-z0-9_-]{0,255}"
 
+# One name the API may be called by, as a `Host` header carries it without its port: a DNS name or an IPv4 address,
+# or an IPv6 address in its brackets. So no pattern (`*`), port, scheme, path, space or `@` can be an entry.
+HOST_PATTERN = r"[a-z0-9.-]+|\[[0-9a-f:.]+\]"
+
 def hide_token(value):
     return SecretStr(value) if isinstance(value, str) else value
 
@@ -45,6 +49,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:8000",
         "http://localhost:8000",
     ]
+    # Names the API answers to; comma-separated in the environment. A request with any other `Host` gets 400:
+    # a hostile site can point a name of its own at this machine, and its page would then count as same-origin.
+    # The default names what the default serves, uvicorn on 127.0.0.1; who binds `::1` adds `[::1]`.
+    ALLOWED_HOSTS: Annotated[list[str], NoDecode] = ["127.0.0.1", "localhost"]
 
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
 
@@ -59,5 +67,18 @@ class Settings(BaseSettings):
             if not exact or "*" in origin or "@" in origin:
                 raise ValueError(f"CORS_ORIGINS needs exact origins like http://127.0.0.1:5500, got {origin!r}")
         return origins
+
+    @field_validator("ALLOWED_HOSTS", mode="before")
+    @classmethod
+    def parse_hosts(cls, value):
+        items = value.split(",") if isinstance(value, str) else list(value)
+        # Lower case, as browsers send a name; the comparison is exact, so a `Host` in capitals is refused.
+        hosts = [str(item).strip().lower() for item in items if str(item).strip()]
+        if not hosts:
+            raise ValueError("ALLOWED_HOSTS needs at least one host name like 127.0.0.1: with none, every request is refused")
+        for host in hosts:
+            if not re.fullmatch(HOST_PATTERN, host):
+                raise ValueError(f"ALLOWED_HOSTS needs plain host names like 127.0.0.1, localhost or [::1], got {host!r}")
+        return hosts
 
 settings = Settings()

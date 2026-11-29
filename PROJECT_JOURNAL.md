@@ -4,6 +4,279 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-29, session 12, eighth pass: wrap-up of the session
+
+**Asked:** "Wrap up the chat and if there were any promises left hanging that I missed by any chance, then fulfill them. Go ahead with them."
+
+**Promises:** none is open. Every "Promises" section of this conversation said the same two things (check each agent's result when it reports; update the docs after the second report), and each was kept in the round it was made in. The lists headed "Next tasks (info)" are information, not promises (the owner's rule of 2026-11-28), so nothing of them was started.
+
+**Done for the wrap-up:** the whole check once more, then this entry and the header lines of the checklist and the walkthrough. No source file was touched, nothing was committed (commits are the owner's), nothing was deleted.
+
+**Final check:** 726 tests pass (569 security, 72 dashboard, 10 smoke, 75 sync), and again with `-X dev -W error`. No `__pycache__` under `app/` or `tests/`. No process has this folder as its working folder; no routine exists in the account; no background task; the two agents are idle. Counts in the checklist counted again: 83 done, 77 open (32 security, 1 harness, 11 bugs, 27 quality, 6 features).
+
+**What session 12 did** (checkout `leadsense-v2-work`, on top of `9263a6f`; the session began with 545 tests, 75 done, 70 open):
+
+| Pass | Backend agent | Frontend agent |
+|---|---|---|
+| 1 | setup: `.venv`, 545 tests; both agents started with a read-only look at their next items | |
+| 2 | S10a: the API answers only under the names in `ALLOWED_HOSTS` | Q44a: no rule for a class that nothing carries |
+| 3 | S10b: a refused `Host` gets one JSON 400 that closes the connection | Q44b: the small-screen block's limit, the marker computed |
+| 4 | S10c: five security headers on every answer | Q44c: the row's class is `lead-row` |
+| 5 | S10d: the API serves the page at `/dashboard/` | Q44d: the clamp's class is `one-line` |
+| 6, 7, 8 | a report of the session; background work checked, none found; this wrap-up | |
+
+Eight items done, 181 tests added. S10 was split into seven items (S10a to S10g; a, b, c, d done) and Q44 into four (all done). Every decision was written into its item before the task went out; every result was read, run again and repeated in part with mutations of the main session's own on a fresh copy before it was written down. That repeat found one gap (S10b: a loosened verdict passed every test), which went back to the agent and was closed in the same pass.
+
+**The owner's rules given or said again in this session:** keep the docs updated (twice; `PREFERENCES.md` section 11); a task that is even a little too big is split, the pieces go into the to-do and one is done at a time (`PREFERENCES.md` section 5, the checklist's standing rules, memory).
+
+**New open items found in the session:** Q46 (two small leftovers in the backend), Q47 (the logo's label, the stat cards' number format), S44 (the 500 for an uncaught error is made outside our layers), Q48 (the toast's `visible` is a Tailwind name), S45 (whatever lies in `frontend/` is published), Q49 (a Tailwind class beside `one-line`), and from the splits S10e, S10f, S10g.
+
+**Waiting for the owner:** S39 (decision D7), S7f (D8), S7c (a choice between its two options), S13 (D3), Q13 (the chart: real data or remove it; Q29 waits for it), S12 (on hold, D2). S10g will bring two more questions about the allow-list, as one table, when it starts.
+
+**Next that waits for nobody:** frontend S10f (the page's API address follows the page), then Q48, Q49, Q31 (to be split as noted on it), Q45, Q47; backend S10e or S45, then S44, S11, S17, Q46; the main session S10g (the README) after S10f.
+
+**Uncommitted on top of `9263a6f`, 13 files:** `app/core/config.py`, `app/core/host_check.py` (new, untracked), `app/core/security_headers.py` (new, untracked), `app/main.py`, `frontend/index.html`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_security.py`, and the docs `README.md`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. The two new files must be added by name or with the folder when the session is committed, or the app will not start from the commit.
+
+**For the next checkout:** everything under `.venv/tmp/` is scratch and does not travel: the docs scripts `docs_s12_p1.py` to `p8.py`, the mutation runners under `mut/` and the three probes (`s10b_uvicorn_probe.py`, `s10c_uvicorn_probe.py`, `s10d_probe.py`). Run the suite with `-B`. A copy for mutation runs takes its file list from `git ls-files -co --exclude-standard` while a new file is untracked.
+
+---
+
+## 2026-11-29, session 12, seventh pass: background work checked, nothing found
+
+**Asked:** "Okay close and delete any background task and automations, or whatever scheduled task might be running in the background or just sitting there, because I don't want anything running in the background."
+
+**Checked, and what was there:**
+- Routines, in the whole account: none.
+- Background tasks and monitors of this conversation: none.
+- The two agents, `backend` and `frontend`: both finished and idle. They hold no process; they stay, to be reused.
+- Processes with this folder as their working folder: none. Nothing listens on port 8000 or 5500.
+- Two short-lived `pytest` processes run from another project's folder (`alfred-try`); they belong to another conversation's work in progress and were left alone, as before.
+
+**Done:** nothing had to be stopped or deleted. No file but this journal was touched.
+
+---
+
+## 2026-11-29, session 12, sixth pass: a report of the session, asked by the owner
+
+**Asked:** "Okay give me a report of what we did, how many files were changed, and how many edits were made."
+
+**Done:** counted with `git status`, `git diff --numstat` and `wc -l` for the two new files; nothing else was run or changed. This entry is the only edit of the pass.
+
+**What session 12 did so far** (checkout `leadsense-v2-work`, on top of `9263a6f`; it began with 545 tests, 75 done, 70 open):
+
+| Pass | Backend agent | Frontend agent |
+|---|---|---|
+| 1 | setup: `.venv`, 545 tests; both agents started with a read-only look at their next items | |
+| 2 | S10a: the API answers only under the names in `ALLOWED_HOSTS` | Q44a: no rule for a class that nothing carries |
+| 3 | S10b: a refused `Host` gets one JSON 400 that closes the connection | Q44b: the small-screen block's limit, the marker computed |
+| 4 | S10c: five security headers on every answer | Q44c: the row's class is `lead-row` |
+| 5 | S10d: the API serves the page at `/dashboard/` | Q44d: the clamp's class is `one-line` |
+
+Eight items done; S10 split into seven items (S10a to S10g, four done) and Q44 into four (all done); new open items Q46, Q47, S44, Q48, S45, Q49, S10f, S10g. 726 tests pass (181 more than at the start). Counts: 83 done, 77 open.
+
+**Files changed, 13, none committed:** 11 changed and 2 new. Code and tests, 8 files: `app/core/config.py`, `app/core/host_check.py` (new), `app/core/security_headers.py` (new), `app/main.py`, `frontend/index.html`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_security.py`. Docs, 5 files: `README.md`, `PREFERENCES.md` and the three living docs.
+
+**Lines:** 1221 added and 44 removed in all, this entry included; of these 751 added and 24 removed in code and tests, the rest in the docs.
+
+**Next that waits for nobody:** as in the fifth pass: frontend S10f; backend S10e or S45.
+
+---
+
+## 2026-11-29, session 12, fifth pass: the small-steps rule again; S10d (the page at `/dashboard/`) and Q44d (the clamp's class)
+
+**Asked:** "Okay continue with backend and frontend. Also whenever a task gets a little too big, just split it into multiple small ones and do only one at a time. Never try to do everything once at once. Add those small ones into the to-do so that we can do it later. Also update the preferences.env file with this preference. Also store it in your memory too."
+
+**The rule:** written into `PREFERENCES.md`, section 5, with the owner's words and the reading (the bar is "a little too big"; it holds for the main session and for each agent's task; the pieces left become items of their own). There is no `preferences.env` in the repo; `PREFERENCES.md` is the file meant, and the reply said so. Also under the standing rules of the checklist, in the main session's memory, and in both briefs.
+
+**The rule applied at once** (script `.venv/tmp/docs_s12_p5a.py`): S10d was three jobs and became three items before anything went out. S10d is the mount only (backend). S10f, new: the page's API address follows the page (frontend). S10g, new: the README names `/dashboard/`, and two questions about the allow-list go to the owner (should the default `CORS_ORIGINS` shrink; should an `Origin` that is the request's own checked host count as allowed without being listed). Only S10d went out.
+
+**Decisions for S10d, and why:**
+- Starlette's `StaticFiles` with `html=True`, and its own guard against leaving the folder: no path code of ours, as with the host check.
+- The folder is found from the code's place, not from where the server was started.
+- No setting to switch the mount off; a missing folder stops the start.
+- The page is not changed: it works as it is at `http://127.0.0.1:8000/dashboard/`, and with the default allow-list at `localhost` too.
+
+**Decisions for Q44d:** the class is `one-line`, the rule stays word for word, the list test's exception line becomes empty.
+
+**S10d, backend agent** (re-read and re-run here):
+- `DASHBOARD_DIR`, `dashboard_files()` and one `app.mount` line, the last of `app/main.py`.
+- 10 new tests, 73 cases, most of them spellings of paths that try to leave the folder: all get the JSON 404. A test first makes sure the files they reach for exist, so that a 404 means "kept in".
+- Found: `/dashboard` without the slash is sent on to the host that was asked, behind the host check; conditional and range requests work and carry the table.
+- 8 planned mutations caught; of 12 unplanned, three survive and change nothing.
+- Left alone and now S45: everything that lies in `frontend/` is served.
+
+**Q44d, frontend agent** (re-read and re-run here):
+- Three places renamed; `line-clamp-1` is gone from the page; two tests changed openly, none added.
+- Asked what could have depended on Tailwind's version of the rule, it listed the classes of both carriers: nothing else touches `display`, `overflow` or the clamp.
+- Two unplanned mutations survive and are now Q49: a Tailwind class beside `one-line` can undo the clamp without a test noticing.
+- Q44 is done in all four parts (a: the dead selector; b: the block's limit and the marker; c: `lead-row`; d: `one-line`).
+
+**Checked by the main session:** both diffs read; 726 tests pass (569 security, 72 dashboard, 10 smoke, 75 sync), also with `-X dev -W error`; no `__pycache__` under `app/` or `tests/`. On fresh copies (`.venv/tmp/mut/check/run_s12_p5.py`): the clean copy passes, and nine mutations of the main session's own each fail a test (the mount not added, the repo root served, the `app` folder served, `html` off, links followed, another mount path, the clamp's rule back, the top-stack card back, a clamp of two lines).
+
+**New open items:** S45 (what lies in `frontend/` is published), Q49 (a Tailwind class beside `one-line`). Both small.
+
+**Docs:** `PREFERENCES.md` (section 5 and header), checklist (header, standing rules, Commands count, counts 83 done and 77 open: 32 security, 1 harness, 11 bugs, 27 quality, 6 features; order lines; S10d and Q44d ticked with their Done blocks; S10f, S10g, S45, Q49 added), this entry, walkthrough (header, file map, the layer diagram, one decision, two lessons, section 7, section 8 with the new way to open the page). Scripts: `docs_s12_p5a.py`, `docs_s12_p5b.py`. The README is not changed yet: that is S10g, its own item.
+
+**Uncommitted on top of `9263a6f`, 13 files:** `app/core/config.py`, `app/core/host_check.py` (new), `app/core/security_headers.py` (new), `app/main.py`, `frontend/index.html`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_security.py`, `README.md`, `PREFERENCES.md` and the three docs. Nothing was committed; nothing is running.
+
+**Next that waits for nobody:** frontend S10f; backend S10e or S45. Waiting for the owner as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13, S12.
+
+---
+
+## 2026-11-29, session 12, fourth pass: S10c (security headers on every answer) and Q44c (the row's class)
+
+**Asked:** "Okay continue with assigning backend and frontend the tasks that are relevant to them and keep the docs updated as usual." Read as the two tasks named under "Next tasks (info)": backend S10c, frontend Q44c.
+
+**Before the briefs** (script `.venv/tmp/docs_s12_p4a.py`): the main session read two OWASP cheat sheets ("REST Security", section "Security Headers", and "HTTP Security Response Headers"), wrote what they say into S10c as a Docs line, and wrote the decisions into S10c and Q44c. The owner was told each agent's task before it went out.
+
+**Decisions for S10c, and why:**
+- Five headers, not the three of the first draft: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`. OWASP lists them for API answers a browser may get. `frame-ancestors` alone names nothing about scripts, so the docs pages and the future mounted page keep working; the full policy stays with S23.
+- Left out on purpose: `Strict-Transport-Security` (plain `http` on one machine), `X-XSS-Protection` (OWASP: do not set), `Permissions-Policy` and a full policy (for pages), the `Cross-Origin-*` headers (a wrong value could stop the dashboard on port 5500 from reading the API).
+- One layer, one value: where an answer brings one of the five, ours replaces it. OWASP warns of a header set in two layers.
+- Outermost, so the refusals carry the table too.
+- What the layer cannot reach is found and written down, not fixed in this item.
+
+**Decisions for Q44c, and why:** the class is `lead-row`; a test holds a short list of Tailwind names the page's stylesheet must not define, with `line-clamp-1` as the one exception that expires with Q44d. The repo cannot know Tailwind's whole list, so the list holds the names that have bitten and their neighbours.
+
+**S10c, backend agent** (re-read and re-run here):
+- `SecurityHeadersMiddleware` in the new `app/core/security_headers.py`, added last in `app/main.py`.
+- 8 new tests (25 cases), 3 changed openly; `call_app` results have `.raw`.
+- Found, as asked: the 500 for an error nobody caught is made by Starlette's own error layer, outside every layer an app adds, and has no table and no `Connection: close` (pinned as a known limit; new item S44). uvicorn's own answers (a request it cannot parse, no `Host` on h11, the 503 at its concurrency limit) have no table either and are not ours to change.
+- 19 planned mutations caught; of 16 unplanned ones, one survives and is harmless (any scope but `lifespan` wrapped). A layer that reads a piece of the request made the suite hang instead of fail.
+
+**Q44c, frontend agent** (re-read and re-run here):
+- Three places renamed; `table-row` is gone from the page.
+- 1 new test, 3 changed openly; the stylesheet's class reader is shared now (`STYLED`).
+- Asked for unplanned mutations, it named five survivors openly; none is what the item is about (a colour, a utility not on the list, an attribute selector, the placeholder rows, a rule moved between blocks).
+- Found: `visible`, the toast's state class, is a Tailwind utility too (new item Q48).
+
+**Checked by the main session:** both diffs read; 653 tests pass (496 security, 72 dashboard, 10 smoke, 75 sync), also with `-X dev -W error`; no `__pycache__` under `app/` or `tests/`. Thirteen runs on fresh copies (`.venv/tmp/mut/check/run_s12_p4.py`): the clean copy passes, and twelve mutations of the main session's own wording each fail a test (nine on the headers layer and its place, three on the page).
+
+**What changed in the briefs:** both agents were asked, after their own list, for mutations they had not designed the tests for, and to say honestly which survive. That is the lesson of the third pass turned into a standing part of every brief. Both reported survivors; none needed a fix.
+
+**New open items:** S44 (the 500 outside our layers; low), Q48 (the toast's `visible`; small).
+
+**Docs:** checklist (header, Commands count, counts 81 done and 75 open: 30 security, 1 harness, 11 bugs, 27 quality, 6 features; order lines; S10c and Q44c ticked with their Done blocks; S44 and Q48 added), this entry, walkthrough (header, file map with the new module, the layer diagram, the threat-model table, one decision, three lessons, section 7, the count in section 8). Scripts: `docs_s12_p4a.py`, `docs_s12_p4b.py`. README unchanged: no setting was added.
+
+**Uncommitted on top of `9263a6f`, 13 files:** `app/core/config.py`, `app/core/host_check.py` (new), `app/core/security_headers.py` (new), `app/main.py`, `frontend/index.html`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_security.py`, `README.md`, `PREFERENCES.md` and the three docs. Nothing was committed; nothing is running.
+
+**Next that waits for nobody:** S10d, to be made two items when it starts (backend: the page mounted at `/dashboard/`; frontend: the page's API address follows the page), and frontend Q44d. Waiting for the owner as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13, S12.
+
+---
+
+## 2026-11-29, session 12, third pass: S10b (the host refusal closes the connection) and Q44b (the block's limit, the marker)
+
+**Asked:** "Okay let the backend do S10B and the frontend assign it Q44B. Also keep the docs updated."
+
+**Before the briefs** (script `.venv/tmp/docs_s12_p3a.py`): the decisions for both items were written into them; the docs rule, said once more, was noted in `PREFERENCES.md` (section 11 and its header). The owner was told each agent's task before it went out.
+
+**Decisions for S10b, and why:**
+- Starlette stays the only judge of a host name; a layer of our own asks it and answers itself. A subclass would not do: the library builds its refusal inside the one method that also does the matching, so changing the answer by inheritance means copying the matcher.
+- The refusal always closes the connection, body or none, as the foreign 403 does: one rule, and a sender under a foreign name has no claim on an open connection.
+- `www_redirect` stays off, inside the layer.
+
+**Decisions for Q44b, and why:**
+- `max-width: 767.98px` and not `width < 768px`: the range form is exact, but a browser that does not know it drops the whole block; a gap of 0.02 px is the price.
+- The marker's value is computed in a test from the wide marker and the sidebar's widths, so the three numbers cannot drift apart.
+
+**S10b, backend agent** (re-read and re-run here):
+- `HostCheckMiddleware` in the new `app/core/host_check.py`. It runs the library's check on a stand-in app that says one fixed word, keeps everything the check says away from the wire, and gives it a `receive` that raises. Only that one word, said once, opens the door.
+- 5 new tests (19 cases), 4 changed openly. A websocket under a wrong name is refused the same way; `lifespan` passes.
+- The agent corrected decision 4: behaviour cannot show that the `www` redirect is off, since the layer refuses a redirect too; the test pins the setting as well.
+- Probe of uvicorn 0.54.0 without a socket: both HTTP classes close after our answer; with the form of S10a the connection stayed open and 1 MB more was taken in. So the gap accepted in the second pass was real, and is closed. On the h11 class a request with no `Host` is answered by uvicorn itself and never reaches the app (noted on S10c).
+
+**One finding of the check:** of seven mutations repeated here on a fresh copy, one passed all 625 tests: the verdict loosened from "one thing was said and it is the let-in word" to "one thing was said". The library's real refusal is two messages and so were all four stand-in judges, so nothing said a single wrong message. Sent back to the backend agent as part of the same item; it added two stand-in judges (one other message; an equal copy of the word, which pins the identity the layer's comment promises). Both mutations fail now, checked again on a fresh copy.
+
+**Q44b, frontend agent** (re-read and re-run here):
+- The block's limit and the marker changed as decided; the comment above the block says why.
+- 2 new tests, 2 pins changed openly. The marker test also asserts its premise: the link is centred in the sidebar at both widths and the marker is placed from the link.
+- Its mutation copy needed `--noconftest` because the backend's new module was not yet in `git ls-files`; a copy for mutations must take untracked files too (`git ls-files -co --exclude-standard`).
+
+**Checked by the main session:** both diffs read; 627 tests pass (471 security, 71 dashboard, 10 smoke, 75 sync), also with `-X dev -W error`; no `__pycache__` under `app/` or `tests/`. On fresh copies (`.venv/tmp/mut/check/run_s12_p3.py`, `run_s12_p3_again.py`): the clean copy passes; caught at once were no `Connection: close`, the library's refusal let through, the app called although refused, the `www` redirect on, the real `receive` handed to the library, the layer not added, the limit at `767px` and at `768px`, the marker at `-17px`, the sidebar's width changed alone; caught after the follow-up were the loosened verdict and `==` for `is`.
+
+**While the agents worked:** each saw the other mid-edit once (the frontend agent's first full run could not import `app/main.py`) and reported it as not its own. Two pytest processes seen belong to another project's folder (`alfred-try`) and were left alone.
+
+**Docs:** checklist (header, Commands count, counts 79 done and 75 open: 30 security, 1 harness, 11 bugs, 27 quality, 6 features; order lines; S10b and Q44b ticked with their Done blocks; note on S10c), this entry, walkthrough (header, file map with the new module, the layer diagram, the threat-model row, the decision, three lessons, section 7, the count in section 8), `PREFERENCES.md`. Scripts: `docs_s12_p3a.py`, `docs_s12_p3b.py`.
+
+**Uncommitted on top of `9263a6f`, 12 files:** `app/core/config.py`, `app/core/host_check.py` (new), `app/main.py`, `frontend/index.html`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_security.py`, `README.md`, `PREFERENCES.md` and the three docs. Nothing was committed; nothing is running.
+
+**Next that waits for nobody:** backend S10c (security headers), frontend Q44c. Waiting for the owner as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13, S12.
+
+---
+
+## 2026-11-29, session 12, second pass: S10a (host check) and Q44a (no rule for an unused class)
+
+**Asked:** "okay conitnue", read as the two tasks named under "Next tasks (info)" in the reply before: backend S10a, frontend Q44a.
+
+**Before the briefs** (script `.venv/tmp/docs_s12_p2a.py`): S10 was split into S10a (was S10) the host check, S10b its refusal closes the connection and speaks JSON, S10c the security headers, S10d the dashboard served by the API, S10e the optional `Sec-Fetch-Site` rule. Q44 was split into Q44a (was Q44) the dead selector, Q44b the block's limit and the marker, Q44c `.table-row`, Q44d `.line-clamp-1`. The decisions for S10a and Q44a were written into the items first; the owner was told each agent's task before it went out.
+
+**Decisions for S10a, and why:**
+- Starlette's own `TrustedHostMiddleware`, no matcher of ours: the comparison of a host name is exactly the kind of code that is wrong in a corner nobody tested.
+- Outermost layer: a request under a name that is not ours reaches nothing, so its 400 has no CORS headers and the router builds no redirect from the header.
+- No pattern in the setting: `*` and `*.example.com` are refused at start-up, like a port, a scheme, a path, a space or `@`, and an empty list. OWASP says to name the hosts; a tool on one machine has two.
+- `[::1]` is not in the default: the default names what the default serves (uvicorn on `127.0.0.1`).
+- Accepted until S10b: the 400 is plain text and does not close the connection. Before S10a such a request was served in full, so nothing got worse.
+
+**S10a, backend agent** (re-read and re-run here):
+- `ALLOWED_HOSTS` with `parse_hosts` and `HOST_PATTERN` in `app/core/config.py`; one `add_middleware` line, the last, in `app/main.py`.
+- Harness: the setting pinned in `tests/conftest.py`; the test client is called as `http://127.0.0.1:8000`; `call_app` sends `Host` by default and leaves out a header given as `None`. Two existing tests changed for the address only. Without the two harness defaults 74 and 11 tests fail: the first look of the first pass had said so.
+- 9 new tests, 59 cases. Found and pinned: Starlette compares the name as sent (`LOCALHOST` is refused), keeps the brackets of an IPv6 address (`[::1]` is the entry), and does not judge the port.
+- The agent's entry check is an allow-list of characters, stricter than the list of forbidden things in the brief; taken as the better form.
+- 24 mutations by the agent; one (`NoDecode` removed) stops the suite from collecting, which no test can report and none needs to.
+
+**Q44a, frontend agent** (re-read and re-run here):
+- `.sidebar-label` is gone from the small-screen block.
+- New test over the whole stylesheet: 28 classes named, each must be a word of a `class` attribute or given by `classList.add`/`toggle`. One existing test changed openly.
+- Its mutations showed where "used" had to be drawn: a class the script only removes (`synced`, were it never added) is carried by nothing, so `classList.remove` does not count.
+- No other dead selector in the page.
+
+**Checked by the main session:** both diffs read; 605 tests pass (451 security, 69 dashboard, 10 smoke, 75 sync), also with `-X dev -W error`; no `__pycache__` under `app/` or `tests/`. Ten runs on a fresh copy of the tracked files (`.venv/tmp/mut/check/run.py`): the clean copy passes, and each of nine mutations fails the test meant for it (host check removed; `www_redirect` dropped; host check moved inside CORS; `match` for `fullmatch`; empty list accepted; default widened; dead selector back; a class renamed in the markup only; one renamed in the script only).
+
+**While the agents worked:** the frontend agent's full run showed two failures in `tests/test_security.py` (the backend agent was mid-edit) and reported them as not its own; the dashboard file alone was green. Two Python processes it saw belong to another project's folder (`alfred-try`) and were left alone.
+
+**README:** one row for `ALLOWED_HOSTS` in the settings table, and one sentence under the dashboard section: who runs the API under another name adds it there.
+
+**Docs:** checklist (header, Commands count, counts 77 done and 77 open: 31 security, 1 harness, 11 bugs, 28 quality, 6 features; order lines; S10a and Q44a ticked with their Done blocks; notes on S10b and S10c), this entry, walkthrough (header, file map rows, the layer diagram, the threat-model row, one decision, two lessons, section 7, the count in section 8). Scripts: `docs_s12_p2a.py`, `docs_s12_p2b.py`.
+
+**Uncommitted on top of `9263a6f`, 10 files:** `app/core/config.py`, `app/main.py`, `frontend/index.html`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_security.py`, `README.md` and the three docs. Nothing was committed; nothing is running.
+
+**Next that waits for nobody:** backend S10b, then S10c; frontend Q44b. Waiting for the owner as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13, S12.
+
+---
+
+## 2026-11-28, session 12, first pass: setup in checkout `leadsense-v2-work`
+
+**Asked:** first "check out prefrences.nmd and save them in ur memory", then "setup everything".
+
+**Preferences:** `PREFERENCES.md` read in full (11 sections) and saved; nothing in it was new, and no file was changed in that turn. All of it holds from the first turn of this conversation.
+
+**Base:** commit `9263a6f` ("Sync LeadSense updates from leadsense-v2-main", 27 commits), clean tree. `git diff --stat 2410387 HEAD` shows exactly the 11 files session 11 left uncommitted (7 source and test files, 4 docs), so all of session 11 is in Git.
+
+**Setup:** `.venv` built inside the repo by the recipe of the walkthrough (`TMPDIR=$PWD/.venv/tmp`, `pip --no-cache-dir`, `PIP_CONFIG_FILE=/dev/null`; Python 3.15.2). 545 tests pass (392 security, 68 dashboard, 10 smoke, 75 sync), and again with `-X dev -W error`. Run with `-B`: no `__pycache__` under `app/` or `tests/`. No Node check exists in this checkout (they were scratch files of earlier checkouts).
+
+**Agents:** "setup everything" answered a reply that had named the setup and the two agents as what comes next, so both were read as asked for. The owner was told each agent's task before it went out. `backend` and `frontend` were started once, side by side and in the foreground, each with a read-only first task: read the rules and its own files, then check its next open items against the code. Neither edited a file or ran anything; both are idle now and are reused by name.
+
+**What the backend agent found** (each point re-read in the code by the main session):
+- S10: the tests need more than the item said. `TestClient(app)` sends `Host: testserver` and the raw helper `call_app` sends no `Host` at all, which Starlette 1.7.0's host check answers with 400. The check's 400 is plain text and, placed outside the body limit, would leave without `Connection: close` (the hole of S16f and S16h again). The page calls the API by its full address, so mounting it needs a frontend half. Proposed split: S10a host check, S10b its 400 closes the connection, S10c headers, S10d the mounted page, S10e (optional) `Sec-Fetch-Site`.
+- S11: every test shares one `app`, so a cooldown needs a setting of 0 or a reset in `tests/conftest.py`; 429 already means "GitHub's rate limit" on this route; the item does not say what starts the window.
+- S17: only the setting is open; because `app` is built at import, the "enabled" case needs a helper that returns the keyword arguments, tested on a fresh `FastAPI`.
+- New: `leads` imported twice in `app/main.py`; the smoke test for a GitHub error accepts any exception with "503" in it (both now Q46). `print` in the job is B10, noted there.
+
+**What the frontend agent found** (re-read in the page):
+- Q31: its steps contradict themselves (error sentence in the status element, but no failure said twice, while a failed first load always shows the toast); nine `<svg>` lack `aria-hidden`; two existing tests change with it. Proposed split: Q31a the icons, Q31b the status element, Q31c the failure text after a decision.
+- Q44: nothing stale. Proposed split: Q44a the dead selector and the "every class is used" test, Q44b the limit and the 1 px, Q44c `.table-row`, Q44d `.line-clamp-1`.
+- Q45: holds, one job.
+- New: the logo's `aria-label` sits on a `<div>` without a role; the stat cards format numbers in the browser's locale while the rest of the page fixes `en-US` (both now Q47).
+- Two stale lines in the checklist itself: the Commands block said "420 passed" (corrected to 545), and the header spoke of uncommitted work on `2410387` (true when written; the new header says what the base is now).
+
+**Decided:** nothing was split yet. The proposals are notes on the items; an item is split, with its decisions written in, in the turn it starts, as before. The four small findings became two items (Q46 backend, Q47 frontend) and not four, since each pair is one small edit in one owner's files.
+
+**Docs:** checklist (header, Commands count, standing-rules line for session 12, counts 75 done and 72 open: 28 security, 1 harness, 11 bugs, 26 quality, 6 features; notes on S10, S11, S17, B10, Q31, Q44, Q45; new Q46, Q47), this entry, walkthrough (header, one lesson, one line in section 7). Script: `.venv/tmp/docs_s12_p1.py`. No source file was touched; nothing was committed; nothing is running.
+
+**Next that waits for nobody:** backend S10a (after the split of S10), frontend Q44a or Q31a. Waiting for the owner as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13, S12.
+
+---
+
 ## 2026-11-28, session 11, ninth pass: wrap-up of the session
 
 **Asked:** "wrap up the chat".

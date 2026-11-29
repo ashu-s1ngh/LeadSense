@@ -4,11 +4,24 @@ from fastapi.responses import JSONResponse
 from app.api import leads
 from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import settings
+from app.core.host_check import HostCheckMiddleware
+from app.core.security_headers import SecurityHeadersMiddleware
 from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.api import leads
 from app.services.automation import auto_sync_github_gigs
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
+
+# The folder of the dashboard page, found from the place of this file: the folder the server is started in may be any.
+DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+def dashboard_files(directory: Path = DASHBOARD_DIR) -> StaticFiles:
+    """Serves the files of one folder, `index.html` for the folder itself, to `GET` and `HEAD` only.
+    Starlette keeps a request inside the folder, and no path is judged here. Left at its defaults on purpose:
+    a link that leads out of the folder is not followed, and a folder that is not there stops the start."""
+    return StaticFiles(directory=directory, html=True)
 
 def build_scheduler() -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler()
@@ -61,6 +74,16 @@ async def reject_foreign_origin_writes(request: Request, call_next):
         return JSONResponse(status_code=403, content={"detail": "Origin not allowed"}, headers={"Connection": "close"})
     return await call_next(request)
 
+# Added after every layer that judges or reads a request, so it runs before them and none of them sees a request
+# under a name that is not ours: its 400 gets no CORS headers, the origin check does not run, and the router builds
+# no redirect from that name.
+# So it also answers before the body-limit layer, and closes the connection itself, as the 403 above does.
+app.add_middleware(HostCheckMiddleware, allowed_hosts=settings.ALLOWED_HOSTS)
+
+# Added last, so it is the outermost: every answer passes it on its way out, the refusals of the layers above
+# included, and each carries the same table of security headers. It only adds to an answer; it lets every request in.
+app.add_middleware(SecurityHeadersMiddleware)
+
 # Error types whose message is a fixed sentence or holds only our own limits. Any other type gets a fixed
 # message: built-in texts can quote the server's pattern or a piece of the input.
 PLAIN_ERROR_TYPES = frozenset({
@@ -88,3 +111,8 @@ async def root():
 @app.get("/health")
 async def health_check():
     return {"status": "healthy", "database": "not_connected"}
+
+# The page, from the API's own address: opened there it needs no second server. Mounted after every route, so it
+# stands in front of none; it answers only below `/dashboard/`, where no route is. The layers above stand in front
+# of it as of every route, and its answers carry the security headers.
+app.mount("/dashboard", dashboard_files(), name="dashboard")

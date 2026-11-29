@@ -2,7 +2,7 @@
 
 Every rule and preference the owner has given for this project, in one place. They hold for every session, every checkout and every agent. Where a rule had to be interpreted, the reading is written next to it. Dated history is in `PROJECT_JOURNAL.md`; open work is in `TODO_CHECKLIST.md`.
 
-Last updated: 2026-11-28 (session 11, checkout `leadsense-v2-main`: read and set as the preferences of the new conversation at the owner's request; the docs rule, said twice more in this session, noted in section 11. Before that, session 10: the owner's shorthand for assigning tasks added to section 6 and the docs rule restated in section 11).
+Last updated: 2026-11-29 (session 12, checkout `leadsense-v2-work`: the small-steps rule, said again with the wish to have it written here, added to section 5; earlier in the session: read and saved at the owner's request on 2026-11-28; the docs rule, said once more, noted in section 11. Before that, session 11, checkout `leadsense-v2-main`: read and set as the preferences of the new conversation at the owner's request; the docs rule, said twice more in this session, noted in section 11. Before that, session 10: the owner's shorthand for assigning tasks added to section 6 and the docs rule restated in section 11).
 
 How to keep this file: a new rule is added here in the same turn it is given, with its date. A rule the owner changes is rewritten in place, with the date of the change. Nothing is removed without the owner saying so.
 
@@ -37,6 +37,7 @@ The first turn in a new checkout is setup only: read the dependency files, build
 ## 5. Size of the work
 
 - No heavy or long tasks in one go (2026-11-27). A task that is too long is split into smaller items in `TODO_CHECKLIST.md` first, and one is done per turn; the rest wait for later turns.
+- Said again on 2026-11-29 (session 12), with the wish to have it written in this file and kept in memory: "whenever a task gets a little too big, just split it into multiple small ones and do only one at a time. Never try to do everything once at once. Add those small ones into the to-do so that we can do it later." Read as: the bar for splitting is low ("a little too big"), so when in doubt, split; this holds for the main session and for each agent's task; the pieces that are not done now become items of their own in `TODO_CHECKLIST.md`, each doable cold, and only one piece is done at a time. An agent that finds its task larger than briefed stops and reports; the rest becomes new items. (The owner named the file `preferences.env`; this file, `PREFERENCES.md`, is the one meant: there is no other.)
 - Checklist items are self-contained: why, files, steps, tests, done-when (2026-11-27).
 - Security is the top priority: security work comes first, every change is reviewed for its security impact, and the security phase stays at the top of the checklist (2026-11-27).
 
@@ -80,4 +81,5 @@ The first turn in a new checkout is setup only: read the dependency files, build
 - The three living docs stay at the repo root and are updated with every task, in as much relevant detail as possible (restated 2026-11-27).
 - Said again on 2026-11-28 (session 10): "make sure the docs are up to date they help me in the future". Read as: besides adding each task's entry, the standing parts (the file map, how the tests work, how to run things, counts and order lines) are checked against the code and corrected when they have fallen behind.
 - Said twice more on 2026-11-28 (session 11): "keep the docs updated okay?" and "make sure the docs are always up to date". Read as before, with "always" taken literally: no round of work ends with the docs behind the code. They are written in the same turn in which the agents' work is checked, and a decision made before a task is written into its item before the task goes out.
+- Said again on 2026-11-29 (session 12), together with the tasks for the two agents: "Also keep the docs updated." Read as before: the decisions go into the items before the tasks go out, and the docs are written in the same turn in which the results are checked.
 - This file was asked for on 2026-11-28 (session 9) as the fourth: the rules themselves, kept apart from the history.

@@ -31,6 +31,14 @@ S9b: a load reads the leads page by page inside its one time limit and stores th
      kept once; a load cut off at its last page says so in fixed words under the table (behaviour was checked in Node).
 S40c: the author, the one piece of outside text that shares a line with the page's own words, sits in <bdi>; every other piece is the whole
       content of a box of its own (behaviour was checked in Node).
+Q44a: every class the page's own stylesheet names is carried by an element or given by the script, so no rule is left behind for a class that
+      is gone or was renamed.
+Q44b: the small-screen block ends right below `md` (767.98px, no whole pixel between them), and the active link's marker on a small screen is
+      computed from the wide marker and the sidebar's two widths.
+Q44c: a lead row's own class is `lead-row`; the page's stylesheet gives no rule to a name from a short list of Tailwind's, so no class has two
+      owners.
+Q44d: the one-line clamp of the lead's title and of the top-stack card is the page's own class `one-line` with its own rule; `line-clamp-1`,
+      which is Tailwind's name, is gone from the page.
 """
 import re
 from pathlib import Path
@@ -404,8 +412,8 @@ def test_nothing_but_colour_opacity_and_transform_is_ever_transitioned():
 
 
 def test_table_row_keeps_its_colour_feedback_and_declares_no_transform():
-    assert [(media, name, value) for media, selector, name, value in declarations("transition") if "table-row" in selector] == [("", "transition", "background-color var(--motion-fast) var(--motion-ease-standard)")]
-    assert not [selector for _, selector, body in RULES if re.search(r"table-row|\btr\b", selector) and "transform" in body]
+    assert [(media, name, value) for media, selector, name, value in declarations("transition") if "lead-row" in selector] == [("", "transition", "background-color var(--motion-fast) var(--motion-ease-standard)")]
+    assert not [selector for _, selector, body in RULES if re.search(r"lead-row|\btr\b", selector) and "transform" in body]
 
 
 # Q27c: the motion tokens are the only clock
@@ -423,7 +431,7 @@ def test_links_buttons_and_fields_fade_their_colours_from_the_tokens_for_everyon
     assert default == {"transition-property": FADES, "transition-duration": "var(--motion-fast)", "transition-timing-function": "var(--motion-ease-standard)"}
     # Zero specificity, so it must be the only transition these elements get: no other rule of the page may name a transition for them.
     own = {selector for _, selector, _, _ in declarations("transition")}
-    assert own == {":where(a, button, input)", ':where(button, a[class*="px-"])', ".table-row", ".toast", ".toast.visible", "article.soft-card"}
+    assert own == {":where(a, button, input)", ':where(button, a[class*="px-"])', ".lead-row", ".toast", ".toast.visible", "article.soft-card"}
     # The seven that carried the utility are such elements.
     for control in ("search-input", "refresh-button", "prev-page", "next-page", "sync-button"):
         assert re.search(rf'<(input|button) id="{control}"', PAGE), control
@@ -481,7 +489,8 @@ def test_search_row_fills_the_width_below_sm_and_every_class_that_does_it_is_und
 
 # Q41: on a small screen each size is said once
 
-SMALL = "@media (max-width: 767px)"  # ends where Tailwind's `md` starts
+SMALL = "@media (max-width: 767.98px)"  # ends right below Tailwind's `md` (Q44b)
+MD = 768  # px, where Tailwind's `md` starts by default (`min-width: 768px`); the page's config names no screens, which the block test holds
 FRAME = {  # the page's own class of an element -> its tag and its whole class list
     "sidebar": ("aside", "sidebar flex w-[62px] md:w-[94px] shrink-0 flex-col items-center bg-ink py-7 text-white"),
     "sidebar-logo": ("div", "sidebar-logo flex h-[38px] w-[38px] md:h-12 md:w-12 items-center justify-center rounded-2xl bg-butter text-ink shadow-lg shadow-black/10"),
@@ -532,7 +541,7 @@ def test_sidebar_logo_and_main_panel_say_each_size_once_as_a_class_with_its_md_c
 
 def test_small_screen_block_holds_only_the_three_rules_no_class_competes_with():
     assert [(selector, " ".join(body.split())) for media, selector, body in RULES if media == SMALL] == [
-        (".nav-item.active::before", "left: -17px;"), (".sidebar-label, .sidebar-bottom", "display: none;"), (".leads-table", "min-width: 700px;")]
+        (".nav-item.active::before", "left: -18px;"), (".sidebar-bottom", "display: none;"), (".leads-table", "min-width: 700px;")]
     # The one block that looks at the width, and Tailwind's `md` is where it is by default (768px): the page's config names no screens.
     config = PAGE[PAGE.index("tailwind.config = {"):PAGE.index("</script>", PAGE.index("tailwind.config = {"))]
     assert [media for media, _, _ in RULES if "width" in media] == [SMALL] * 3 and "screens" not in config
@@ -547,6 +556,70 @@ def test_no_property_is_set_both_by_a_tailwind_class_and_by_a_page_rule_on_the_s
     assert own_properties({"main-panel", "custom-scrollbar"}) == {"box-shadow"} and own_properties({"table-wrap"}) == {"view-transition-name"}
     assert own_properties({"leads-table"}) == {"min-width"} and own_properties({"sidebar-bottom", "nav-item"}) == {"color", "display"}
     assert {"width"} <= utility_properties(set(FRAME["sidebar"][1].split())) and {"border-radius", "min-width", "overflow"} <= utility_properties(set(FRAME["main-panel"][1].split()))
+
+
+# Q44b: the block's limit and the small marker follow from other numbers of the page
+def test_small_screen_block_ends_below_md_with_no_whole_pixel_between_them():
+    (limit,) = {re.fullmatch(r"@media \(max-width: ([\d.]+)px\)", media).group(1) for media, _, _ in RULES if "width" in media}
+    # Below `md`, so the block and the `md:` classes never hold together; above the last whole pixel before it, so no width a zoomed browser can have falls between.
+    assert MD - 1 < float(limit) < MD
+
+
+def test_small_marker_is_the_wide_one_moved_by_half_of_what_the_sidebar_loses():
+    left = {media: float(value.removesuffix("px")) for media, selector, name, value in declarations("left") if selector == ".nav-item.active::before"}
+    assert set(left) == {"", SMALL}
+    sidebar, nav = re.search(r'<aside class="(sidebar [^"]*)">', PAGE).group(1).split(), re.search(r'<nav class="([^"]*)"', PAGE).group(1).split()
+    (small,), (wide,) = ([int(size) for size in re.findall(rf"(?:^| ){prefix}w-\[(\d+)px\]", " ".join(sidebar))] for prefix in ("", "md:"))
+    # The premise: the link is centred in the sidebar at both widths (a centred column in a centred column, no padding or margin to a side), and the marker is placed from the link.
+    for tokens in (sidebar, nav):
+        assert {"flex", "flex-col", "items-center"} <= set(tokens) and not [token for token in tokens if re.match(r"-?[pm][xlrse]?-", token.split(":")[-1])]
+    assert '<a href="#overview" class="nav-item active relative"' in PAGE
+    # So the marker keeps its distance from the sidebar's edge when it moves by half of the width the sidebar loses.
+    assert left[SMALL] == left[""] + (wide - small) / 2
+
+
+# Q44a, Q44c: the classes the page's own stylesheet gives a rule to
+STYLED = {name for _, selector, _ in RULES if not selector.startswith("@keyframes") for name in re.findall(r"\.([A-Za-z_][\w-]*)", selector)}
+
+
+# Q44a: no rule for a class that nothing carries
+def test_every_class_the_stylesheet_names_is_carried_by_an_element_or_given_by_the_script():
+    # Used: a whole word of a `class="..."` attribute below the stylesheet (the markup and the script's row templates; of a `${...}` in it only the
+    # quoted texts count), or the class that a `classList.add` or `classList.toggle` gives. A class the script only takes away is carried by nothing.
+    used = {token for value in re.findall(r'class="([^"]*)"', PAGE[PAGE.index("</style>"):])
+            for token in re.sub(r"\$\{(.*?)\}", lambda inner: " ".join(re.findall(r"'([^']*)'", inner.group(1))), value).split()}
+    used |= set(re.findall(r"classList\.(?:add|toggle)\('([\w-]+)'", SCRIPT))
+    dead = sorted(STYLED - used)
+    assert not dead, f"the page's stylesheet has a rule for a class that nothing carries: {dead}"
+    # The readers see every kind: a class of the markup, of the small-screen block, of a script template, of a `${...}` in one, of a classList call.
+    # A name inside a `${...}` that is not quoted text is the script's own word, not a class.
+    assert {"bg-ink", "sidebar-bottom", "skeleton-bar", "row-enter", "visible"} <= STYLED & used and "enter" not in used
+
+
+# Q44c: no class with two owners
+# Names Tailwind has a rule or a meaning for. Its whole list comes from the CDN, so these are the ones that have bitten or would be an easy accident here.
+# Not on it yet: `visible`, which is Tailwind's too and the toast's state class today (found during Q44c, left for an item of its own).
+TAILWIND_NAMES = {
+    "table-row", "line-clamp-1",  # have bitten (Q44)
+    "table", "table-cell", "table-row-group",  # next to `lead-row`, `leads-table`, `table-wrap`
+    "truncate",  # next to the page's clamp (`one-line`)
+    "hidden", "invisible", "collapse",  # next to the state classes (`loading`, `synced`, `active`)
+    "animate-spin", "animate-pulse", "transition",  # next to the page's own motion (`spin`, `sync-pulse`)
+    "ring", "outline",  # next to the focus ring
+    "container", "group",  # everyday names; `group` is on the lead row for Tailwind's `group-hover:`
+}
+
+
+def test_the_stylesheet_gives_no_rule_to_a_name_that_is_tailwinds():
+    # No exception is left since Q44d.
+    assert sorted(STYLED & TAILWIND_NAMES) == []
+    # The row's own name, on the row and in both of its rules; that the row and the rules agree is held by the test above, in both directions.
+    assert '<tr class="lead-row group${' in SCRIPT and {".lead-row", ".lead-row:hover"} <= {selector for _, selector, _ in RULES}
+    # Q44d: the clamp's own name, on its two carriers and in its rule, which is all the page has for it now: the four declarations a one-line clamp takes.
+    assert '<p id="top-stack" class="one-line ' in PAGE and re.search(r'<a [^<>]*class="one-line [^<>]*>\$\{title\}</a>', row_template())
+    assert [" ".join(body.split()) for _, selector, body in RULES if "one-line" in selector] == ["display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;"]
+    # The old names are gone from the whole page, so nothing asks Tailwind for its `table-row` or its `line-clamp-1` either.
+    assert "table-row" not in PAGE and "line-clamp-1" not in PAGE
 
 
 # Q28a: a change of the score filter or of the sort cross-fades the table
@@ -735,7 +808,7 @@ def test_every_other_piece_of_outside_text_is_the_whole_content_of_a_box_of_its_
         assert row.count(piece) == 1 and re.search(rf"<{tag} [^<>]*>{re.escape(piece)}</{tag}>", row), piece
     assert row.count("escapeHtml(") == 4, "a new piece of outside text is printed: decide whether it shares a line with the page's words"
     # The two inline elements are boxes: the title by the page's own rule, a tag as an item of its flex row.
-    assert re.search(r'<a [^<>]*class="line-clamp-1 [^<>]*>\$\{title\}</a>', row) and "display: -webkit-box" in dict((selector, body) for _, selector, body in RULES)[".line-clamp-1"]
+    assert re.search(r'<a [^<>]*class="one-line [^<>]*>\$\{title\}</a>', row) and "display: -webkit-box" in dict((selector, body) for _, selector, body in RULES)[".one-line"]
     assert '<div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span ' in row
 
 

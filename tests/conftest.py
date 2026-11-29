@@ -15,6 +15,7 @@ tempfile.tempdir = None
 os.environ["PROJECT_NAME"] = "LeadSense"
 os.environ["Database_URL"] = "sqlite+aiosqlite://"
 os.environ["CORS_ORIGINS"] = "http://127.0.0.1:5500"
+os.environ["ALLOWED_HOSTS"] = "127.0.0.1,localhost"
 os.environ["DB_ECHO"] = "false"
 os.environ["SCHEDULER_ENABLED"] = "true"
 os.environ["SYNC_INTERVAL_MINUTES"] = "60"
@@ -81,7 +82,8 @@ def client(session_factory):
 
     app.dependency_overrides[get_db] = override_get_db
     # No `with`: the lifespan must not run, or the scheduler would start.
-    yield TestClient(app)
+    # The address the API is run at: the test client's own name, `testserver`, is not one the host check lets in.
+    yield TestClient(app, base_url="http://127.0.0.1:8000")
     app.dependency_overrides.clear()
 
 
