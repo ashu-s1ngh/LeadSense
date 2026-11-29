@@ -4,6 +4,212 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-29, session 14, seventh pass: wrap-up of the session
+
+**Asked:** "Okay start wrapping up the chat. If you have started any background tasks, automations, or recurring tests, or whatever might have been running in the background, stop them and delete them. Also fulfill any kind of promises you made, like you will do something but you did not do. Fulfill any of them."
+
+**Background:** nothing to stop or delete. This conversation has no background task and no monitor; the account has no routine at all; no routine was made in this session. The two agents, `backend` and `frontend`, are idle and hold no task. One `pytest` process is running on the machine and is not this project's: its working folder is `fun-shi-lab`, another checkout of another project, and it was left alone.
+
+**Promises:** none is open. Each round's "Promises" section said the same things: check each agent's result when it reports, update the docs when both are in, and in the fifth pass add the README row for the new setting. Each was kept in the round it was made in. The lists headed "Next tasks (info)" are information, not promises, and nothing of them was started.
+
+**Final check:** 770 tests pass (599 security, 85 dashboard, 11 smoke, 75 sync), plain and with `-X dev -W error`. No `__pycache__` under `app/`, `tests/` or `frontend/`; `frontend/` holds `index.html` alone. The docs were read against the code once more: the README's table of settings has `SYNC_COOLDOWN_SECONDS`; the walkthrough's file map has `app/services/limits.py` and the right counts; the checklist's counts are those of its boxes (107 ticked, 84 open).
+
+**What the session did** (seven passes):
+- First: progress counted for the owner (91 of 175, 52%); `PREFERENCES.md` read and remembered; setup (742 tests); the two agents made, with a read-only first look that gave eight items; the rule changed to two items per agent per round.
+- Second to fifth: four rounds, sixteen items, all done and each checked by the main session with mutations of its own. Backend: S44c, 1.5a, S44d, 1.5b, 1.6, S11a, S11b, S11c. Frontend: Q52b, Q52c, Q52d, Q60, Q62, Q63, Q59, Q61.
+- Sixth: the tests run once more. Seventh: this wrap-up.
+
+**What changed in the product:** one thing a user can see: a second sync inside ten seconds is refused with 429 (`SYNC_COOLDOWN_SECONDS`, 0 switches it off). Everything else is tests and their tools: a test that takes longer than 10 seconds ends the run and names itself; `call_app` fails by itself after 5 seconds and shows the app's real error; the dashboard's markup is now held by lists (its addresses, tags, attribute names, `meta` tags, links that open a tab) and its stylesheet loads nothing by address.
+
+**Split or cut in this session:** S44c (S44d cut off), 1.5 (1.5a, 1.5b), Q52b (Q52d cut off), S11 (S11a, S11b, S11c, S11d), S11c (S11e cut off). **New and open:** S11d, S11e, Q64, Q65, Q66.
+
+**Uncommitted, on top of `4b5ab8e`** (14 paths; the owner commits):
+- new and untracked: `app/services/limits.py`. The sync route imports it: without it in the commit the app does not start.
+- changed: `app/api/leads.py`, `app/core/config.py`, `app/core/uncaught_errors.py` (a docstring), `pytest.ini`, `tests/conftest.py`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_dashboard.py`, `README.md`.
+- docs: `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`.
+- Everything under `.venv/tmp/` is scratch and stays behind with this folder: the docs scripts `docs_s14_p1.py` to `docs_s14_p7.py`, and under `mut/` the main session's runners `run_s14a.py` to `run_s14f.py` and the agents' `run_backend_r1..r4.py` and `run_frontend_r1..r4.py`.
+
+**Next, waiting for nobody:** backend S11e, then S17, Q46, 1.4; frontend Q65, then S11d, Q64, Q49, Q53; the main session's lookup for Q66, then S10g and the lookup for S10e. S17 and S11d have not been checked for size yet.
+
+**Waiting for the owner:** the commit; and, as before, S39 (D7), S7f (D8), S7c, S13 (D3), Q13 and S12 (D2).
+
+**Counts:** 107 done, 84 open (30 security, 1 harness, 11 bugs, 36 quality, 6 features): 56% by count.
+
+---
+
+## 2026-11-29, session 14, sixth pass: the tests run once more, asked by the owner
+
+**Asked:** "Run the tests one final time."
+
+**Done:** the full suite, twice: plain, and with `-X dev -W error`. 770 passed both times (599 security, 85 dashboard, 11 smoke, 75 sync), in 2.6 s and 7.8 s. No `__pycache__` under `app/`, `tests/` or `frontend/`; `frontend/` holds `index.html` and nothing else.
+
+**State:** as the fifth pass left it. 14 paths differ from commit `4b5ab8e`, one of them new and untracked, `app/services/limits.py`, which the sync route imports. Nothing committed. No file was changed in this pass but this journal. Nothing runs in the background; both agents are idle.
+
+**Counts:** 107 done, 84 open (30 security, 1 harness, 11 bugs, 36 quality, 6 features).
+
+---
+
+## 2026-11-29, session 14, fifth pass: S11b (the cooldown's setting), S11c (the sync route refuses inside the cooldown), Q59 (links that open a new tab) and Q61 (the stylesheet loads nothing by address)
+
+**Asked:** "Assign S11B and S11C to backend and Q59 and Q61 to frontend."
+
+**Before the briefs:** S11c was checked for size again, as its own line asked, and cut: the change to the route with the tests of its main line stayed S11c, and the tests of its four edges (a 422 starts no window, a failed fetch starts one, the job is not held back, the two 429s can be told apart) became S11e. The owner was told. One decision was made again: the cooldown's sentence holds no number ("Sync was started a moment ago. Try again shortly."), since every sentence of that route is fixed and the page can then compare it to the letter; the number is in `Retry-After`. No log line for a refusal.
+
+**S11b** (backend): `SYNC_COOLDOWN_SECONDS` (10, not below 0), pinned to 0 in the tests; the README row by the main session. **S11c** (backend): the route claims the cooldown as its first line and answers 429 with `Retry-After` and the sentence. This is the first change of the app's behaviour in this session: a second sync inside ten seconds is refused, and GitHub is not asked. The second tester's 40 calls in a row would now reach GitHub once.
+
+**Q59** (frontend): every tag with a `target` opens a new tab and says `noopener noreferrer`, and every link the script writes has a `target`. **Q61** (frontend): the stylesheet holds no `url(`, `image-set(`, `@import`, `@font-face` and no backslash. The page was not edited.
+
+**Three places where the main session's decision was wrong or short, and the agents said so:**
+- S11b: "nothing should fail yet when the pin is taken out". The agent's test holds the pin from the start, which is better.
+- Q59: the item said the page has one such link; it has two.
+- Q61: the decision said to read `STYLE` (the stylesheet without comments) and expected `u\rl(` to pass. The agent showed that cutting comments by pattern can cut a rule that a browser reads (a comment mark inside a string), and that an escape is resolved before the word is compared. The test reads the stylesheet whole and allows no backslash.
+
+**Checked by the main session:** each diff read on arrival; the suite run plain and with `-X dev -W error`; seven mutations of its own wording on fresh copies, all caught (one on S11b, three on S11c, two on Q59, one on Q61). Two of the frontend agent's survivors made again and confirmed: a Tailwind class with an address in it, and a `fill` from another host on a drawing of the markup (now Q65).
+
+**What was found:**
+- An address can stand inside a value of the markup, in the stylesheet's way (Q65, confirmed).
+- `image(` and `src(` may be two more ways for a stylesheet to load; whether browsers load from them is not known here and is for the main session to look up (Q66).
+- The cooldown's window is in the process's memory: one for each worker of a server started with several, and a restart opens it. Accepted and written on S11c; the app is meant for one process on one machine.
+
+**Files changed in this pass:** `app/api/leads.py`, `app/core/config.py`, `tests/conftest.py`, `tests/test_security.py`, `tests/test_dashboard.py`, `README.md`, and the three docs. `app/services/limits.py` is still untracked and is now imported by the route: it must be in the next commit, or the app does not start. Nothing committed. Nothing runs in the background; both agents are idle.
+
+**Counts:** 770 tests pass (599 security, 85 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`; 107 done, 84 open (30 security, 1 harness, 11 bugs, 36 quality, 6 features).
+
+**Next tasks (info, not a promise):** backend S11e and S17 (S17's size is checked before it goes out); frontend Q65 and S11d (S11d's size and its decision likewise).
+
+---
+
+## 2026-11-29, session 14, fourth pass: 1.6 (`call_app` shows the real error), S11a (the cooldown by itself), Q62 (the page's `meta` tags) and Q63 (the markup's attribute names)
+
+**Asked:** "All right the backend gets 1.6 and S11. The frontend gets Q62 and Q63."
+
+**S11 was too big and was cut first.** As written it was a new module, a setting, a change to a route that many tests call, a second meaning for the answer 429 and something for the page to show. It is four items now: S11a the cooldown by itself, S11b the setting, S11c the route, S11d the page. The backend agent got 1.6 and S11a only; the owner was told so, and why, before the briefs went out. The decisions that the session-12 note on S11 had left open are written on the parts: the window starts with every call that goes on to GitHub, whether GitHub answers or fails, and not with a 422; the cooldown's 429 gets a sentence of its own and `Retry-After`; the tests' settings pin the cooldown to 0 and the cooldown's own tests bring their clock.
+
+**1.6** (backend): four lines in `call_app`; with nothing sent, the app's own error is raised unchanged, and an app that only returned gets "the app sent nothing". No test relied on the old `IndexError`. **S11a** (backend): new `app/services/limits.py`, `Cooldown(seconds, clock)` with `claim()`, eight test cases with a clock moved by hand. Nothing uses it yet.
+
+**Q62** (frontend): `METAS` and one test: three `meta` tags, whole, in the head, none `http-equiv`. **Q63** (frontend): `MARKUP_ATTRIBUTES` (34 names) and one test. The page was not edited.
+
+**Checked by the main session:** each diff read on arrival; the suite run plain and with `-X dev -W error`; nine mutations of its own wording on fresh copies, all caught (one on 1.6, three on S11a, two on Q62, three on Q63).
+
+**What was found:**
+- Six of Q63's seven planned mutations fail no older test: `background=`, `ping=`, `manifest=`, a `style` in single quotes, `autofocus` and a name in capitals were seen by nothing until today.
+- The two agents share one working folder: the frontend agent's first run of Q62's mutations met a collection error from the backend agent's half-written file and was run again once the suite was green. The briefs tell each agent which files the other has open and to run again before reporting; that held.
+- Nothing that needs a new item. A note went onto S11c (what `claim()` returns, and how to ask).
+
+**Decided and why:**
+- `claim()` asks and starts in one step and has no `await`: two requests that arrive together cannot both be let through, and no test can show that except by the method not being awaitable.
+- A refused claim does not move the window's end: pressing again must not make the wait longer.
+- At the window's very end a claim is let through (the agent's choice, kept): a refusal with 0 seconds left could not be told from being let through.
+
+**Files changed in this pass:** new `app/services/limits.py` (untracked: it must be in the next commit), `tests/test_security.py`, `tests/test_dashboard.py`, and the three docs. Nothing committed. Nothing runs in the background; both agents are idle.
+
+**Counts:** 762 tests pass (593 security, 83 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`; 103 done, 85 open (31 security, 1 harness, 11 bugs, 36 quality, 6 features).
+
+**Next tasks (info, not a promise):** backend S11b and S11c (S11c's size is checked again before it goes out); frontend Q59 and Q61.
+
+---
+
+## 2026-11-29, session 14, third pass: S44d (the 500 that cannot be sent), 1.5b (`call_app` fails by itself after 5 seconds), Q52d (the markup's tags) and Q60 (no inline handler in the markup)
+
+**Asked:** "Okay, S44D to backend and 1.5D to backend, and Q52D to frontend and also Q60 to frontend." There is no 1.5d; read as 1.5b, the item named for the backend agent under "Next tasks (info)" of the reply before. The owner was told this reading and each agent's two tasks before they went out.
+
+**Before the briefs:** each item checked for size (all four small as they stood) and its decision written on it: S44d on the layer alone; 1.5b's number (5 seconds, below 1.5a's 10, the order held by the test), what a call does when the guard fires (it fails itself, since handing the timeout to `.error` would end in 1.6's `IndexError`), and how to tell the guard's timeout from an app's own; Q52d's reader built for Q60 and Q63 too; Q60 as a test of its own.
+
+**S44d** (backend): one test on the layer alone. The agent added "the context is not suppressed", which closes `raise ... from None`. **1.5b** (backend): `ANSWER_WITHIN = 5`, `asyncio.timeout`, `pytest.fail` before the result is built, one test of 0.05 s. Nothing in `app/` changed.
+
+**Q52d** (frontend): `TAG`, `ATTRIBUTE`, `markup_tags()`, `MARKUP_TAGS` (35 names) and one test. **Q60** (frontend): one test on the same reader. The page was not edited.
+
+**Two things the agents did otherwise than decided, both kept:**
+- The reader of the markup's tags is strict: it fails when it meets a `<` or `>` that belongs to no tag, or an inside that is not names and values in sequence. A reader that guesses where a tag ends can be led past what follows by a `>` in a value; one that stops cannot. The price is that a bare `<` or `>` in the page's text now stops the tests.
+- Q60 reads attribute names as names (through `ATTRIBUTE`) and does not drop quoted values and take the words left, as the decision said. The agent's reason: a crafted value can hide a handler from the dropping. Q63's note now says to read the same way.
+
+**Checked by the main session:** each diff read on arrival; the suite run plain and with `-X dev -W error`; ten mutations of its own wording on fresh copies, all caught (two on S44d, two on 1.5b, three on Q52d, three on Q60). The one that leaves 1.5b's guard in place with no limit hangs the new test, and the run ends after 11.8 s by 1.5a's limit: the two limits work as a pair.
+
+**What was found:** nothing that needs a new item. Notes went onto Q63 (the reader is there, 34 names), Q62 (the meta refresh passed Q52d, as expected) and 1.6 (its `IndexError` was seen at work in a mutation of 1.5b).
+
+**Files changed in this pass:** `tests/test_security.py`, `tests/test_dashboard.py`, and the three docs. Nothing committed. Nothing runs in the background; both agents are idle.
+
+**Counts:** 750 tests pass (583 security, 81 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`; 99 done, 86 open (29 security, 2 harness, 11 bugs, 38 quality, 6 features).
+
+**Next tasks (info, not a promise):** backend 1.6 and S11; frontend Q62 and Q63.
+
+---
+
+## 2026-11-29, session 14, second pass: S44c (what the error layer cannot catch), 1.5a (a test that hangs ends the run), Q52b (the addresses the markup loads) and Q52c (the attributes the script writes)
+
+**Asked:** "Okay, assigned S44C to backend and 1.5A to the frontend, which gets Q52B and Q52C." Read as: backend S44c and 1.5a, frontend Q52b and Q52c, the tasks named under "Next tasks (info)" of the reply before; 1.5a is the backend's by the roles. The owner was told this reading and each agent's two tasks before they went out. It is the first round with two items per agent.
+
+**How the round went:** all four items were checked for size first; the parts that were too big had been cut off in the first pass (S44d, 1.5b, Q52d), and each item's decision was on it before its brief. Both agents got their two items in one message, did them one after the other and reported on each. They worked side by side in different files; each was told which files the other had open, and each mutation was made on a copy of its own under `.venv/tmp/mut/`.
+
+**S44c** (backend): one test that makes the origin check raise and holds Starlette's plain 500 to the letter, and one sentence in the layer's docstring. The test is the first that fails when `debug=True` is written into `FastAPI(`. Details on the item.
+
+**1.5a** (backend, two steps): `pytest.ini` now ends a run in which one test takes longer than 10 seconds, and a smoke test holds the two lines. The first decision said 30 seconds. The agent did it as decided and reported what it saw: the tests' body deadline is 30 seconds too, and when a layer wrongly reads the request, each test waits for exactly that deadline, so the limit and the test end together and in 3 of 7 runs the traceback named no test. The main session decided again (10 seconds, below the deadline, with the relation held by the test), and the agent changed the number, added the line and ran both cases again: 7 of 7 runs end after 11 s and name the test.
+
+**Q52b** (frontend): `MARKUP`, `ADDRESSED`, `addresses()`, `LOADS` and one test: the markup names four addresses, the four tags of the head, each as the whole tag. **Q52c** (frontend): `ATTRIBUTES` and one test: the tags the script writes carry exactly twenty attribute names, none a handler. The page was not edited.
+
+**Checked by the main session:** each diff read on arrival. 15 mutations of its own wording on fresh copies: 11 on S44c, Q52b and Q52c, all caught, and 4 on 1.5a after the second step, all caught. Three of the agents' survivors made again and confirmed: `<body background=...>`, `setAttribute('onmouseover', ...)`, `.onmouseover = ...`. `ping=` on the first sidebar link failed a test, but an older one that holds that link's text to the letter, by chance; on another link it passes, as the agent says.
+
+**What was found:**
+- A limit that equals the deadline it stands over names nothing (1.5a, above).
+- The copy runs of this session showed that session 13's "hang" has two forms, one true (the innermost layer reads first: nothing ever answers) and one that only looks like it (the body limit reads first: every test waits 30 s and fails). Both end after 11 s now.
+- The markup can carry an address in an attribute Q52b does not read (`background`, `ping`, `manifest`, a `style` in single quotes): Q63. The script can give a handler by a call rather than by text: Q64.
+
+**Decided and why:**
+- 10 seconds for the per-test limit: below the 30 of the body deadline, 50 times the slowest test with `-X dev`.
+- The 1.5a fix went back to the backend agent as part of the same item, since the fault was in the main session's decision, not a new piece of work.
+- The survivors became two items rather than notes: each is a kind of gap, not one name, and each has a list-shaped test that closes the kind.
+
+**Files changed in this pass:** `app/core/uncaught_errors.py` (docstring), `pytest.ini`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_dashboard.py`, and the three docs. `PREFERENCES.md` is unchanged in this pass. Nothing committed. Nothing runs in the background; both agents are idle.
+
+**Counts:** 746 tests pass (581 security, 79 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`; 95 done, 90 open (30 security, 3 harness, 11 bugs, 40 quality, 6 features).
+
+**Next tasks (info, not a promise):** backend S44d and 1.5b; frontend Q52d and Q60.
+
+---
+
+## 2026-11-29, session 14, first pass: setup in checkout `leadsense-v2-lab`, the two agents, and two items per agent from now on
+
+**Asked:** first "How much of the progress is done, as a percentage?", then "Okay go through the preferences file and remember those because we will be using those as the rules.", then "All right we are going to speed things up. Set up the environment first and make those agents. Also while you are making those agents, now we are going to have them work on two tasks at a time to speed things up a little. Remember, if the things are getting a little too big, then break them down into smaller ones and do whatever number we assign to them."
+
+**Progress asked:** counted from the checklist's boxes: 91 done of 175, 52% (security 49 of 79, harness 3 of 5, bugs 3 of 14, quality 33 of 68, features 0 of 6, setup 3 of 3). The owner was told that it is a count of items, not of effort. After this pass it is 91 of 183, a little under 50%, because eight items were added: the number falls when work is found, not when work is lost.
+
+**Preferences:** `PREFERENCES.md` read in full (87 lines, 11 sections); nothing in it was new, and no file was changed in that turn.
+
+**The rule that changed:** each agent now gets two items per round, or the number the owner assigns; until today it was exactly one. Read as: an agent is handed its two items together, does them one after the other, tests the first before starting the second and reports on each. The cap of two agents, the roles, the announcement before each round and the low bar for splitting are as they were. Written into `PREFERENCES.md` (section 6 rewritten in place with the date, section 5 with the sentence said again), into the standing rules of the checklist, and into both agents' briefs.
+
+**Base:** commit `4b5ab8e` ("Sync LeadSense updates from leadsense-v2-next"), clean tree. `git diff --stat a08afa6 HEAD` shows exactly the 10 files session 13 left uncommitted, and `app/core/uncaught_errors.py`, new and untracked then, is in the commit: all of session 13 is in Git.
+
+**Setup:** `.venv` built inside the repo by the recipe of the walkthrough (Python 3.15.2). 742 tests pass (580 security, 77 dashboard, 10 smoke, 75 sync), and again with `-X dev -W error`. No `__pycache__` under `app/`, `tests/` or `frontend/`.
+
+**Agents:** the owner was told each agent's task before it went out. `backend` and `frontend` were started once, side by side and in the foreground while pip was installing, each with one read-only first task: read the rules, then check its next two open items against the code (backend S44c and 1.5; frontend Q52b and Q52c). Neither changed a file or ran python or node; both are idle and are reused by name.
+
+**What the backend agent found:**
+- S44c: the probe file is gone; an outer layer can be made to raise without touching `app/` by patching `settings.CORS_ORIGINS` with a list whose `__contains__` raises. The streamed case is already held by a row of the layer's test, and the docstring already names two of the three limits. The test of the third limit does not fit one line: now S44d.
+- 1.5: `call_app` cannot be where the nine minutes went, since without `waits` its `receive` never waits; the test client can wait for ever. So lowering `call_app`'s guard would not have met the item's Done-when. pytest has a per-test limit built in (`faulthandler_timeout`, with `faulthandler_exit_on_timeout`), so no dependency is needed. The item is now 1.5a (the two ini lines) and 1.5b (`call_app`'s guard).
+- New: `call_app` hides the caught error behind an `IndexError` when nothing was sent (1.6, read only).
+- One point of the brief was false and the agent said so: `call_app` is in `tests/test_security.py`, not in `conftest.py`.
+
+**What the frontend agent found:**
+- Q52b: the addresses are as the item says. Hold every value that is not a bare `#name`, not only other hosts. The tag half is a list of forbidden names, the shape Q52a gave up: now Q52d, as a list of the tags the markup has.
+- Q52c: twenty attribute names, as the item says. Two of its three mutations are already caught by older tests and would prove nothing; replaced on the item.
+- New, each one a change that no test saw: Q59 to Q62.
+
+**Checked by the main session** (seven one-line changes, each on a fresh copy under `.venv/tmp/mut/`, full suite, copy deleted): all seven left 742 tests green. `debug=True` in `FastAPI(` (noted on S44c as its mutation); `call_app`'s `wait_for` taken out (1.5b); the link's `rel` taken out (Q59); `onload=` on `<body>` (Q60); `url(//h/p.gif)` in the stylesheet (Q61); `<meta http-equiv="refresh">` (Q62); `<img src="//h/p.gif">` in the markup (noted on Q52b).
+
+**Decided and why:**
+- 1.5a takes the ini limit, not a fixture with a signal: it is two lines, has no dependency, and works wherever pytest does. Its cost, written on the item: a hung test ends the run with a traceback rather than with a failure line.
+- `pytest.ini` belongs to neither role; for 1.5a it is the backend agent's.
+- A third part of 1.5 that the agent thought possible (a test that runs pytest in a child process) was not made an item: a test that reads the two values from the running configuration holds the same for three lines, and is part of 1.5a.
+- The decisions for S44c, 1.5a, Q52b and Q52c are on their items now, so that the next round can go out without another look.
+
+**Files changed:** `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. No source or test file. Nothing committed. Nothing runs in the background.
+
+**Counts:** 91 done, 92 open (31 security, 4 harness, 11 bugs, 40 quality, 6 features).
+
+**Next tasks (info, not a promise):** backend S44c and 1.5a; frontend Q52b and Q52c. Each agent does its two one after the other.
+
+---
+
 ## 2026-11-29, session 13, eighth pass: wrap-up of the session
 
 **Asked:** "All right start wrapping up the chat and fulfill any promises that might have been left hanging"

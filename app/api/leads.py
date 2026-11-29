@@ -1,17 +1,25 @@
 import logging
+import math
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from app.core.config import settings
 from app.db.session import get_db
 from app.db.models import Lead
 from app.schemas.lead import LeadCreate, LeadResponse
 from app.services.github import KEYWORD_PATTERN, GitHubProvider, RateLimitError, TokenRefusedError
 from app.services.leads import save_new_leads
+from app.services.limits import Cooldown
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/leads", tags=["Leads"])
+
+# One window for every caller of the sync route: anything that can reach the API could press sync in a loop and use
+# up the GitHub quota. The scheduled job is not held back by it: it calls the service, not the route.
+sync_cooldown = Cooldown(settings.SYNC_COOLDOWN_SECONDS)
+SYNC_TOO_SOON = "Sync was started a moment ago. Try again shortly."
 
 # One answer of the lead list holds a page, not the table: the table grows with every sync, the answer must not.
 DEFAULT_LIMIT = 100
@@ -47,6 +55,12 @@ async def get_leads(
 
 @router.post("/sync", response_model=list[LeadResponse])
 async def sync_github_leads(keyword: str = Query("fastapi", pattern=KEYWORD_PATTERN), db: AsyncSession = Depends(get_db)):
+    # Asked first, before anything is made for GitHub; a sync that goes on starts the window, however it ends.
+    # A refusal is not logged: a loop of presses must not fill the log, and the server's access log shows each 429.
+    left = sync_cooldown.claim()
+    if left > 0:
+        # The number is in the header, whole seconds rounded up, so never 0; the sentence is fixed, like the others.
+        raise HTTPException(status_code=429, detail=SYNC_TOO_SOON, headers={"Retry-After": str(math.ceil(left))})
     github_provider = GitHubProvider()
     # Clients only ever get these fixed sentences; the real error stays in the server log.
     try:

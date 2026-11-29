@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     # Thirty lets the largest body through at 17 kbit/s, a poor mobile line, and a lead of a few kilobytes
     # needs a fraction of that. The floor leaves time for lost packets to be sent again.
     BODY_TIMEOUT_SECONDS: int = Field(default=30, ge=5)
+    # Seconds that must pass after a sync started over the API before the next one is let through; 0 switches this off.
+    SYNC_COOLDOWN_SECONDS: int = Field(default=10, ge=0)
     # Browser origins that may call the API; comma-separated in the environment.
     # Port 5500 is the page from a second server. Port 8000 is the page the API serves itself, at `/dashboard/`:
     # a browser puts `Origin` on every `POST`, a same-origin one too, so that page's writes carry the API's own origin.

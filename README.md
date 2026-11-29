@@ -83,6 +83,7 @@ Settings are read from the environment or from a `.env` file in the folder the s
 | `CORS_ORIGINS` | ports 5500 and 8000 on `127.0.0.1` and `localhost` | Comma-separated pages allowed to call the API |
 | `ALLOWED_HOSTS` | `127.0.0.1,localhost` | Comma-separated host names the API answers to; a request under any other name gets 400. Plain names only, no `*` and no port; an IPv6 address in brackets, `[::1]` |
 | `SYNC_INTERVAL_MINUTES` | `60` | Minutes between background fetches (minimum 5) |
+| `SYNC_COOLDOWN_SECONDS` | `10` | Seconds that must pass after a sync was started through the API before the next one is let through; one asked for sooner gets 429 with `Retry-After`. `0` switches it off. The background fetch is not held back by it |
 | `GITHUB_TOKEN` | empty | Optional GitHub token; with one, GitHub's search allows 30 requests a minute and not 10. Use a fine-grained token with no repository permissions and keep it in `.env`, which Git ignores |
 | `MAX_BODY_BYTES` | `65536` | Largest request body accepted, in bytes; a larger one gets 413 (minimum 32768) |
 | `BODY_TIMEOUT_SECONDS` | `30` | Seconds a request body may take to arrive in full; a slower one gets 408 (minimum 5) |

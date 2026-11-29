@@ -5,6 +5,7 @@ import os
 import re
 import runpy
 import selectors
+import time
 import traceback
 import unicodedata
 from pathlib import Path
@@ -35,6 +36,7 @@ from app.core.body_limit import BodyLimitMiddleware, BodyTooLarge, BodyTooSlow
 from app.core.config import Settings, settings
 from app.core.host_check import LET_IN, HostCheckMiddleware, let_in
 from app.core.security_headers import SECURITY_HEADERS, SecurityHeadersMiddleware
+from app.api.leads import sync_cooldown
 from app.core.uncaught_errors import UncaughtErrorMiddleware
 from app.db.models import Lead
 from app.db.session import engine, engine_options, get_db
@@ -42,6 +44,7 @@ from app.main import DASHBOARD_DIR, app, build_scheduler, dashboard_files, hide_
 from app.schemas.lead import TEXT_MAX_LENGTH, LeadCreate, LeadResponse
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import HEADERS, GitHubProvider, ProviderError, RateLimitError, TokenRefusedError
+from app.services.limits import Cooldown
 
 ALLOWED = settings.CORS_ORIGINS[0]
 EVIL = "https://evil.example"
@@ -1102,15 +1105,23 @@ def skipping_loop():
     return loop
 
 
+# 1.5b: seconds of real time the app has to answer a call that gives no `waits`. Below the limit that ends the whole
+# run (`faulthandler_timeout` in `pytest.ini`), so a call that hangs fails its own test, with a sentence.
+ANSWER_WITHIN = 5
+
+
 def call_app(body, headers=None, method="POST", path="/leads/", target=app, waits=None):
     """Call the app as a server does, one piece of the body per `receive`. The test client always declares a length.
 
     `waits` holds the seconds before each piece is handed over (None: never), on a clock that skips the waiting.
+    Without `waits` the clock is the real one, and a call not ended within `ANSWER_WITHIN` seconds fails here.
     `.raw` is the answer's header list as it was sent: a header that is there twice is there twice. `.body` is its bytes.
     A header given as None is left out: `Host` is sent unless it is.
+    `.error` is what the app raised after it had sent something. With nothing sent, that error is raised here.
     """
     headers = {"Host": HOST, **AS_JSON, **(headers or {})}
     asked, sent, cancelled, left = [], [], [], []
+    guard = None
 
     async def receive():
         asked.append("piece")
@@ -1134,8 +1145,13 @@ def call_app(body, headers=None, method="POST", path="/leads/", target=app, wait
         "client": ("127.0.0.1", 50_000), "server": ("127.0.0.1", 8000),
     }
     async def run():
+        nonlocal guard
         try:
-            await asyncio.wait_for(target(scope, receive, send), 3_600)  # a broken deadline fails a test, not hangs it
+            if waits:
+                await asyncio.wait_for(target(scope, receive, send), 3_600)  # a broken deadline fails a test, not hangs it
+            else:
+                async with asyncio.timeout(ANSWER_WITHIN) as guard:
+                    await target(scope, receive, send)
         finally:
             left.extend(asyncio.all_tasks() - {asyncio.current_task()})
 
@@ -1146,6 +1162,12 @@ def call_app(body, headers=None, method="POST", path="/leads/", target=app, wait
         except Exception as raised:
             error = raised
         clock = runner.get_loop().time()
+    if guard is not None and guard.expired():  # the guard's own end, not a `TimeoutError` of the app: that one is `.error`
+        pytest.fail(f"the app did not answer within {ANSWER_WITHIN} seconds")
+    if not sent:  # 1.6: no answer to build a result from; the app's own error leaves as it came, the reason a test needs
+        if error is not None:
+            raise error
+        pytest.fail("the app sent nothing")
     answer = b"".join(message.get("body", b"") for message in sent[1:])
     return SimpleNamespace(
         status=sent[0]["status"], headers=dict(sent[0]["headers"]), json=json.loads(answer) if answer.startswith(b"{") else None,
@@ -1153,6 +1175,42 @@ def call_app(body, headers=None, method="POST", path="/leads/", target=app, wait
         connection=[value for name, value in sent[0]["headers"] if name.lower() == b"connection"],
         raw=list(sent[0]["headers"]), body=answer,
     )
+
+
+def test_call_app_fails_by_itself_when_the_app_does_not_answer_in_time(monkeypatch, pytestconfig):
+    async def never_answers(scope, receive, send):
+        await asyncio.Event().wait()
+
+    async def answers_and_runs_out_of_time_itself(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        raise TimeoutError(MARKER)
+
+    assert ANSWER_WITHIN < float(pytestconfig.getini("faulthandler_timeout"))  # the call fails before the run is ended
+    monkeypatch.setitem(globals(), "ANSWER_WITHIN", 0.05)
+    with pytest.raises(pytest.fail.Exception, match="the app did not answer within 0.05 seconds"):
+        call_app([], target=never_answers)
+    assert str(call_app([], target=answers_and_runs_out_of_time_itself).error) == MARKER  # the app's own: handed back
+
+
+# 1.6: a result is built from the first message sent. With none, the `IndexError` of the empty list used to come out
+# in place of the reason; now the app's own error does, the very object, and an app that only returned gets a sentence.
+def test_call_app_raises_the_apps_own_error_when_nothing_was_sent():
+    first = RuntimeError(MARKER)
+
+    async def raises_before_it_sends(scope, receive, send):
+        raise first
+
+    with pytest.raises(RuntimeError) as raised:
+        call_app([], target=raises_before_it_sends)
+    assert raised.value is first and (first.__cause__, first.__context__, first.__suppress_context__) == (None, None, False)
+
+
+def test_call_app_fails_with_a_sentence_when_the_app_sent_nothing_and_raised_nothing():
+    async def only_returns(scope, receive, send):
+        pass
+
+    with pytest.raises(pytest.fail.Exception, match="the app sent nothing"):
+        call_app([], target=only_returns)
 
 
 @pytest.mark.parametrize("headers, size, status, asked, stored", [
@@ -1777,6 +1835,41 @@ def test_uncaught_error_layer_hands_on_what_is_not_http_once_and_untouched():
     assert len(handed) == 1 and all(got is given for got, given in zip(handed[0], call, strict=True))
 
 
+# S44d: when the layer's own 500 cannot be sent (the client has gone), that failure is what leaves, and the first
+# error stays with it as its context, so the server's log shows both. Neither is swallowed, and nothing is tried twice.
+def test_uncaught_error_layer_whose_500_cannot_be_sent_raises_that_failure_with_the_first_error_as_its_context():
+    first, gone, tried = RuntimeError(MARKER), OSError("the client has gone"), []
+
+    async def below(scope, receive, send):
+        raise first
+
+    async def send(message):
+        tried.append(message["type"])
+        raise gone
+
+    with pytest.raises(OSError) as raised:
+        asyncio.run(UncaughtErrorMiddleware(below)({"type": "http"}, None, send))
+    assert raised.value is gone and gone.__context__ is first and not gone.__suppress_context__
+    assert tried == ["http.response.start"]
+
+
+# S44c: what the layer cannot answer for, by its place. An error raised in a layer outside it never comes by: here the
+# origin check is made to fail at its own line. Starlette's error layer, outside all of ours, then answers as before
+# S44b: plain text, no table, no `Connection: close` although a body is unread. Not every 500 carries the headers.
+# The body is held to the letter: with `debug` on, Starlette would send the traceback, the error's text in it.
+def test_error_in_a_layer_outside_the_uncaught_error_layer_still_gets_starlettes_plain_500(monkeypatch):
+    class Broken(list):
+        def __contains__(self, origin):
+            raise RuntimeError(MARKER)
+
+    monkeypatch.setattr(settings, "CORS_ORIGINS", Broken(settings.CORS_ORIGINS))
+    answer = call_app(pieces(100), {**CHUNKED, "Origin": ALLOWED})
+    assert (answer.status, answer.body, answer.headers[b"content-type"]) == (500, b"Internal Server Error", b"text/plain; charset=utf-8")
+    assert (carried(answer.raw), answer.connection, answer.asked, answer.messages) == ([], [], 0, 2)
+    assert (type(answer.error), str(answer.error)) == (RuntimeError, MARKER)
+    assert MARKER.encode() not in answer.body + b"".join(name + value for name, value in answer.raw)
+
+
 # S10d: the API serves the dashboard page itself, below `/dashboard/`: opened there, the page needs no second server.
 # Starlette's `StaticFiles` keeps a request inside the one folder; no path is judged by code of ours. The page is the
 # frontend's: it is read here to compare bytes, and nothing in it is pinned.
@@ -1943,3 +2036,69 @@ def test_entries_are_dot_files_subfolders_empty_folders_and_links_too(tmp_path):
     (tmp_path / "link").symlink_to(tmp_path / "sub", target_is_directory=True)
     assert entries(tmp_path) == [".env", "empty", "index.html", "link", "sub", "sub/deeper", "sub/deeper/.hidden", "sub/note.txt"]
     assert entries(tmp_path / "missing") == []  # a folder that is not there is not the list either
+
+
+# S11a: the cooldown by itself; nothing uses it yet (the route is S11c). A claim is let through (0) and starts the
+# window, or is refused with the seconds left of it and changes nothing. The clock is moved by hand: nothing sleeps.
+# Each step is the clock's time and what the claim made then returns.
+@pytest.mark.parametrize("seconds, steps", [
+    (10, [(100, 0), (100, 10), (104, 6), (109.5, 0.5), (110, 0), (110, 10), (115, 5), (130, 0), (139, 1)]),
+    (10, [(-50, 0), (-45, 5), (-40, 0)]),  # the first claim is let through whatever the clock says
+    (0.5, [(7, 0), (7.25, 0.25), (7.5, 0)]),
+    (0, [(5, 0), (5, 0), (6, 0)]),  # no cooldown
+], ids=["refused claims do not move the end, and at the end the window is over", "clock below zero", "half a second", "none"])
+def test_cooldown_lets_one_claim_through_and_says_how_long_the_others_wait(seconds, steps):
+    now = [None]
+    cooldown = Cooldown(seconds, clock=lambda: now[0])
+    for now[0], left in steps:
+        assert cooldown.claim() == left, (now[0], left)
+
+
+def test_cooldowns_share_no_window_and_count_on_a_clock_that_cannot_be_set_back():
+    first, second = Cooldown(3_600), Cooldown(3_600)
+    assert first.clock is second.clock is time.monotonic
+    assert (first.claim(), second.claim()) == (0, 0) and 3_599 < first.claim() <= 3_600 and 3_599 < second.claim() <= 3_600
+
+
+@pytest.mark.parametrize("seconds", [-1, -0.001, float("nan")])
+def test_cooldown_shorter_than_nothing_is_refused_when_it_is_made(seconds):
+    with pytest.raises(ValueError, match="0 seconds or more"):
+        Cooldown(seconds)
+
+
+# S11b: the cooldown's length is a setting: 10 seconds as shipped, and 0 switches it off. The tests run with it off
+# (`conftest.py`), since they share one app and call the sync route many times.
+def test_sync_cooldown_defaults_to_10_seconds_and_is_off_in_the_tests(defaults):
+    assert (defaults.SYNC_COOLDOWN_SECONDS, settings.SYNC_COOLDOWN_SECONDS) == (10, 0)
+
+
+@pytest.mark.parametrize("seconds", ["-1", "0.5", "soon"])
+def test_sync_cooldown_is_a_whole_number_of_seconds_and_not_negative(seconds):
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, SYNC_COOLDOWN_SECONDS=seconds)
+
+
+# S11c: the sync route claims the cooldown before anything else. Inside the window it answers 429 with a sentence of
+# its own (not the one for GitHub's rate limit) and says in `Retry-After` how long to wait, in whole seconds rounded
+# up; GitHub is not asked, and nothing is logged. The route's cooldown is replaced by one with a clock moved by hand.
+TOO_SOON = {"detail": "Sync was started a moment ago. Try again shortly."}
+
+
+def test_sync_inside_the_cooldown_is_refused_and_github_is_not_asked(client, fake_github, monkeypatch, caplog):
+    now = [1_000]
+    monkeypatch.setattr("app.api.leads.sync_cooldown", Cooldown(10, clock=lambda: now[0]))
+    caplog.set_level("DEBUG")
+    github = fake_github()
+    assert client.post("/leads/sync").status_code == 200
+    caplog.clear()
+    for now[0], retry_after in [(1_000, "10"), (1_000.5, "10"), (1_009.75, "1")]:
+        refused = client.post("/leads/sync")
+        assert (refused.status_code, refused.json(), refused.headers["retry-after"]) == (429, TOO_SOON, retry_after)
+        assert carried(refused.headers.raw) == sorted(TABLE.items())
+    assert len(github.calls) == 1 and [record for record in caplog.records if record.name.startswith("app")] == []
+    now[0] = 1_010
+    assert client.post("/leads/sync").status_code == 200 and len(github.calls) == 2
+
+
+def test_the_routes_own_cooldown_is_built_from_the_setting_and_counts_on_the_default_clock():
+    assert (sync_cooldown.seconds, sync_cooldown.clock) == (settings.SYNC_COOLDOWN_SECONDS, time.monotonic)

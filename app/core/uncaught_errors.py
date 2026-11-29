@@ -16,7 +16,8 @@ class UncaughtErrorMiddleware:
 
     Not answered here: `BodyRefused`, which the body limit answers further out; an error after the answer has begun,
     when nothing more can be said and the server ends the connection; and an error raised in a layer outside this
-    one, which never comes by and still gets Starlette's plain 500."""
+    one, which never comes by and still gets Starlette's plain 500. If sending the 500 fails itself (the client has
+    gone), that error leaves in place of the first, which stays with it as its context."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app

@@ -74,6 +74,16 @@ def test_temp_files_stay_inside_the_repo(tmp_path):
     assert tmp_path.resolve().is_relative_to(ROOT)
 
 
+# 1.5a: a test that hangs ends the whole run after 10 seconds, with a traceback that names it. Both are pytest's own
+# options, set in `pytest.ini`; without the second the traceback is written and the run hangs on. The limit is below
+# the tests' body deadline, so a test that waits for that deadline is still running, and is named, when it ends.
+def test_a_test_that_hangs_ends_the_run(pytestconfig):
+    limit = float(pytestconfig.getini("faulthandler_timeout"))
+    assert limit == 10
+    assert limit < settings.BODY_TIMEOUT_SECONDS
+    assert pytestconfig.getini("faulthandler_exit_on_timeout") is True
+
+
 def test_test_sessions_are_built_like_real_ones(session_factory):
     def options(factory):
         return {**factory.kw, "bind": None, "class_": factory.class_}

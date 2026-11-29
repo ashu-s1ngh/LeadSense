@@ -21,6 +21,8 @@ os.environ["SCHEDULER_ENABLED"] = "true"
 os.environ["SYNC_INTERVAL_MINUTES"] = "60"
 os.environ["MAX_BODY_BYTES"] = "65536"
 os.environ["BODY_TIMEOUT_SECONDS"] = "30"
+# Off: all tests share one app and many call the sync route, some twice. The cooldown's own tests bring one, with a clock.
+os.environ["SYNC_COOLDOWN_SECONDS"] = "0"
 # Empty beats a token in the developer's shell or `.env`: no test may send a real one.
 os.environ["GITHUB_TOKEN"] = ""
 

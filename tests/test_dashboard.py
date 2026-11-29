@@ -46,6 +46,17 @@ Q48a: the toast is seen through one class: `showToast` alone gives it and its ow
 Q48b: that class is the page's own name `toast-shown`; `visible`, which is Tailwind's name, is on the list of names the stylesheet gives no rule to.
 Q52a: the page's two scripts name no way to ask the network besides `fetch`, which is only ever called, and none to run text as code; the text
       they write into the page holds only the eleven tags of today and no `url(` that leaves the page.
+Q52b: the page's markup asks by address for the four tags of the head (Tailwind's script, two `preconnect` links, the fonts' stylesheet) and for
+      nothing else; every other address in it is a place in the page itself.
+Q52c: the tags the page's script writes carry only the twenty attributes of today, each written as `name="..."`; none is an inline handler.
+Q52d: the page's markup has only the thirty-five tags of today, in the page's own spelling; one reader gives its tags to this test and the next.
+Q60: no tag of the markup carries an attribute whose name begins with `on`, in any case and however its value is written.
+Q62: the markup's `meta` tags are the three of today, whole and in the head; none has `http-equiv`, which could send the page somewhere.
+Q63: the tags of the markup carry only the thirty-four attribute names of today, in the page's own spelling.
+Q59: every tag with a `target`, in the markup or written by the script, opens a new tab and says `noopener noreferrer`; every link the script
+     writes has one.
+Q61: the page's own stylesheet, read with its comments, names no way to load by address (`url(`, `image-set(`, `@import`, `@font-face`) and
+     holds no backslash, which could spell one of them unseen.
 """
 import re
 from pathlib import Path
@@ -1026,4 +1037,149 @@ def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_a
     assert [set(re.findall(r"<([A-Za-z][\w-]*)", code)) for code in CODE] == [set(), TAGS]
     # `url(#name)` points at something in the same drawing, as the chart's fill does; any other `url(` would be fetched.
     assert [re.findall(r"(?i)\burl\((?!#).{0,30}", code) for code in INLINE] == [[], []]
+
+
+# Q52b: what the page's markup asks for by address
+# The page without the bodies of its two inline scripts and of its stylesheet; their tags stay, and so does the whole tag of Tailwind's script.
+# What the scripts write into the page is Q52a's. Not seen here: an address in an attribute of another name (`ping`, `background`, a `content`).
+MARKUP = re.sub(r"(?s)(<(script|style)>).*?(</\2>)", r"\1\3", PAGE)
+# No word boundary in front, so `imagesrcset`, `formaction` and `xlink:href` are read too; the value with quotes, without, or in single ones.
+ADDRESSED = re.compile(r"""(?i)(src|href|srcset|action|poster|data)\s*=\s*("[^"]*"|'[^']*'|[^\s>]*)""")
+LOADS = [  # all in the head, as whole tags; whether they should be there at all is S13 (the owner's decision D3), which then changes this list
+    '<script src="https://cdn.tailwindcss.com"></script>',
+    '<link rel="preconnect" href="https://fonts.googleapis.com">',
+    '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
+    '<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">',
+]
+
+
+def addresses(text):
+    """(attribute, value) of whatever `text` names by address. A bare `#name` is a place in the page itself and asks for nothing."""
+    found = [(name.lower(), value.strip("\"'")) for name, value in ADDRESSED.findall(text)]
+    return [(name, value) for name, value in found if not re.fullmatch(r"#[\w-]*", value)]
+
+
+def test_markup_asks_by_address_for_the_four_tags_of_the_head_and_for_nothing_else():
+    # The cut took the three bodies and no more, and the reader sees the sidebar's links to the page itself before it lets them go.
+    assert MARKUP.count("<script></script>") == 2 and MARKUP.count("<style></style>") == 1 and len(ADDRESSED.findall(MARKUP)) > 4
+    # A relative address and `//host/x` count like a full one: whatever is not a bare `#name` is one of the four, in their order.
+    assert addresses(MARKUP) == addresses("".join(LOADS)) and len(addresses(MARKUP)) == 4
+    # Each stands as the whole tag written above, so the kind of load (`rel`, a script) cannot change unseen either.
+    assert [MARKUP.count(tag) for tag in LOADS] == [1, 1, 1, 1] and MARKUP.index(LOADS[-1]) < MARKUP.index("</head>")
+
+
+# Q52c: the attributes the script's templates write
+# An attribute on a tag of Q52a's list can do what a tag cannot: `ping` on a link asks the network at a click, a handler (`onerror`) runs text as code.
+# None of these does, and none begins with `on`. Their values are not held here (the links' `href` is S24's, their `rel` is Q59's).
+ATTRIBUTES = {"aria-hidden", "class", "colspan", "href", "rel", "target",  # rows and links
+              "fill", "id", "offset", "points", "stop-color", "stop-opacity", "stroke", "stroke-linecap", "stroke-linejoin", "stroke-width", "x1", "x2", "y1", "y2"}  # the chart
+
+
+def test_tags_the_page_script_writes_carry_only_the_known_attributes_and_no_inline_handler():
+    # Inside each tag every `="..."` is dropped and each word left is a name. So a new attribute stops the test until it is put on the list on
+    # purpose, and so does one written another way (no value, no quotes, single quotes, a `${...}`): what is left of it is no name of the list.
+    insides = re.findall(r"<[A-Za-z][\w-]*([^<>]*)>", CODE[1])
+    assert {word for inside in insides for word in re.sub(r'="[^"]*"', "", inside).replace("/", " ").split()} == ATTRIBUTES
+    # The list cannot be widened to a handler without this line saying what it is.
+    assert not [name for name in ATTRIBUTES if name.lower().startswith("on")]
+
+
+# Q52d: the tags the page's markup has
+# An opening tag: its name as the page spells it, then what stands inside it. Neither holds `<` or `>`, so the reader's tag ends where a browser's does.
+TAG = re.compile(r"<([A-Za-z][^\s/<>]*)([^<>]*)>")
+# Inside a tag: a name after white space, alone or with its value in double quotes, in single ones or bare. Read this way, a value is never taken for a name.
+ATTRIBUTE = re.compile(r"""\s+([^\s"'=<>/]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?""")
+MARKUP_TAGS = {  # none of them loads or sends anything without an address, and the addresses are Q52b's
+    "html", "head", "meta", "title", "script", "link", "style", "body",
+    "a", "article", "aside", "button", "div", "h1", "h2", "header", "i", "input", "label", "main", "nav", "option", "p", "section", "select", "span",
+    "table", "tbody", "th", "thead", "tr", "svg", "circle", "path", "rect",
+}
+
+
+def markup_tags():
+    """(name, what stands inside) of each opening tag of MARKUP. The reader for this page's way of writing, not an HTML parser: it stops at any other.
+
+    A closing tag has no name here. Comments are not known: `<!` up to the next `>` is skipped like the doctype, and a tag written inside a comment
+    is read like any other, because a browser ends a comment in more ways than `-->`.
+    """
+    tags = TAG.findall(MARKUP)
+    rest = re.sub(r"<[!/][^<>]*>", "", TAG.sub("", MARKUP))
+    assert "<" not in rest and ">" not in rest, "a `<` or `>` that is no tag's: in a text, in a value or in a comment; the reader cannot tell where that tag ends"
+    odd = [f"<{name}{inside}>" for name, inside in tags if not re.fullmatch(rf"(?:{ATTRIBUTE.pattern})*\s*/?", inside)]
+    assert not odd, f"what stands inside is not names and values one after the other: {odd}"
+    return tags
+
+
+def test_markup_has_only_the_known_tags_in_the_pages_own_spelling():
+    # A tag that is new stops the test until it is put on the list on purpose: the ones that load or send by themselves (`img`, `iframe`, `object`,
+    # `embed`, `video`, `form`, `base`) and the ones nobody thought of. A name in capitals is the same tag to a browser and is not on the list.
+    assert {name for name, _ in markup_tags()} == MARKUP_TAGS
+
+
+# Q60: no inline handler in the markup
+def test_no_tag_of_the_markup_carries_an_inline_handler():
+    # A handler (`onload`, `onerror`, `onfocus`) runs its text as code, where none of the tests of the scripts reads. The names are what is left
+    # inside a tag without the values, so a class or a label may begin with `on`; a handler does in any case, with or without quotes or a value.
+    names = [name for _, inside in markup_tags() for name in ATTRIBUTE.findall(inside)]
+    assert {"class", "crossorigin", "aria-label"} <= set(names) and not [name for name in names if name.lower().startswith("on")]
+
+
+# Q62: the `meta` tags of the markup
+# What stands inside each, whole: no other test holds what the viewport or the colour says, and held whole they need no clause of their own.
+METAS = [' charset="UTF-8"', ' name="viewport" content="width=device-width, initial-scale=1.0"', ' name="theme-color" content="#17191c"']
+
+
+def test_meta_tags_are_the_three_of_today_in_the_head_and_none_has_http_equiv():
+    metas = [inside for name, inside in markup_tags() if name.lower() == "meta"]
+    head = MARKUP[MARKUP.index("<head>"):MARKUP.index("</head>")]
+    assert metas == METAS and [head.count(f"<meta{inside}>") for inside in METAS] == [1, 1, 1]
+    # `http-equiv="refresh"` sends the page to another address without a script, and the same attribute can set a content security policy, which is
+    # S13's to decide. The list cannot be widened to either without this line saying what it is.
+    assert not [name for inside in METAS for name in ATTRIBUTE.findall(inside) if name.lower() == "http-equiv"]
+
+
+# Q63: the attribute names of the markup
+# Q52b reads six names for an address; one in an attribute of another name (`background`, `ping`, `manifest`, a `style`) went unseen. None of these
+# is such a name, none begins with `on` (Q60 holds that by itself) and `style` is not among them. Which tag carries a name, and its value, are not held.
+MARKUP_ATTRIBUTES = {
+    "charset", "content", "crossorigin", "href", "lang", "name", "rel", "src",  # the head, and the sidebar's links
+    "aria-hidden", "aria-label", "class", "for", "id", "placeholder", "role", "title", "type", "value",
+    "cx", "cy", "d", "fill", "height", "preserveAspectRatio", "r", "rx", "stroke", "stroke-linecap", "stroke-linejoin", "stroke-width", "viewBox", "width", "x", "y",  # the drawings
+}
+
+
+def test_markup_carries_only_the_known_attributes_in_the_pages_own_spelling():
+    # A name that is new stops the test until it is put on the list on purpose, and so does one in capitals, which is the same name to a browser.
+    assert {name for _, inside in markup_tags() for name in ATTRIBUTE.findall(inside)} == MARKUP_ATTRIBUTES
+
+
+# Q59: a link that opens a lead's page tells that page nothing
+def attributes(inside):
+    """Name (in small letters) -> value of what stands inside a tag, as `ATTRIBUTE` reads it. Of a name written twice the first counts, as in a browser."""
+    pairs = [found.group(0).partition("=") for found in ATTRIBUTE.finditer(inside)]
+    return {name.strip().lower(): value.strip().strip("\"'") for name, _, value in reversed(pairs)}
+
+
+def test_every_tag_with_a_target_opens_a_new_tab_and_says_noopener_noreferrer_and_every_link_the_script_writes_has_one():
+    # Both places a tag can stand: the markup, and the text the script writes (its tags as Q52c reads them, which holds that each attribute there
+    # is `name="..."`). The address of a lead is outside text: the page it opens gets no way back to this window and is not told where the click came from.
+    written = [attributes(inside) for inside in re.findall(r"<[A-Za-z][\w-]*([^<>]*)>", CODE[1])]
+    targeted = [tag for tag in [attributes(inside) for _, inside in markup_tags()] + written if "target" in tag]
+    assert targeted and all(tag["target"] == "_blank" and {"noopener", "noreferrer"} <= set(tag.get("rel", "").split()) for tag in targeted)
+    # A link without a `target` would open the lead's page in this window and need no `rel` at all: the script writes none.
+    links = [tag for tag in written if "href" in tag]
+    assert links and all("target" in tag for tag in links)
+
+
+# Q61: the page's own stylesheet loads nothing by address
+# Read with its comments, not as `STYLE`. `STYLE` cuts from `/*` to `*/` wherever they stand, and a browser does not when the mark stands in a
+# string: `content: "/*"; background: url(//h/p.gif); quotes: "*/"` loads the picture and would be cut out whole. The price: a comment that
+# says one of these words stops the test too. The stylesheet has no `url(#name)` of its own today, so none is let through.
+SHEET = re.search(r"(?s)<style>(.*?)</style>", PAGE).group(1)
+
+
+def test_the_pages_own_stylesheet_loads_nothing_by_address():
+    # `image-set(` loads from a bare string, without `url(`; `@font-face` is the one place for a `src`. A backslash can spell any of the words
+    # so that it reads otherwise and works the same (`u\rl(`, `@\69mport`): the stylesheet needs none, so none is allowed.
+    assert "--motion-fast" in SHEET and re.findall(r"(?i)url\(|image-set\(|@import|@font-face|\\", SHEET) == []
 
