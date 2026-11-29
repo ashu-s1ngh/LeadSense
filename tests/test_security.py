@@ -21,6 +21,7 @@ from yarl import URL
 
 from datetime import datetime, timedelta
 
+from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.testclient import TestClient
@@ -40,7 +41,7 @@ from app.api.leads import sync_cooldown
 from app.core.uncaught_errors import UncaughtErrorMiddleware
 from app.db.models import Lead
 from app.db.session import engine, engine_options, get_db
-from app.main import DASHBOARD_DIR, app, build_scheduler, dashboard_files, hide_input_in_validation_errors, reject_foreign_origin_writes
+from app.main import DASHBOARD_DIR, app, build_scheduler, dashboard_files, docs_urls, hide_input_in_validation_errors, reject_foreign_origin_writes
 from app.schemas.lead import TEXT_MAX_LENGTH, LeadCreate, LeadResponse
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import HEADERS, GitHubProvider, ProviderError, RateLimitError, TokenRefusedError
@@ -1665,8 +1666,8 @@ PREFLIGHT = {"Access-Control-Request-Method": "POST"}
     ("POST", "/leads/", {}, [json.dumps(LEAD).encode()], None, 200),
     ("GET", "/health", {}, [], None, 200),
     ("GET", "/", {"Origin": ALLOWED}, [], None, 200),  # CORS adds its own headers to this one
-    ("GET", "/docs", {}, [], None, 200),  # a page, open until S17: `frame-ancestors` names nothing its scripts need
-    ("GET", "/openapi.json", {}, [], None, 200),
+    ("GET", "/docs", {}, [], None, 404),  # a page and its schema until S17b; off as shipped, they are a 404 like any other
+    ("GET", "/openapi.json", {}, [], None, 404),
     ("OPTIONS", "/leads/", {"Origin": ALLOWED, **PREFLIGHT}, [], None, 200),
     ("OPTIONS", "/leads/", {"Origin": EVIL, **PREFLIGHT}, [], None, 400),
     ("GET", "/leads", {}, [], None, 307),
@@ -2102,3 +2103,69 @@ def test_sync_inside_the_cooldown_is_refused_and_github_is_not_asked(client, fak
 
 def test_the_routes_own_cooldown_is_built_from_the_setting_and_counts_on_the_default_clock():
     assert (sync_cooldown.seconds, sync_cooldown.clock) == (settings.SYNC_COOLDOWN_SECONDS, time.monotonic)
+
+
+# S11e: where the claim stands in the route. A keyword that is refused never gets to it: its 422 starts no window, and
+# inside a window it is still a 422. A sync whose fetch fails has started its window all the same: a failing GitHub is
+# when a loop of presses costs most. The two 429s stand side by side here; only the cooldown's carries `Retry-After`.
+def test_refused_keyword_starts_no_window_and_is_a_422_inside_one(client, fake_github, monkeypatch):
+    monkeypatch.setattr("app.api.leads.sync_cooldown", Cooldown(10, clock=lambda: 1_000))
+    github = fake_github()
+    refused_keyword = {"keyword": "label:bug"}
+    assert client.post("/leads/sync", params=refused_keyword).status_code == 422
+    assert client.post("/leads/sync").status_code == 200 and len(github.calls) == 1
+    assert client.post("/leads/sync", params=refused_keyword).status_code == 422
+    assert client.post("/leads/sync").json() == TOO_SOON and len(github.calls) == 1  # the window was on all along
+
+
+@pytest.mark.parametrize("github, answer", [
+    ({"status": 500}, (502, SYNC_FAILED)),
+    ({"status": 429}, (429, RATE_LIMITED)),
+    ({"error": RuntimeError("anything")}, (502, SYNC_FAILED)),
+    ({"status": 401}, (502, SYNC_FAILED)),
+], ids=["GitHub answers 500", "GitHub answers 429", "the fetch raises", "GitHub refuses the token"])
+def test_sync_whose_fetch_fails_has_started_its_window_all_the_same(client, fake_github, monkeypatch, github, answer):
+    monkeypatch.setattr(settings, "GITHUB_TOKEN", SecretStr(TOKEN))  # with one, a 401 has a branch of its own in the route
+    monkeypatch.setattr("app.api.leads.sync_cooldown", Cooldown(10, clock=lambda: 1_000))
+    github = fake_github(**github)
+    failed, refused = client.post("/leads/sync"), client.post("/leads/sync")
+    assert (failed.status_code, failed.json(), failed.headers.get("retry-after")) == (*answer, None)
+    assert (refused.status_code, refused.json(), refused.headers["retry-after"]) == (429, TOO_SOON, "10")
+    assert len(github.calls) == 1
+
+
+# S17a: the pages at `/docs` and `/redoc` run scripts from a CDN on the API's own origin, and `/openapi.json` describes
+# every endpoint. A setting, off as shipped, decides the three arguments `FastAPI(...)` takes for them; the app itself
+# is built with them since S17b, below. The whole dict is compared: without the schema both pages answer 404 whatever
+# their own arguments say, so answers alone cannot show one left on. The pages are asked of the app only: nothing
+# they name is fetched.
+DOCS_OFF = {"docs_url": None, "redoc_url": None, "openapi_url": None}
+DOCS_ON = {"docs_url": "/docs", "redoc_url": "/redoc", "openapi_url": "/openapi.json"}
+DOCS_PATHS = ["/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"]
+
+
+def test_api_docs_are_off_by_default_and_in_the_tests(defaults):
+    assert defaults.API_DOCS_ENABLED is settings.API_DOCS_ENABLED is False
+
+
+@pytest.mark.parametrize("enabled, urls", [
+    (False, DOCS_OFF), (True, DOCS_ON), (None, DOCS_OFF), (0, DOCS_OFF), (1, DOCS_OFF), ("true", DOCS_OFF), ("false", DOCS_OFF),
+])
+def test_docs_urls_are_all_off_unless_the_setting_is_true_itself(monkeypatch, enabled, urls):
+    monkeypatch.setattr(settings, "API_DOCS_ENABLED", enabled)
+    assert docs_urls() == urls
+
+
+@pytest.mark.parametrize("enabled, status", [(False, 404), (True, 200)])
+def test_fresh_app_built_with_docs_urls_has_the_four_docs_paths_only_when_they_are_on(monkeypatch, enabled, status):
+    monkeypatch.setattr(settings, "API_DOCS_ENABLED", enabled)
+    fresh = TestClient(FastAPI(**docs_urls()))
+    assert [fresh.get(path).status_code for path in DOCS_PATHS] == [status] * 4
+
+
+# S17b: the app is built with `docs_urls()`. With the setting off, as shipped and in the tests, none of the four paths
+# is there: each gets the 404 of a path that never was. The app's own three arguments are compared too: answers
+# alone cannot see a schema left open at another path, or a page that is off only because the schema is.
+def test_app_with_the_docs_setting_off_answers_404_on_each_docs_path(client):
+    assert [(answer.status_code, answer.json()) for answer in map(client.get, DOCS_PATHS)] == [(404, NOT_FOUND)] * 4
+    assert {name: getattr(app, name) for name in DOCS_OFF} == DOCS_OFF

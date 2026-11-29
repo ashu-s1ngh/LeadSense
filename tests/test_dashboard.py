@@ -57,6 +57,11 @@ Q59: every tag with a `target`, in the markup or written by the script, opens a 
      writes has one.
 Q61: the page's own stylesheet, read with its comments, names no way to load by address (`url(`, `image-set(`, `@import`, `@font-face`) and
      holds no backslash, which could spell one of them unseen.
+Q65: the page's markup, read as text, holds no `url(`, no `image-set(` and no backslash, so no value of it (a class, a `fill`) loads by address.
+S11d: a sync answered with 429 shows the answer's sentence only when it is, to the letter, the cooldown's as the API says it; anything else an
+      answer says gets the page's own sentence, and the 429's body is read inside the sync's time limit (behaviour was checked in Node).
+Q67: the page's `<script>` and `<style>` tags are the four of today as written, with their four closing tags: none has an attribute, a space
+     or a capital, which every other reader here would pass by.
 """
 import re
 from pathlib import Path
@@ -932,8 +937,10 @@ def test_every_request_runs_inside_a_time_limit_with_its_signal_on_the_fetch_and
         # The signal goes into the fetch, and the body is read before the work ends: a server that sends headers and then stalls is inside the limit too.
         assert len(lines) == 3 and re.fullmatch(r"const response = await fetch\(`[^`]*`, \{ [^;]*, signal \}\);", lines[0])
         assert re.fullmatch(r"if \(!response\.ok\) throw new Error\([^;]*\);", lines[1]) and lines[2] == body
-    # No request and no body read outside those two: the helper is named in its definition and at the two calls, nowhere else.
-    assert SCRIPT.count("fetch(") == 2 == SCRIPT.count(".json()") and SCRIPT.count("withTimeLimit(") == 3
+    # No request and no body read outside those two: the helper is named in its definition and at the two calls, nowhere else. S11d: the sync
+    # reads a second body, the one of a 429, in the statement that throws; so three reads in all, two of them the sync's and inside its limit.
+    assert SCRIPT.count("fetch(") == 2 and SCRIPT.count(".json()") == 3 and SCRIPT.count("withTimeLimit(") == 3
+    assert limited[0][2].count(".json()") == 2 and page_reader().count(".json()") == 1
 
 
 def test_time_limit_helper_aborts_by_a_timer_that_it_clears_however_the_work_ends():
@@ -1182,4 +1189,51 @@ def test_the_pages_own_stylesheet_loads_nothing_by_address():
     # `image-set(` loads from a bare string, without `url(`; `@font-face` is the one place for a `src`. A backslash can spell any of the words
     # so that it reads otherwise and works the same (`u\rl(`, `@\69mport`): the stylesheet needs none, so none is allowed.
     assert "--motion-fast" in SHEET and re.findall(r"(?i)url\(|image-set\(|@import|@font-face|\\", SHEET) == []
+
+
+# Q65: no value of the markup loads by address
+# A value can name an address in the stylesheet's way, where Q52b's six attributes do not look: `class="bg-[url(//h/p.gif)]"`, which Tailwind's
+# script turns into a rule, or `fill="url(//h/x.svg#p)"` on a shape. `MARKUP` is read as text, so its comment and its visible text count too, and
+# one that says `url(` stops the test. Not seen here: a character reference in a value (`url&#40;`, Q68), the body of a `<script>` or `<style>`
+# tag that has an attribute (Q67), and `image(`, `src(`, `cross-fade(` (Q66).
+def test_no_value_of_the_markup_names_an_address_in_the_stylesheets_way():
+    # The drawing is there, so the markup was read. Every `url(` is refused: the markup has no `url(#name)` today (the chart's is in the text the
+    # script writes, which is Q52a's). No backslash either: `u\rl(` is `url(` to a browser, and the markup needs none.
+    assert 'id="pipeline-chart"' in MARKUP and re.findall(r"(?i)url\(|image-set\(|\\", MARKUP) == []
+
+
+# S11d: a sync refused inside the cooldown says so
+# Not held here: the rate limit's sentence (S11h), the same sentence twice in the toast (Q31). That the toast takes text and never markup is Q48a's.
+def test_a_429_shows_its_sentence_only_when_it_is_to_the_letter_one_the_page_holds():
+    from app.api.leads import SYNC_TOO_SOON  # the cooldown's sentence as the API says it: the page's copy cannot drift away from it unseen
+
+    # The list is that one sentence, which needs no escaping inside the script's quotes; it is set once and read once, by the catch.
+    assert re.fullmatch(r"[\w .]+", SYNC_TOO_SOON) and re.findall(r"\n\s*const SYNC_REFUSALS = (.*?);", SCRIPT) == [f"['{SYNC_TOO_SOON}']"]
+    assert len(re.findall(r"\bSYNC_REFUSALS\b", SCRIPT)) == 2 and SCRIPT.count(SYNC_TOO_SOON) == 1
+    sync = SCRIPT[SCRIPT.index("async function forceSync("):SCRIPT.index("$('search-input').addEventListener")]
+    # Only a 429's body is read, in the statement that throws (Q37 holds that it stands inside the time limit): a body that is not JSON or that
+    # stalls throws by itself, and every other status keeps the text of before, which only the console gets.
+    assert "if (!response.ok) throw new Error(response.status === 429 ? (await response.json()).detail : `Sync returned ${response.status}`);" in sync
+    # The one way to the page: the error's text when it is one of the list, whole, else the page's own sentence. So what is shown is always a
+    # sentence the page holds, whatever the answer said.
+    assert "} catch (error) { console.error('Sync error:', error); showToast(SYNC_REFUSALS.includes(error.message) ? error.message : 'Sync failed. Check that the backend is running.'); }" in sync
+    assert sync.count("showToast(") == 2 and sync.count("error.message") == 2 and SCRIPT.count(".detail") == 1
+
+
+# Q67: the script and style tags of the whole page
+# Every other reader finds the scripts and the stylesheet by the bare tags only: `INLINE` and `CODE` by `<script>`, `SHEET` and `STYLE` by
+# `<style>`, and `MARKUP` cuts the bodies of bare pairs. A tag written any other way (`<script id="x">`, `<style media="all">`, `<script >`,
+# `<SCRIPT>`) has a body that none of them reads, and all that Q52a and Q61 forbid could stand in it. So each tag is held as it is written,
+# from its `<` to the next `>`, in any case.
+BLOCK = re.compile(r"(?i)<(/?)(?:script|style)[^>]*>")
+
+
+def test_script_and_style_tags_are_the_four_of_today_as_written_and_each_is_closed_once():
+    opening, closing = ([found.group(0) for found in BLOCK.finditer(PAGE) if found.group(1) == slash] for slash in ("", "/"))
+    # The page's own script says `<style>` twice, in two comments, where a browser reads no tag: those two are the last of the page, and its
+    # code without the comments names neither tag. What stands before them is the page's tags, in its order; the first is Q52b's, whole.
+    assert opening == [LOADS[0].removesuffix("</script>"), "<script>", "<style>", "<script>", "<style>", "<style>"]
+    assert BLOCK.findall(SCRIPT[len("<script>"):]) == ["", ""] and BLOCK.findall(CODE[1]) == []
+    # As many closing tags as opening ones, written bare too: one that is missing or one too many would move where a body ends.
+    assert closing == ["</script>", "</script>", "</style>", "</script>"]
 

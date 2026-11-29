@@ -23,6 +23,8 @@ os.environ["MAX_BODY_BYTES"] = "65536"
 os.environ["BODY_TIMEOUT_SECONDS"] = "30"
 # Off: all tests share one app and many call the sync route, some twice. The cooldown's own tests bring one, with a clock.
 os.environ["SYNC_COOLDOWN_SECONDS"] = "0"
+# Off, as shipped: a value in the developer's shell or `.env` must not switch the docs pages on for the tests.
+os.environ["API_DOCS_ENABLED"] = "false"
 # Empty beats a token in the developer's shell or `.env`: no test may send a real one.
 os.environ["GITHUB_TOKEN"] = ""
 

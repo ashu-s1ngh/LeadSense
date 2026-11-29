@@ -4,6 +4,254 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-29, session 15, seventh pass: wrap-up of the session
+
+**Asked:** "Wrap up the chat."
+
+**Final check:** 789 tests pass (615 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`. Nothing runs: no routine on the account, no background task or monitor in this conversation, both agents idle, no test or server process, no mutation copy left. No promise is open.
+
+**What the session did** (it began with 770 tests, 107 done, 84 open; it ends with 789 tests, 113 done, 92 open):
+
+| Pass | Asked | Done |
+|---|---|---|
+| 1 | rules from `PREFERENCES.md`; setup; the agents | `.venv`, 770 pass; `backend` and `frontend` created with a read-only first look; seven items cut or found |
+| 2 | one task each from now on; S11e, Q65 | both done (tests only); S11i, Q69 new |
+| 3 | S17a, S11d | both done; S11j, S11k, Q70 new |
+| 4 | S17b, Q67; short replies | S17d cut off first; both done; Q71 new |
+| 5 | run the tests | 789 pass |
+| 6 | close background work, open promises | nothing to close, none open |
+
+**What changed for a user:** the API's docs pages and schema are closed unless `API_DOCS_ENABLED=true` is set before the start; a second press on Sync inside ten seconds says "Sync was started a moment ago. Try again shortly." instead of "Check that the backend is running".
+
+**Rules given or changed in the session**, all in `PREFERENCES.md`: two tasks per agent said again, then changed to one task per agent per round (section 6); small steps said three times (section 5); short replies said again (section 4).
+
+**Uncommitted, on top of `f14b3a7`** (10 paths, no new file; no commit was made, commits are the owner's): `app/core/config.py`, `app/main.py`, `frontend/index.html`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_security.py`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`, `PREFERENCES.md`. Scratch under `.venv/tmp/` (docs scripts `docs_s15_p1..p7.py`, mutation runners under `mut/`, the Node check `dash/run_s11d.js`) is not in Git and does not travel to another checkout.
+
+**Docs against the code:** the checklist's and the walkthrough's counts and commands agree with the run; every setting is named in the walkthrough. One known gap, written down and not closed in a wrap-up: `README.md` has no row for `API_DOCS_ENABLED` yet. That is S17c, the main session's, and nothing holds it.
+
+**New in the session, open:** S11f, S11g, S11h, S11i, S11j, S11k, S17c, S17d, Q68 (confirmed), Q69, Q70, Q71.
+
+**Next, for whoever goes on** (information, not a promise): backend S17d, then S11f, S11i, S11g, S11k, Q46, 1.4; frontend Q71, then S11h (after S11g), Q68, Q69, S11j, Q70, Q64, Q49, Q53; the main session S17c, the lookup for Q66, then S10g and the lookup for S10e. One item per agent per round; check each item's size before it goes out.
+
+**Waiting for the owner, as before:** S39 (D7), S7f (D8), S7c, S13 (D3), Q13, S12 (D2); and the commit of this session's 10 paths.
+
+---
+
+## 2026-11-29, session 15, sixth pass: background work and open promises checked, asked by the owner
+
+**Asked:** "Alright if there is any background task, automation, scheduled task, or whatever that might be there, then just close or delete it. Fulfill any kind of promises that you made that you did not do."
+
+**Background:** nothing to close or delete. The account has no routine; this conversation has no background task and no monitor; the two agents, `backend` and `frontend`, are idle and hold no task; no `pytest`, server or install process runs on the machine; no mutation copy is left under `.venv/tmp/mut/`.
+
+**Promises:** none open. Every round that was started is finished, checked and in the docs. The lists under "Next tasks (info)" are information, not promises (the owner's rule), and nothing of them was started: backend S17d, frontend Q71, the main session S17c.
+
+**State:** 789 tests pass (run in the fifth pass; no code changed since). The same 10 paths are uncommitted on `f14b3a7`: `app/core/config.py`, `app/main.py`, `frontend/index.html`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_security.py` and the four docs. No commit was made.
+
+---
+
+## 2026-11-29, session 15, fifth pass: the tests run once more, asked by the owner
+
+**Asked:** "Run the tests one final time."
+
+**Result:** 789 pass (615 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`. No file changed besides this entry; the same 10 paths are uncommitted on `f14b3a7` (six of code, tests and settings, four docs). Nothing runs in the background.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S17d; frontend Q71; the main session S17c.
+
+---
+
+## 2026-11-29, session 15, fourth pass: S17b (the API docs pages are closed as shipped) and Q67 (the page's script and style tags, as written)
+
+**Asked:** "Okay, S17B to backend and Q67 to frontend. Keep them small and your responses should be short too. If the task is too big then just break them into multiple small ones and add them to to-do."
+
+**Size, before the briefs:** S17b was the wiring, two changed rows, a test of the real app and a test that reads the app anew with the setting on. The last was cut off as S17d and written into the checklist first; the owner was told. Q67 stayed whole: one test. Short replies, said again, are noted in `PREFERENCES.md` (section 4).
+
+**S17b, backend agent.** `FastAPI(` takes `**docs_urls()`. As shipped, `/docs`, `/redoc`, `/openapi.json` and `/docs/oauth2-redirect` now answer the JSON 404. Two rows of the headers test changed from 200 to 404, openly; one new test.
+- The agent's own mutations found what the item's test could not see: the schema given back at another path passed everything, and so did a page given back alone. It proposed one line, ran it in a copy and did not add it, because it was outside the brief. I sent it back as a follow-up of the same item: the test now also compares the app's own three arguments with `DOCS_OFF`.
+
+**Q67, frontend agent.** One test and a reader, `BLOCK`: every `<script`, `<style` and closing tag of the whole page, as written. The page's own script says `<style>` twice in comments, so the list has six opening matches; the test holds that the two extra stand in comments. The page did not change.
+
+**Checked by the main session** (diffs read; `.venv/tmp/mut/run_s15d.py`, each mutation on a fresh copy, 789 tests):
+
+| Mutation | Result |
+|---|---|
+| the app built without the helper | fails the two rows and S17b's test |
+| the schema at another path | fails S17b's test |
+| the docs page given back by hand | fails S17b's test |
+| the schema given back at its own path | fails the row and S17b's test |
+| three `None` written by hand in `FastAPI(` | all pass: expected, S17d |
+| `<style id="more">` with an `@import` | fails Q67's test only |
+| `<script id="more">` with code | fails Q67's test only |
+| `<script type="module">` | fails Q67's test only |
+| `<script` with a line break before `>` | fails Q67's test only |
+| `<SCRIPT class="x">` in the body | fails (Q52d's test first) |
+| the script writes a tag made of pieces by `document.write` | all pass: survivor, new item Q71 |
+
+**New items:** S17d (before the round), Q71 (after it). S17c, the README row, waits for nothing now and is the main session's.
+
+**Changed:** `app/main.py`, `app/core/config.py` (a comment), `tests/test_security.py` (+1 test, two rows changed), `tests/test_dashboard.py` (+1 test), and the four docs. `README.md` unchanged (S17c). No commit.
+
+**What changed for a user:** the API's docs pages and its schema are closed unless `API_DOCS_ENABLED=true` is set before the start.
+
+**Tests:** 789 pass (615 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`.
+
+**Counts:** 113 done, 92 open (35 security, 1 harness, 11 bugs, 39 quality, 6 features).
+
+**Background:** nothing runs; both agents are idle; the mutation copies are deleted.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S17d; frontend Q71.
+
+---
+
+## 2026-11-29, session 15, third pass: S17a (the setting for the API docs pages, not yet wired) and S11d (the page says the cooldown's sentence)
+
+**Asked:** "All right, S17A to backend and S11D to frontend. Again keep them small. If the task gets a little too big then split them into multiple small ones and add them to to-do."
+
+**Size:** both items had been cut in the first pass (S17 into three, S11d into three) and carried their decisions, so nothing more was cut before the briefs; each brief said to stop and report if the item grew. The owner was told each agent's task first. The rule for small steps, said again, is noted in `PREFERENCES.md`.
+
+**S17a, backend agent.** `API_DOCS_ENABLED: bool = False` in `app/core/config.py`; `docs_urls()` in `app/main.py`, which gives the three arguments of `FastAPI(...)` and is on only when the setting is `True` itself; the pin in `tests/conftest.py`; three test functions, ten tests. `FastAPI(` is not changed: `/docs`, `/redoc`, `/openapi.json` and `/docs/oauth2-redirect` are still open, until S17b. The agent also ran S17b's step in a copy and reported exactly which two rows of an older test it breaks; that is written on S17b.
+
+**S11d, frontend agent.** Three places in the page's script: a list of the sentences a 429 may say (one), the throw that takes a 429's `detail`, and the `catch` that shows it only when the list holds it, whole. One new test, which reads the sentence from `app/api/leads.py`; Q37's count of body reads changed from two to three, openly. Before this, a second press on Sync inside ten seconds told the user that the backend was not running.
+- The agent ran the page's own sync function in Node against 22 stand-in answers. One came out against my decision: a `detail` that is a list holding only the sentence is shown, because `new Error(x)` makes a text of `x`. It built what was decided, reported the corner and left the choice to me. What is shown is still the page's own sentence as text, so nothing unsafe; the corner is a new small item (S11j), not a change to this one.
+
+**Checked by the main session** (diffs read; `.venv/tmp/mut/run_s15c.py`, each mutation on a fresh copy, 787 tests):
+
+| Mutation | Result |
+|---|---|
+| the docs on as shipped | fails the default's test |
+| any value that is not empty counts as on | fails the dict test |
+| `docs_url` left on when off | fails the dict test |
+| `redoc_url` left on when off | fails the dict test |
+| `openapi_url` left on when off | fails the dict test |
+| the helper off whatever the setting says | fails the dict test |
+| the tests pin the docs on | fails the default's test |
+| the pin taken out, clean shell | all pass: known, written on S17a |
+| whatever the answer says is shown | fails S11d's test |
+| the body of every failure is read | fails S11d's test |
+| the page's sentence differs by a letter | fails S11d's test |
+| the API's sentence differs by a letter | fails S11d's test |
+| a sentence that only begins like a known one is shown | fails S11d's test |
+| the 429's body read from a copy of the answer | fails S11d's test |
+| the toast takes markup | fails Q48a's test |
+| `Array.prototype.includes` redefined elsewhere in the script | all pass: survivor, new item Q70 |
+
+**One probe of my own:** can the page on port 5500 read the 429's body at all? A probe test in a copy: the cooldown's 429 to an allowed origin carries `Access-Control-Allow-Origin`. So S11d works across origins today, and no test holds it: new item S11k.
+
+**New items:** S11j (carry the detail unconverted), S11k (the 429 carries the CORS header), Q70 (the script redefines no built-in).
+
+**Changed:** `app/core/config.py`, `app/main.py`, `tests/conftest.py`, `tests/test_security.py` (+10 tests), `frontend/index.html`, `tests/test_dashboard.py` (+1 test, one changed), and the four docs. `README.md` is unchanged: the setting gets its row with S17c, once the app uses it. No commit.
+
+**What changed for a user:** a second press on Sync inside ten seconds now says "Sync was started a moment ago. Try again shortly." The docs pages are as open as before.
+
+**Tests:** 787 pass (614 security, 87 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`.
+
+**Counts:** 111 done, 92 open (35 security, 1 harness, 11 bugs, 39 quality, 6 features).
+
+**Background:** nothing runs; both agents are idle; the mutation copies are deleted.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S17b; frontend Q67.
+
+---
+
+## 2026-11-29, session 15, second pass: one item per agent again; S11e (the cooldown's edges) and Q65 (no address in a value of the markup)
+
+**Asked:** "All right, let's assign only one task each from now on: S11E to backend and Q65 to frontend."
+
+**The rule that changed:** each agent gets one item per round again. It was two since session 14, and the owner had said two once more in the message before this one. Written into `PREFERENCES.md` (section 6, in place, with the date and the way the number has changed) and into the checklist's standing rules, before the tasks went out. The owner was told each agent's task first.
+
+**S11e, backend agent.** Two test functions in `tests/test_security.py`, nothing in `app/`: a refused keyword starts no window and is still a 422 inside one; a sync whose fetch fails has started its window all the same.
+- My decision on the item named three cases for "each of the three failure branches". The agent ran the planned mutations and reported that one survived: a 500 and a raised error both end in the general branch, so the refused-token branch was reached by no case. It did not add the missing case on its own, because the decision said three, and it had already run the fourth in a copy. I sent it back as a follow-up of the same item: a 401 with a token set. Four cases now.
+- What stays known: that case reaches its branch only because the test sets a token; without the line the test still passes and holds nothing of its own. The line says why it is there.
+
+**Q65, frontend agent.** One test in `tests/test_dashboard.py`, the page untouched: the markup, read as text, holds no `url(`, no `image-set(` and no backslash, and the chart's `id` is in it, so an empty reading cannot pass.
+
+**Checked by the main session** (diffs read; `.venv/tmp/mut/run_s15b.py`, each mutation on a fresh copy, 776 tests):
+
+| Mutation | Result |
+|---|---|
+| the claim as a dependency of the route | fails S11e's first test |
+| the window given back in the rate-limit branch | fails S11e's second test, case 429 |
+| the window given back in the refused-token branch | fails its case, the fourth |
+| the window given back in the general branch | fails its cases |
+| the cooldown's 429 without `Retry-After` | fails S11c's test |
+| the claim skipped for the default keyword | fails S11c's test |
+| the token line taken out of the test, then the token branch gives the window back | all pass: known, written on S11e |
+| the window given back when the save fails | all pass: survivor, new item S11i |
+| a class of `<body>` with `url(` | fails Q65's test only |
+| a `fill` with `URL(` in capitals | fails Q65's test only |
+| `image-set(` in a class | fails Q65's test only |
+| `u\rl(` in a class | fails Q65's test only |
+| `MARKUP` read as empty | fails (an older test first; Q65's anchor too) |
+| the config script spells the word with an escape, and a class uses it | all pass: survivor, new item Q69 |
+| `url&#40;` in a class | all pass: Q68, confirmed now |
+
+**New items:** S11i (a sync whose save fails keeps its window; one test) and Q69 (no backslash in the config script; one line). Q68 is marked confirmed.
+
+**Changed:** `tests/test_security.py` (+5 tests), `tests/test_dashboard.py` (+1 test), and the four docs. Nothing in `app/`, `frontend/` or `README.md`. No commit.
+
+**Tests:** 776 pass (604 security, 86 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`.
+
+**Counts:** 109 done, 91 open (35 security, 1 harness, 11 bugs, 38 quality, 6 features).
+
+**Background:** nothing runs; both agents are idle; the mutation copies are deleted.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S17a; frontend S11d.
+
+---
+
+## 2026-11-29, session 15, first pass: setup in checkout `leadsense-v2-base`, the two agents and their first look, seven new items
+
+**Asked:** first "Okay we should have a preferences.md file so look that up and we are going to use those as the rules for this chat.", then "All right set up the environment and fire up those agents. Instead of one task each, we are going to assign them two tasks each. If a task gets a little too big, then just break them into multiple small ones and add them to to-do."
+
+**Preferences:** `PREFERENCES.md` read in full (88 lines, 11 sections); nothing in it was new, and no file was changed in that turn. The second message says two rules again that the file already holds since session 14: two items per agent per round, and the low bar for cutting an item. Both are noted in the file with today's date; nothing in it changed in meaning.
+
+**How "fire up those agents" was read:** create the two and give each a read-only first look at its next two items. The round itself, in which they change files, starts on the owner's word, as section 6 of the rules says; the owner was told this reading in the first reply of the turn.
+
+**Base:** commit `f14b3a7` ("Sync LeadSense updates from leadsense-v2-lab"), clean tree. `git diff --stat 4b5ab8e HEAD` shows exactly the 14 paths session 14 left uncommitted, and `app/services/limits.py`, new and untracked then, is in the commit: all of session 14 is in Git.
+
+**Setup:** `.venv` built inside the repo by the recipe of the walkthrough (Python 3.15.2). 770 tests pass (599 security, 85 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`.
+
+**Agents:** `backend` and `frontend` were started once, side by side and in the foreground while pip was installing, each with one read-only first task: read the rules, then check its next two open items against the code (backend S11e and S17; frontend Q65 and S11d). Neither changed a file or ran python or node; both are idle and are reused by name.
+
+**What the backend agent found:**
+- S11e: all four edges are true in the code; one of them, the two 429s, is already held by two tests, and the item's mutation for the second edge is already caught. The job's edge has a trap: a job that imported the cooldown by name keeps the old object when a test replaces the name, so a test written like S11c's would pass on the fault.
+- S17: `FastAPI(` has no docs arguments today; two rows of the headers test expect 200 for `/docs` and `/openapi.json` and must change with the wiring; a fourth path, `/docs/oauth2-redirect`, is open too and goes with `docs_url`. `openapi_url=None` alone switches all three off, so a test of answers cannot see the other two left on: the helper's test compares the whole dict. Three `None` written by hand in `FastAPI(` pass every 404 test; only a test that builds the app anew with the setting on (`runpy.run_path`, as the dashboard mount's test does) sees it. The setting's name by the file's own habit is `API_DOCS_ENABLED`.
+
+**What the frontend agent found:**
+- Q65: the markup has no `url(` at all; the chart's `url(#chart-fill)` is written by the script. So the test forbids every `url(`, and the item's exception for `url(#name)` is dropped.
+- S11d: the item's premise was false. "Sync returned 429" is console text; the page shows "Sync failed. Check that the backend is running." for every failure and never reads the answer's body. The smallest change is a list of known sentences, one changed line where the answer is judged and one where the toast is shown. The rate limit's sentence has no name in `app/`, so the page's test could not read it from there.
+- New, beside its items: a `<script>` or `<style>` tag that has an attribute is read by no test at all (Q67); a character reference in a value spells `url(` past a text test (Q68).
+
+**Checked by the main session, each as a mutation on a fresh copy (`.venv/tmp/mut/run_s15a.py`, 770 tests):**
+
+| Mutation | Result |
+|---|---|
+| the claim as a dependency of the route, before the keyword is judged | all pass: survivor (S11e) |
+| the window given back after a failed fetch | all pass: survivor (S11e) |
+| the claim made only after a fetch that worked | fails S11c's test |
+| the job claims from the route's cooldown | all pass: survivor (S11f) |
+| the two 429s say the same | fails the test of the fixed answers |
+| `<style id="more">` with an `@import` in the head | all pass: survivor (Q67) |
+| `<script id="more">` with a `sendBeacon` in the head | all pass: survivor (Q67) |
+| the same with `type="module"` | all pass: survivor (Q67) |
+
+**Cut, before anything goes out** (the owner's rule: a little too big is cut):
+- S11e keeps two edges and two tests; the job's edge is S11f.
+- S17 is S17a (setting, helper, pin, tests; wired to nothing), S17b (the app uses it; the two rows change) and S17c (the README row, the main session's).
+- S11d is the mechanism and the cooldown's sentence; S11g gives the rate limit's sentence a name (backend); S11h shows it on the page (frontend).
+- Q65 stays one item.
+
+**Decisions**, written on the items: the names, the shape of each test and its mutations are on S11e, S11f, S17a, S17b, Q65, S11d, S11g and S11h. The one with weight for security is S11d's: the page shows a text from an answer only when it is, to the letter, a sentence the page already holds, and as text, so nothing an answer says can reach the page as markup or as a new sentence.
+
+**Changed:** the four docs only (`TODO_CHECKLIST.md`, this journal, the walkthrough, `PREFERENCES.md`). Nothing in `app/`, `tests/`, `frontend/` or `README.md`. No commit.
+
+**Counts:** 107 done, 91 open (35 security, 1 harness, 11 bugs, 38 quality, 6 features); seven new, nothing done.
+
+**Background:** nothing runs. The pip install ended; the two agents are idle; no routine, no monitor; the mutation copy under `.venv/tmp/mut/` was removed by its runner.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11e, then S17a; frontend Q65, then S11d.
+
+---
+
 ## 2026-11-29, session 14, seventh pass: wrap-up of the session
 
 **Asked:** "Okay start wrapping up the chat. If you have started any background tasks, automations, or recurring tests, or whatever might have been running in the background, stop them and delete them. Also fulfill any kind of promises you made, like you will do something but you did not do. Fulfill any of them."

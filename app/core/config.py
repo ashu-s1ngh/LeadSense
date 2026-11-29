@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     # a hostile site can point a name of its own at this machine, and its page would then count as same-origin.
     # The default names what the default serves, uvicorn on 127.0.0.1; who binds `::1` adds `[::1]`.
     ALLOWED_HOSTS: Annotated[list[str], NoDecode] = ["127.0.0.1", "localhost"]
+    # The pages at `/docs` and `/redoc` and the schema they read, `/openapi.json`; off as shipped. The pages run scripts
+    # from a CDN on the API's own origin, and the schema describes every endpoint to whoever can reach the API.
+    # Read once, when the app is built (`docs_urls` in `app/main.py`): a changed value needs a new start.
+    API_DOCS_ENABLED: bool = False
 
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
 

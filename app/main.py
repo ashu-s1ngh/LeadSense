@@ -37,6 +37,18 @@ def build_scheduler() -> AsyncIOScheduler:
         )
     return scheduler
 
+def docs_urls() -> dict[str, str | None]:
+    """The three arguments of `FastAPI(...)` for the pages that describe the API and the schema they read.
+    All three are `None`, which is off, unless the setting is `True` itself: then they are FastAPI's own paths.
+    Any other value is off, a text such as "false" too, which would count as true if it were only asked whether
+    it is empty. All three are named: without the schema the pages are off as well, but none is left to that."""
+    on = settings.API_DOCS_ENABLED is True
+    return {
+        "docs_url": "/docs" if on else None,
+        "redoc_url": "/redoc" if on else None,
+        "openapi_url": "/openapi.json" if on else None,
+    }
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     scheduler = build_scheduler()
@@ -48,7 +60,8 @@ app = FastAPI(
     title="LeadSense API",
     description="Personal developer opportunity discovery & skill progression engine",
     version="0.1.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    **docs_urls(),
 )
 
 # Added first, so it is the innermost: the 500 it makes for an error nobody caught leaves through every layer below,
