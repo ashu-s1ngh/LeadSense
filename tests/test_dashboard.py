@@ -865,6 +865,34 @@ def test_every_other_piece_of_outside_text_is_the_whole_content_of_a_box_of_its_
     for piece, tag in alone.items():
         assert row.count(piece) == 1 and re.search(rf"<{tag} [^<>]*>{re.escape(piece)}</{tag}>", row), piece
     assert row.count("escapeHtml(") == 4, "a new piece of outside text is printed: decide whether it shares a line with the page's words"
+    # Q103: and the row prints in these twelve places and in no other: `<td>${lead.source}</td>` as a sixth box, its `escapeHtml` forgotten, passed every line above, which hold each
+    # piece where it stands and not that there is no other; what GitHub or a manual lead sends would then be markup in the page. Read: what stands behind each `${` up to the first `}`
+    # or backtick, so the tags' place, which holds a backtick text of its own, gives two entries. Of the names, `title` is made as Q39's test says and `url` as the test of the `href`
+    # says, which reads its beginning only. Not seen: what a name or a function of the list is made of where no test holds it (`const score = lead.score;`,
+    # `+ lead.source` behind `url`'s `escapeHtml(...)`; `escapeHtml` and `formatDate` themselves are Q104's and Q105's below), and what stands behind the tags' inner text up to its `}` (`|| lead.source`).
+    # The cost: an honest new column changes the list on purpose, and whoever changes it sees `escapeHtml` in its neighbours.
+    assert re.findall(r"\$\{([^`}]*)", row) == [
+        "enter ? ' row-enter' : ''", "escapeHtml(sourceBadge(lead))", "url", "title", "escapeHtml(shownAuthor(lead))", "formatDate(lead.created_at)",
+        "escapeHtml(lead.source || '—')", "stack.slice(0, 3).map((item) => ", "escapeHtml(item)", "scoreTone(score)", "score", "url",
+    ]
+    # Q104: and `escapeHtml` is these three lines, once: every piece of outside text of the page goes through it, and the lines above hold that it is called, not what it does. With
+    # the pattern as `/[&<>]/g` every test passed, and a lead's link, which stands inside `href="..."`, could close the attribute and open another. The script is never run here, so the
+    # function is held by its text, whole: a line before the `return` stops the test too. Not seen: the name given another meaning without the words `function escapeHtml(`
+    # (`escapeHtml = ...`, `var escapeHtml = ...`, a `const escapeHtml` inside the rows' callback, a second function written `escapeHtml (`) and a `const String` of the script's own;
+    # another function that the rows call instead is Q103's and the older tests', a built-in replaced under it is Q70's and Q70b's.
+    # The cost: an honest change to the function stops the test until the text here says so.
+    escape = re.search(r"\n        function escapeHtml\(value\) \{\n            (.*?)\n        \}\n", SCRIPT, re.S).group(1)
+    assert escape == """return String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));""" and SCRIPT.count("function escapeHtml(") == 1
+    # Q105: and `formatDate` is these four lines, once: `${formatDate(lead.created_at)}` is the one place of a row that prints a lead's field without `escapeHtml`, which is right as long
+    # as the function hands back `'Recently'` or a date it formatted itself, a month's short name and a day. `if (Number.isNaN(date.getTime())) return value;`, written to show what
+    # came for a date that cannot be read, passed every test and prints the field as markup. Not seen: the name given another meaning, as Q104's; `Date` and `Intl` replaced are Q70's
+    # and Q70b's; a date written raw into the page elsewhere is not this line's (a text joined behind the rows' `.join('')` is the rows' call's, Q100's).
+    # The cost: an honest change to the function, a year in the date, stops the test until the text here says so.
+    date = re.search(r"\n        function formatDate\(value\) \{\n            (.*?)\n        \}\n", SCRIPT, re.S).group(1)
+    assert date.split("\n            ") == [
+        "if (!value) return 'Recently';", "const date = new Date(value);", "if (Number.isNaN(date.getTime())) return 'Recently';",
+        "return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(date);",
+    ] and SCRIPT.count("function formatDate(") == 1
     # The two inline elements are boxes: the title by the page's own rule, a tag as an item of its flex row.
     assert re.search(r'<a [^<>]*class="one-line [^<>]*>\$\{title\}</a>', row) and "display: -webkit-box" in dict((selector, body) for _, selector, body in RULES)[".one-line"]
     assert '<div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span ' in row
@@ -1115,6 +1143,19 @@ def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_a
     # writer stops here, also one by `+=` (`document.body.innerHTML += ...`), which Q70b's line does not read. Not seen: the word in pieces (`x['inner' + 'HTML']`); `outerHTML` and the like are `ASKS`'s.
     # The cost: a comment or a text of the page that says the word stops the test; a fourth honest writer changes the count on purpose.
     assert PAGE.count("innerHTML") == 3
+    # Q100: and `setRows(` four times, the function's own line and its three calls: a new function that hands `setRows` a text made from an answer writes it into the table's body as
+    # markup and says the word above not at all. The three: the row of a failed load, a fixed text (its line is held by the tests of Q24, Q30, Q33 and Q36), and the two of `renderTable`,
+    # the rows, whose fields go through `escapeHtml` and `safeUrl` (S40c's, Q39's and Q43's tests, the two of the `href`), and the row for no match, a fixed text, which Q101 holds below.
+    # Not seen: what the call of the rows hands over (a `${lead.source}` without `escapeHtml` in a new box of the row); the name without this bracket (`.then(setRows)`,
+    # `const put = setRows;`, `setRows.call(`, `setRows (`); two calls made one and a new caller in the same change, which leaves four.
+    # The cost: a comment or a text of the page that says `setRows(` stops the test; an honest fifth caller changes the count on purpose.
+    assert PAGE.count("setRows(") == 4
+    # Q101: and the row for no match is one backtick text as it stands, with no `${` and no `+` in it: `No matching opportunities for ${$('search-input').value}` is a line written to be
+    # helpful, and it writes what was typed or pasted into the search field into the table's body as markup; no older test held the row. The text behind a name (`setRows(none)`) or from
+    # a call stops here too, what such a name holds is not read. Not seen: a second row for no match in a branch of its own, which is a fifth `setRows(` and Q100's.
+    # The cost: an honest change that brings a value into the row stops the test until the row is allowed on purpose, and the value must then go through `escapeHtml`.
+    none = re.search(r"if \(!visible\.length\) \{\n\s*setRows\((.*?)\);\n\s*\} else \{", SCRIPT, re.S).group(1)
+    assert re.fullmatch(r"`[^`+]*`", none) and "${" not in none
 
 
 # Q83: a ` //` inside a text of the scripts hides no code
