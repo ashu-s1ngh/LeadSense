@@ -2111,6 +2111,20 @@ def test_sync_inside_the_cooldown_is_refused_and_github_is_not_asked(client, fak
     assert client.post("/leads/sync").status_code == 200 and len(github.calls) == 2
 
 
+# S11k: the page shows the sentence it reads from this 429's body (S11d). Served from port 5500 it is another origin
+# than the API, and the browser hands it the body only if the answer carries `Access-Control-Allow-Origin` for it.
+# The route's refusal passes the CORS layer like any answer; one made by a layer outside it would not, and the page
+# would say that the backend is not running. `Retry-After` is not exposed to the page and need not be: the page does
+# not read it.
+def test_the_cooldowns_refusal_can_be_read_by_the_page_on_its_own_origin(client, fake_github, monkeypatch):
+    monkeypatch.setattr("app.api.leads.sync_cooldown", Cooldown(10, clock=lambda: 1_000))
+    github = fake_github()
+    let_through, refused = [client.post("/leads/sync", headers={"Origin": ALLOWED}) for _ in range(2)]
+    assert let_through.status_code == 200
+    assert (refused.status_code, refused.json(), refused.headers["access-control-allow-origin"]) == (429, TOO_SOON, ALLOWED)
+    assert len(github.calls) == 1
+
+
 def test_the_routes_own_cooldown_is_built_from_the_setting_and_counts_on_the_default_clock():
     assert (sync_cooldown.seconds, sync_cooldown.clock) == (settings.SYNC_COOLDOWN_SECONDS, time.monotonic)
 
@@ -2140,6 +2154,23 @@ def test_sync_whose_fetch_fails_has_started_its_window_all_the_same(client, fake
     github = fake_github(**github)
     failed, refused = client.post("/leads/sync"), client.post("/leads/sync")
     assert (failed.status_code, failed.json(), failed.headers.get("retry-after")) == (*answer, None)
+    assert (refused.status_code, refused.json(), refused.headers["retry-after"]) == (429, TOO_SOON, "10")
+    assert len(github.calls) == 1
+
+
+# S11i: nor does a save that fails give the window back. GitHub has been asked by then, so a loop of presses against
+# a failing database would ask it every time. The route's save is replaced by one that raises; the test client hands
+# the error on.
+def test_sync_whose_save_fails_has_started_its_window_all_the_same(client, fake_github, monkeypatch):
+    async def failing_save(db, leads):
+        raise RuntimeError("the database is down")
+
+    monkeypatch.setattr("app.api.leads.sync_cooldown", Cooldown(10, clock=lambda: 1_000))
+    monkeypatch.setattr("app.api.leads.save_new_leads", failing_save)
+    github = fake_github()
+    with pytest.raises(RuntimeError, match="the database is down"):
+        client.post("/leads/sync")
+    refused = client.post("/leads/sync")
     assert (refused.status_code, refused.json(), refused.headers["retry-after"]) == (429, TOO_SOON, "10")
     assert len(github.calls) == 1
 
@@ -2271,6 +2302,30 @@ def test_every_file_under_app_is_a_py_file():
 def test_repo_root_holds_these_four_folders_and_no_other():
     folders = [path.name for path in ROOT.iterdir() if path.is_dir() and not path.name.startswith(".")]
     assert sorted(folders) == ["alembic", "app", "frontend", "tests"]
+
+
+# S11s: S11q leaves the `__pycache__` folders out of what it reads, and Python takes such a folder for a package: a
+# compiled `app/__pycache__/window.pyc` with no source beside it is what `from app.__pycache__.window import window`
+# imports. That line names `app`, which is on S11o's list, and its code stands in no `.py` file, so S11n does not
+# read it. Git ignores the folder, so the file does not come in through the repository; the line can. So no import
+# in a `.py` file under `app/`, wherever it stands, has `__pycache__` as a part of its module's name or as a name it
+# imports. S11y: the parts are compared in small letters, as Python itself compares them when `PYTHONCASEOK` is set:
+# `from app.__PYCACHE__.window import window` imports the file then. What it costs: nothing today, the word stands
+# nowhere under `app/`, in any capitals. What it cannot see: the folder reached with no import that names it
+# (`__import__("app.__pycache__.window")`), and a compiled file in it that Python runs in place of a source that
+# stands beside the folder.
+def test_no_import_under_app_goes_through_a_pycache_folder():
+    imports = [
+        node for path in sorted((ROOT / "app").rglob("*.py"))
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+    ]
+    through = [
+        ast.unparse(node) for node in imports
+        for name in [getattr(node, "module", None) or "", *(alias.name for alias in node.names)]
+        if "__pycache__" in name.lower().split(".")
+    ]
+    assert through == []
 
 
 # S11t: S11n, S11o and S11q read the files under `app/`. One line in `app/__init__.py`, `__path__.append("outside")`,

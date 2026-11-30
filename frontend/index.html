@@ -296,7 +296,7 @@
         const LOAD_LIMIT_MS = 10000; // the leads come from a local database read
         const SYNC_LIMIT_MS = 20000; // the server allows GitHub 10 s, and the page should hear the server's own answer rather than give up first
         // S11d: what a sync answered with 429 may say on the page, each sentence to the letter as the API says it. Nothing else an answer says is ever shown.
-        const SYNC_REFUSALS = ['Sync was started a moment ago. Try again shortly.'];
+        const SYNC_REFUSALS = ['Sync was started a moment ago. Try again shortly.', 'GitHub rate limit reached. Try again later.'];
         // S9b: one load reads the leads in pages.
         const PAGE_SIZE = 500; // the most the API gives in one answer
         const MAX_PAGES = 20; // then the load stops with what it has, and the line under the table says so in these words

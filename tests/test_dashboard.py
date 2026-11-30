@@ -58,8 +58,9 @@ Q59: every tag with a `target`, in the markup or written by the script, opens a 
 Q61: the page's own stylesheet, read with its comments, names no way to load by address (`url(`, `image-set(`, `@import`, `@font-face`) and
      holds no backslash, which could spell one of them unseen.
 Q65: the page's markup, read as text, holds no `url(`, no `image-set(` and no backslash, so no value of it (a class, a `fill`) loads by address.
-S11d: a sync answered with 429 shows the answer's sentence only when it is, to the letter, the cooldown's as the API says it; anything else an
-      answer says gets the page's own sentence, and the 429's body is read inside the sync's time limit (behaviour was checked in Node).
+S11d: a sync answered with 429 shows the answer's sentence only when it is, to the letter, the cooldown's or (S11h) the rate limit's as the API
+      says it; anything else an answer says gets the page's own sentence, and the 429's body is read inside the sync's time limit (behaviour
+      was checked in Node).
 Q67: the page's `<script>` and `<style>` tags are the four of today as written, with their four closing tags: none has an attribute, a space
      or a capital, which every other reader here would pass by.
 Q78: the page's scripts reach an element by a selector only for the sync button's label, and name no `.head`, no list of elements and no copy
@@ -69,6 +70,10 @@ Q81: the scripts' code does not say the word `head` in any capitals, so the head
 Q83: where the tests cut a comment off a line of the scripts, no text is open: a ` //` inside a text hides no code behind it from them.
 Q85: no backtick text of the scripts runs over a line's end, where a cut could begin inside it with nothing before it on its line.
 Q89: no line of the scripts ends in a backslash, behind which a `'` or `"` text would go on over the line's end in the same way.
+Q86: the scripts hold no `/* ... */` comment, in which a ` //` would begin a cut and a quote sign would open a text for the tests only.
+Q87: no pattern of the scripts holds the ` //` that begins a cut: outside its texts, a line that is cut has no `/` before the cut.
+Q91: no backtick stands before a cut on a line of the scripts: a backtick text can hold code in `${ }`, which the tests read as text.
+Q88: the page holds no U+2028 and no U+2029, at which a line ends for a browser's script and not for the tests' cut of a comment.
 """
 import re
 from pathlib import Path
@@ -1072,8 +1077,8 @@ def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_a
 # before the cut is read: its complete texts taken out, no quote sign is left, which means that no text was open where the cut began. Counting
 # the signs would not do: in `const u = "'" + ' //'; ...` each stands an even number of times before the cut. For cut lines only: held on every
 # line, the rule would stop `escapeHtml`'s pattern `/[&<>'"]/g`, whose quote signs stand outside a text. The cost: such a pattern on a line with a comment stops the test.
-# A backtick text that runs over a line's end is Q85's, the test's last line. Not seen: a ` //` in a pattern (`/[ //]/`) or in a `/* ... */`
-# comment, and code behind a comment after a line separator (U+2028), where a line ends for a browser and not for `COMMENT`.
+# A ` //` in a pattern (`/[ //]/`) is Q87's, a backtick text that runs over a line's end is Q85's, a `/* ... */` comment is Q86's, and code
+# behind a comment after a line separator, where a line ends for a browser and not for `COMMENT`, is Q88's: all further down in the test.
 TEXT = re.compile(r"""'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\\n]|\\.)*`""")  # a complete text on one line, in each of the three quote signs
 
 
@@ -1081,6 +1086,14 @@ def test_no_comment_cut_from_a_line_of_the_scripts_begins_inside_a_text():
     # Each cut of `COMMENT`, found as `CODE` finds it, with its line up to the `//`. Some of today's have code before the cut, none of them a text.
     befores = [code[code.rfind("\n", 0, cut.end(1)) + 1:cut.end(1)] for code in INLINE for cut in COMMENT.finditer(code)]
     assert any(before.strip() for before in befores) and [before for before in befores if re.search(r"""['"`]""", TEXT.sub("", before))] == []
+    # Q87: nor is a pattern open there: in `const p = /[ //]/; const { head } = document;` the cut begins inside the pattern, with no quote sign before it, and takes the code behind
+    # it. A pattern is written on one line and begins with a `/`, so before each cut, the complete texts taken out, no `/` is left. The cost: a pattern or a division on a line with
+    # a comment stops the test, and so does a second `//` on such a line (`x//y // ...`); the comment then goes on a line of its own. A `/` that goes out with a "text" is Q91's.
+    assert [before for before in befores if "/" in TEXT.sub("", before)] == []
+    # Q91: nor does a backtick stand before a cut, the line read as it is written: a backtick text can hold code in `${ }`, and `TEXT` takes it for plain text up to the next backtick.
+    # In ``const t = `${ "`" + /"[ //]/.source }`; const { head } = document;`` it takes out `` `${ "` `` and `" + /"`, so neither a quote sign nor a `/` is left before the cut, which
+    # begins in a pattern. The cost: a backtick text on a line with a comment stops the test; the comment then goes on a line of its own.
+    assert [before for before in befores if "`" in before] == []
     # Q85: nor does a backtick text run over a line's end: after ``const t = `abc`` the line `` // x`; const { head } = document;`` is cut from its first sign, so nothing stands
     # before the cut. On every line of `CODE`, the complete texts taken out, no backtick is left; a line that puts a value in with `${` holds too. The cost: every backtick text is
     # written on one line, and no pattern holds a backtick. A `'` or `"` text that goes on behind a backslash at the line's end is Q89's, the next line.
@@ -1088,6 +1101,14 @@ def test_no_comment_cut_from_a_line_of_the_scripts_begins_inside_a_text():
     # Q89: nor does a `'` or `"` text: it goes on over a line's end only behind a backslash, as in `const t = 'abc\` before the line ` //'; const { head } = document;`. So no line
     # ends in one, spaces at the end left out. Read with the comments, which a cut could hide it in: the cost is that no line of the scripts, a comment's too, ends in a backslash.
     assert [line for code in INLINE for line in code.split("\n") if line.rstrip().endswith("\\")] == []
+    # Q86: nor do the scripts hold a `/* ... */` comment, which `COMMENT` and `TEXT` do not know. In `/* //*/ const { head } = document;` the cut begins inside it, with no quote sign
+    # before it, and takes the code behind the `*/`; and a quote sign inside one opens a text for `TEXT` only: after ``/* ' */ y = `abc'`` the backtick text runs over the line's end
+    # unseen. Read with the comments. The cost: the page's scripts are commented with `//` only, and no text, pattern or `//` comment of theirs holds `/*` either.
+    assert [code.count("/*") for code in INLINE] == [0, 0]
+    # Q88: nor does the page hold a line separator that only a browser sees: for its script a line also ends at U+2028 and at U+2029, for `COMMENT` at a line feed only, so code
+    # written behind a `//` comment and one of the two signs would run and be part of the comment for `CODE`. Held on the whole page. A carriage return needs no line here: `read_text`
+    # hands it on as a line feed, so the comment ends for `COMMENT` where it does for a browser. The cost: none today; a text of the page that needs one of the signs writes it as an escape.
+    assert [PAGE.count(sign) for sign in "\u2028\u2029"] == [0, 0]
 
 
 # Q52b: what the page's markup asks for by address
@@ -1246,14 +1267,17 @@ def test_no_value_of_the_markup_names_an_address_in_the_stylesheets_way():
     assert 'id="pipeline-chart"' in MARKUP and re.findall(r"(?i)url\(|image-set\(|\\", MARKUP) == []
 
 
-# S11d: a sync refused inside the cooldown says so
-# Not held here: the rate limit's sentence (S11h), the same sentence twice in the toast (Q31). That the toast takes text and never markup is Q48a's.
+# S11d: a sync refused inside the cooldown says so; S11h: and one refused by GitHub's rate limit
+# Not held here: the same sentence twice in the toast (Q31), and that the route answers with the named sentences (the security tests). That the
+# toast takes text and never markup is Q48a's.
 def test_a_429_shows_its_sentence_only_when_it_is_to_the_letter_one_the_page_holds():
-    from app.api.leads import SYNC_TOO_SOON  # the cooldown's sentence as the API says it: the page's copy cannot drift away from it unseen
+    from app.api.leads import SYNC_RATE_LIMITED, SYNC_TOO_SOON  # the cooldown's sentence and the rate limit's as the API says them: the page's copies cannot drift away unseen
 
-    # The list is that one sentence, which needs no escaping inside the script's quotes; it is set once and read once, by the catch.
-    assert re.fullmatch(r"[\w .]+", SYNC_TOO_SOON) and re.findall(r"\n\s*const SYNC_REFUSALS = (.*?);", SCRIPT) == [f"['{SYNC_TOO_SOON}']"]
-    assert len(re.findall(r"\bSYNC_REFUSALS\b", SCRIPT)) == 2 and SCRIPT.count(SYNC_TOO_SOON) == 1
+    # The list is those two sentences in that order (S11h: the rate limit's joined, which got the backend-is-down sentence before), each of the kind that needs no escaping
+    # inside the script's quotes and each once in the script; the list is set once and read once, by the catch.
+    refusals = [SYNC_TOO_SOON, SYNC_RATE_LIMITED]
+    assert all(re.fullmatch(r"[\w .]+", sentence) for sentence in refusals) and re.findall(r"\n\s*const SYNC_REFUSALS = (.*?);", SCRIPT) == ["['" + "', '".join(refusals) + "']"]
+    assert len(re.findall(r"\bSYNC_REFUSALS\b", SCRIPT)) == 2 and [SCRIPT.count(sentence) for sentence in refusals] == [1, 1]
     sync = SCRIPT[SCRIPT.index("async function forceSync("):SCRIPT.index("$('search-input').addEventListener")]
     # Only a 429's body is read, in the statement that throws (Q37 holds that it stands inside the time limit): a body that is not JSON or that
     # stalls throws by itself, and every other status keeps the text of before, which only the console gets.

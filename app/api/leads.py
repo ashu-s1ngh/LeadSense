@@ -20,6 +20,7 @@ router = APIRouter(prefix="/leads", tags=["Leads"])
 # up the GitHub quota. The scheduled job is not held back by it: it calls the service, not the route.
 sync_cooldown = Cooldown(settings.SYNC_COOLDOWN_SECONDS)
 SYNC_TOO_SOON = "Sync was started a moment ago. Try again shortly."
+SYNC_RATE_LIMITED = "GitHub rate limit reached. Try again later."  # the other 429: GitHub's limit, not the window
 
 # One answer of the lead list holds a page, not the table: the table grows with every sync, the answer must not.
 DEFAULT_LIMIT = 100
@@ -67,7 +68,7 @@ async def sync_github_leads(keyword: str = Query("fastapi", pattern=KEYWORD_PATT
         fetched_leads = await github_provider.fetch_leads(keyword)
     except RateLimitError:
         logger.warning("GitHub sync refused: rate limit reached")
-        raise HTTPException(status_code=429, detail="GitHub rate limit reached. Try again later.")
+        raise HTTPException(status_code=429, detail=SYNC_RATE_LIMITED)
     except TokenRefusedError as error:
         # The log names the setting; the client gets the same answer as for any failure, not that a token exists.
         logger.error("GitHub sync failed: %s", error)
