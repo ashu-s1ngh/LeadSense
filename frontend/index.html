@@ -641,7 +641,7 @@
             try {
                 const added = await withTimeLimit(SYNC_LIMIT_MS, async (signal) => {
                     const response = await fetch(`${API_BASE}/leads/sync?keyword=fastapi`, { method: 'POST', headers: { Accept: 'application/json' }, signal });
-                    if (!response.ok) throw new Error(response.status === 429 ? (await response.json()).detail : `Sync returned ${response.status}`);
+                    if (!response.ok) throw new Error(`Sync returned ${response.status}`, { cause: response.status === 429 ? (await response.json()).detail : null });
                     return response.json();
                 });
                 // Q38: used only once it is known to be a list, the same rule as for the leads (Q34). Anything else did not come from this API, so the sync counts as failed: nothing is fetched again and nothing is claimed.
@@ -649,7 +649,7 @@
                 await loadLeads(false);
                 showToast(`${added.length} new opportunit${added.length === 1 ? 'y' : 'ies'} added.`);
                 worked = true;
-            } catch (error) { console.error('Sync error:', error); showToast(SYNC_REFUSALS.includes(error.message) ? error.message : 'Sync failed. Check that the backend is running.'); }
+            } catch (error) { console.error('Sync error:', error); showToast(SYNC_REFUSALS.includes(error.cause) ? error.cause : 'Sync failed. Check that the backend is running.'); }
             finally {
                 button.classList.remove('loading'); button.disabled = false; button.querySelector('span').textContent = 'Force sync now';
                 if (worked) showSynced(button);

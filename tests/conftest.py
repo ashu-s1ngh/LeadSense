@@ -1,7 +1,6 @@
 import asyncio
 import json
 import os
-import socket
 import tempfile
 from pathlib import Path
 
@@ -39,73 +38,13 @@ from app.db.base import Base
 from app.core.config import settings
 from app.db.session import SESSION_OPTIONS, engine_options, get_db
 from app.main import app
-
-LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+from tests.network_guard import block_network
 
 
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
-    """Fail loudly if a test reaches for the network. Loopback stays open: asyncio needs it on Windows."""
-    real_connect = socket.socket.connect
-    real_connect_ex = socket.socket.connect_ex
-    real_sendto = socket.socket.sendto
-    real_sendmsg = socket.socket.sendmsg
-    real_getaddrinfo = socket.getaddrinfo
-    real_gethostbyname = socket.gethostbyname
-    real_gethostbyname_ex = socket.gethostbyname_ex
-    real_getnameinfo = socket.getnameinfo
-
-    def connect(self, address):
-        if isinstance(address, tuple) and address[0] not in LOOPBACK:
-            raise RuntimeError(f"network access is blocked in tests: {address!r}")
-        return real_connect(self, address)
-
-    def connect_ex(self, address):
-        if isinstance(address, tuple) and address[0] not in LOOPBACK:
-            raise RuntimeError(f"network access is blocked in tests: {address!r}")
-        return real_connect_ex(self, address)
-
-    def sendto(self, data, *args):  # `sendto(data, address)` or `sendto(data, flags, address)`: the address is the last
-        address = args[-1] if args else None
-        if isinstance(address, tuple) and address[0] not in LOOPBACK:
-            raise RuntimeError(f"network access is blocked in tests: {address!r}")
-        return real_sendto(self, data, *args)
-
-    def sendmsg(self, buffers, *args):  # `sendmsg(buffers[, ancdata[, flags[, address]]])`: no address on a connected socket
-        address = args[2] if len(args) == 3 else None
-        if isinstance(address, tuple) and address[0] not in LOOPBACK:
-            raise RuntimeError(f"network access is blocked in tests: {address!r}")
-        return real_sendmsg(self, buffers, *args)
-
-    def getaddrinfo(host, *args, **kwargs):
-        if host not in LOOPBACK and host is not None:
-            raise RuntimeError(f"DNS lookup is blocked in tests: {host!r}")
-        return real_getaddrinfo(host, *args, **kwargs)
-
-    def gethostbyname(host):
-        if host not in LOOPBACK and host is not None:
-            raise RuntimeError(f"DNS lookup is blocked in tests: {host!r}")
-        return real_gethostbyname(host)
-
-    def gethostbyname_ex(host):
-        if host not in LOOPBACK and host is not None:
-            raise RuntimeError(f"DNS lookup is blocked in tests: {host!r}")
-        return real_gethostbyname_ex(host)
-
-    def getnameinfo(sockaddr, flags):  # the name of an address: the host is the first of `sockaddr`
-        host = sockaddr[0]
-        if host not in LOOPBACK and host is not None:
-            raise RuntimeError(f"DNS lookup is blocked in tests: {host!r}")
-        return real_getnameinfo(sockaddr, flags)
-
-    monkeypatch.setattr(socket.socket, "connect", connect)
-    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
-    monkeypatch.setattr(socket.socket, "sendto", sendto)
-    monkeypatch.setattr(socket.socket, "sendmsg", sendmsg)
-    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
-    monkeypatch.setattr(socket, "gethostbyname", gethostbyname)
-    monkeypatch.setattr(socket, "gethostbyname_ex", gethostbyname_ex)
-    monkeypatch.setattr(socket, "getnameinfo", getnameinfo)
+    """Fail loudly if a test reaches for the network: every patch is taken back after the test."""
+    block_network(monkeypatch.setattr)
 
 
 @pytest.fixture

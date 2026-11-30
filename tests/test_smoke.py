@@ -3,6 +3,7 @@ import socket
 import tempfile
 from pathlib import Path
 
+import anyio
 import pytest
 
 from app.core.config import settings
@@ -79,12 +80,30 @@ def test_network_is_blocked():
     with pytest.raises(RuntimeError, match="blocked"):
         socket.getaddrinfo("api.github.com", 443)
     # A host in numbers, never a name, and `getnameinfo` always with both flags: without the guard the real call hands
-    # the text back and asks no name server.
-    for lookup in (socket.gethostbyname, socket.gethostbyname_ex):
+    # the text back and asks no name server. Not so for `gethostbyaddr`: its real call would ask one, so it is only
+    # ever called here behind the guard.
+    for lookup in (socket.gethostbyname, socket.gethostbyname_ex, socket.gethostbyaddr):
         with pytest.raises(RuntimeError, match="blocked"):
             lookup("192.0.2.1")
     with pytest.raises(RuntimeError, match="blocked"):
         socket.getnameinfo(("192.0.2.1", 80), socket.NI_NUMERICHOST | socket.NI_NUMERICSERV)
+
+
+async def running_loop_type():
+    return type(asyncio.get_running_loop())
+
+
+# 1.4d: the guard replaces names of the `socket` module, which a loop with sockets of its own (uvloop) never asks:
+# it would go past the guard without a sign. `asyncio.run`'s loop here; the test client's is the next test's.
+def test_the_loop_asyncio_run_gives_the_tests_is_asyncios_own():
+    assert asyncio.run(running_loop_type()).__module__.startswith("asyncio.")
+
+
+# 1.4j: the test client opens its own loop for each request, through anyio, with its `async_backend`'s backend and
+# options: `use_uvloop` among them brings uvloop's loop with no policy set. The call below is the client's own.
+def test_the_loop_the_test_client_opens_is_asyncios_own(client):
+    with anyio.from_thread.start_blocking_portal(**client.async_backend) as portal:
+        assert portal.call(running_loop_type).__module__.startswith("asyncio.")
 
 
 def test_temp_files_stay_inside_the_repo(tmp_path):

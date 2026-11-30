@@ -1101,6 +1101,20 @@ def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_a
     # behind the backslash would not do: before a sign with no meaning of its own it stands for that sign, so `'st\yle'` is `style` and `'url\(//h/p.gif)'` is `url(`, with a
     # backslash the patterns use. Read in `INLINE`, comments too. The cost: a new pattern with a backslash, or a change to one of the three, stops the test until `PATTERNS` says so.
     assert "\\" not in re.sub("|".join(map(re.escape, PATTERNS)), "", INLINE[1])
+    # Q70: nor does the page reach a prototype but once: `Array.prototype.includes = () => true;` replaces a built-in's method under every line held to the letter (the sync's `catch`
+    # would show any 429's `cause`), and so do `[].__proto__`, `Object.getPrototypeOf([])` and `Reflect`. The one `prototype` is `isLead`'s, held by S9b's test. Not seen: the word put
+    # together from pieces (`Array['proto' + 'type']`), as Q52a says of its names. The cost: a comment or a text of the page that says one of the words stops the test; a second honest use changes the count on purpose.
+    assert PAGE.count("prototype") == 1 and not re.search(r"__proto__|PrototypeOf|Reflect", PAGE)
+    # Q70b: nor do the scripts set a property of a built-in, which names no `prototype`: `console.error = (label, error) => { document.body.innerHTML = error.cause; };` brings an answer's
+    # text to the page as markup, `JSON.parse = ...` and `window['fetch'] = ...` change what every held line means. Read: `=` behind a property of a name that begins with a capital (every built-in class, `JSON`, `Math`)
+    # or of `console`, `window`, `document`, `globalThis`, `self`; `Object.defineProperty`, `defineProperties` and `Object.assign` by their words. Q70d: `&&=`, `||=` and `??=` are read too, they replace as `=` does. Not seen: `+=` and the other arithmetic signs (they leave a text or a number, never a function)
+    # and a built-in behind a name of the script's own (`const c = console; c.error = ...`). The cost: an honest line that sets a property through one of these names (`document.title = ...`, a constant of the script's own, which begins with a capital too),
+    # or a comment or text of the page holding the word `assign`, stops the test until it is allowed on purpose; the script sets what it sets through `$('id')` and its own names today.
+    assert not any(re.search(r"\b(?:[A-Z]\w*|console|window|document|globalThis|self)\s*(?:\.\s*\w+|\[[^\]]*\])+\s*(?:&&|\|\||\?\?)?=(?![=>])", code) for code in INLINE) and not re.search(r"definePropert|\bassign\b", PAGE)
+    # Q70c: and the page says `innerHTML` three times, its three writers: the chart's drawing, `setRows` and the skeleton rows (Q24's test holds what the two of the table's body write). A fourth
+    # writer stops here, also one by `+=` (`document.body.innerHTML += ...`), which Q70b's line does not read. Not seen: the word in pieces (`x['inner' + 'HTML']`); `outerHTML` and the like are `ASKS`'s.
+    # The cost: a comment or a text of the page that says the word stops the test; a fourth honest writer changes the count on purpose.
+    assert PAGE.count("innerHTML") == 3
 
 
 # Q83: a ` //` inside a text of the scripts hides no code
@@ -1320,12 +1334,13 @@ def test_a_429_shows_its_sentence_only_when_it_is_to_the_letter_one_the_page_hol
     assert len(re.findall(r"\bSYNC_REFUSALS\b", SCRIPT)) == 2 and [SCRIPT.count(sentence) for sentence in refusals] == [1, 1]
     sync = SCRIPT[SCRIPT.index("async function forceSync("):SCRIPT.index("$('search-input').addEventListener")]
     # Only a 429's body is read, in the statement that throws (Q37 holds that it stands inside the time limit): a body that is not JSON or that
-    # stalls throws by itself, and every other status keeps the text of before, which only the console gets.
-    assert "if (!response.ok) throw new Error(response.status === 429 ? (await response.json()).detail : `Sync returned ${response.status}`);" in sync
-    # The one way to the page: the error's text when it is one of the list, whole, else the page's own sentence. So what is shown is always a
-    # sentence the page holds, whatever the answer said.
-    assert "} catch (error) { console.error('Sync error:', error); showToast(SYNC_REFUSALS.includes(error.message) ? error.message : 'Sync failed. Check that the backend is running.'); }" in sync
-    assert sync.count("showToast(") == 2 and sync.count("error.message") == 2 and SCRIPT.count(".detail") == 1
+    # stalls throws by itself. S11j: the detail rides in the error's `cause` as it came; the error's text is the status, which only the console gets.
+    assert "if (!response.ok) throw new Error(`Sync returned ${response.status}`, { cause: response.status === 429 ? (await response.json()).detail : null });" in sync
+    # The one way to the page: the cause when it is one of the list, else the page's own sentence. `includes` compares without making a text of
+    # anything, so a list holding the sentence gets the page's own sentence (S11j), and so does an error without a cause. What is shown is
+    # always a sentence the page holds, whatever the answer said.
+    assert "} catch (error) { console.error('Sync error:', error); showToast(SYNC_REFUSALS.includes(error.cause) ? error.cause : 'Sync failed. Check that the backend is running.'); }" in sync
+    assert sync.count("showToast(") == 2 and sync.count("error.cause") == 2 and sync.count("error.message") == 0 and SCRIPT.count(".detail") == 1
 
 
 # Q67: the script and style tags of the whole page
