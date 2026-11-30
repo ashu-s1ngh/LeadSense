@@ -9,7 +9,6 @@ from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.uncaught_errors import UncaughtErrorMiddleware
 from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from app.api import leads
 from app.services.automation import auto_sync_github_gigs
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles

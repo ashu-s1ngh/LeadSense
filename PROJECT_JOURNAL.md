@@ -4,6 +4,249 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-30, session 22, eighth pass: wrap-up of the session
+
+**Asked:** "start wrapping up the chat. If we scheduled any automation or something, then just delete them. If any promises are left undone, then fulfill them."
+
+**Automations:** none to delete. No routine was created in this conversation, and its list of routines, read now, is empty. Only this conversation was looked at, by the folder rule.
+
+**Promises:** none open. Each reply of the session said what was being done in that turn (the setup; the size check and the sending of the two tasks of each round; twice, that an item had been cut and only its first part sent), and each of those was done and is in the docs. The "next" at the end of the replies and of the entries below names what comes next and is not a promise (the owner's rule); nothing of it was started.
+
+**Background, checked one by one, this conversation only:**
+- Background tasks and monitors: none (the one of the session, the install of the first pass, ended before the tests were run).
+- Agents: the two, `backend` and `frontend`, both finished with their last task and idle.
+- Processes that name this folder: one, the Ink app that runs this conversation. No pytest, no server.
+- Leftovers: no mutation copy and no scratch file under `.venv/tmp/` (pytest's own two folders only), no `__pycache__` outside `.venv`, no stash, no new file or folder at the root.
+
+**Final check:** 810 tests pass (633 security, 91 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`.
+
+**Docs against the code:** the checklist's counts were counted again from the file and agree (173 done, 88 open: 30 security, 3 harness, 11 bugs, 38 quality, 6 features); the twelve items of the session are ticked, and the four open new ones (1.4d, 1.4e, 1.4h, Q99) stand; `app/main.py` imports `leads` once; the checklist's command line and the walkthrough's section 8 say 810, as the run does; the walkthrough's file map and the `no_network` line of section 7 name the eight calls the guard stops and the one it does not yet (`gethostbyaddr`); its section 6 holds the session's five lessons; `PREFERENCES.md` has only its "Last updated" line changed, from the first pass.
+
+**What the session did** (it began with 809 tests, 161 done, 88 open; it ends with 810 tests, 173 done, 88 open; 12 items done, 12 new, of which 8 were done in the session; by the count of items the project stood at 65% (161 of 249) and stands at 66% (173 of 261)):
+
+| Pass | Asked | Done |
+|---|---|---|
+| 1 | follow `PREFERENCES.md` as a habit; setup | `.venv`, 809 pass; all of session 21 found in Git at `b4bfe4f` |
+| 2 | Q46b, Q68 | the two agents created; both done; 810 tests |
+| 3 | 1.4, Q69 | each cut before the round (1.4b to 1.4e, Q69b new); 1.4a and Q69a done; Q96, Q97 new |
+| 4 | 1.4b, Q69b | both done, each after a decision (a closed socket; the three patterns held as written) |
+| 5 | Q96, 1.4c | both done; 1.4f, 1.4g new |
+| 6 | 1.4f, Q97 | both done, Q97 after a decision (the settings call nothing); Q98 new |
+| 7 | 1.4g, Q98 | 1.4g cut in two (1.4h new); 1.4g and Q98 done; Q99 new, held for a decision |
+| 8 | wrap-up | this entry |
+
+**What changed for a user:** nothing to see. `app/main.py` imports `leads` once instead of twice; no file under `frontend/` changed.
+
+**What changed for whoever works on the code, each until the test is changed on purpose:** the tests' network guard stops eight calls instead of two (`connect`, `connect_ex`, `sendto`, `sendmsg`, `getaddrinfo`, `gethostbyname`, `gethostbyname_ex`, `getnameinfo`); the markup holds no `&` beyond the two in the fonts' address (Q68); Tailwind's settings script holds no backslash, no `(`, no backtick and one `=` (Q69a, Q97, Q98); the page's own script holds no backslash outside its three patterns, which are listed in `PATTERNS` (Q69b); `url(` is read in the scripts wherever no letter stands before it (Q96).
+
+**Decisions of the main session:** the line of Q68 (a list of the markup's `&` as spelled); a UDP socket for `connect_ex` and a closed one for the two sends, so that the guard's test can send nothing with the guard off; the three patterns held as written instead of a list of forbidden escapes (Q69b); the settings script as data that calls nothing (Q97); and that Q99 is not sent as a fourth line of the same kind, but waits for a decision.
+
+**Rules given or changed in the session:** none. `PREFERENCES.md` was read in the first pass; only its "Last updated" line changed. One item per agent per round throughout, each named by the owner; three named items (1.4, Q69, 1.4g) were cut before their round and only the first part sent, said to the owner in one line each time.
+
+**Lessons of the session, in short** (walkthrough, section 6): two agents in one folder see each other's work in the count; a test of a guard is written so that it is harmless with the guard off, best so that it cannot send whatever the guard does; a list of forbidden escapes is the wrong shape of rule, and for a script that is only data the rule says what it is.
+
+**Uncommitted on `b4bfe4f`** (8 paths, no new file): `app/main.py`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_smoke.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's: a later conversation in a fresh checkout has this work only if they were committed.
+
+**Waiting for the owner:** the commit of the eight paths; and as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13 (Q29 waits for it), S12 (D2).
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend 1.4h, then 1.4d, 1.4e, and S11p after the main session's lookup; frontend S11j, then Q70, Q64, Q49, Q53, and Q99, Q92 and Q90 each after the main session's decision; the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11j is looked at for its size before it goes out.
+
+---
+
+## 2026-11-30, session 22, seventh pass: 1.4g (the network guard also stops `getnameinfo`) and Q98 (the settings script has one `=`)
+
+**Asked:** "1.4 G to backend and Q98 to frontend."
+
+**Size, before the tasks went out:** 1.4g held two calls of two shapes with two ways to keep the test harmless, so it was cut in two in the checklist: 1.4g is `getnameinfo` (sent), 1.4h is `gethostbyaddr`, which has no flag that keeps it from asking a name server and so needs the other mutation (the guard's function returns without raising and without calling the real one). The owner was told in one line. Q98 is one line, counted true in the sixth pass, and went out whole.
+
+**Done:**
+- 1.4g (backend): `no_network` wraps `getnameinfo`, the host being the first of `sockaddr`; `test_network_is_blocked` calls it with both number flags, with which the real call asks nobody. Mutation on a copy (the `setattr` line out): only that test fails.
+- Q98 (frontend): `assert INLINE[0].count("=") == 1` in Q52a's test. Two mutations on a copy (a built-in given another meaning behind the settings): only Q52a's test fails for each; with the line out both pass everything.
+
+**Check by the main session:** the changes read; 810 tests pass (633 security, 91 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`; no new test function, so the count stays; `.venv/tmp` holds only pytest's two folders, no `__pycache__` outside `.venv`.
+
+**Found, and what became of it:** the frontend agent, asked to break its rule, found statements that need no `=` (`delete RegExp.prototype[Symbol.replace]`, a `++`, a `class`). That is the third line in a row for this script that left a way (Q69a, Q97, Q98), so the next one is not sent as a fourth of the kind: new item Q99, held for a decision of the main session between holding the script whole as written, holding only that nothing follows the settings, and leaving it to S13. A key inside the settings (`prefix`) is a note on Q98. The backend agent's notes are on 1.4g.
+
+**What changed for a user:** nothing; tests only.
+
+**Docs:** checklist: the cut (before the round), both items ticked with their notes, 1.4h and Q99 new, "Last updated", "Counts" (173 done, 88 open: 30 security, 3 harness, 11 bugs, 38 quality, 6 features; counted from the file), "Next in order", the line of session 22. Walkthrough: "Last updated", three rows of the file map, two lines of section 7. `PREFERENCES.md`: no rule given, not changed.
+
+**Background and promises:** nothing runs, no routine; the two agents are finished and idle; no promise open.
+
+**Uncommitted on `b4bfe4f`** (8 paths, no new file): `app/main.py`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_smoke.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend 1.4h, then 1.4d; frontend S11j, then Q70 (Q99, Q92 and Q90 wait for the main session's decisions); the main session S17c, the lookup for S11p, the three decisions. S11j is looked at for its size before it goes out.
+
+---
+
+## 2026-11-30, session 22, sixth pass: 1.4f (the network guard also stops the two older lookups by name) and Q97 (the settings script calls nothing)
+
+**Asked:** "1.4F to backend and Q97 to frontend."
+
+**Size, before the tasks went out:** both went out whole. 1.4f as written in the fifth pass. Q97 got a decision first, written into the item: looked at how the tests read the config script (`ASKS` is read in both scripts and cannot hold `fetch`, which the main script calls); instead of a line against the one word, the rule is that the script, which is data only, holds no `(` and no backtick. Tried with a script on today's page first. Its cost is in the test's comment: a value written with a bracket (`rgb(...)`) stops the test until it is allowed on purpose.
+
+**Done:**
+- 1.4f (backend): `no_network` wraps `gethostbyname` and `gethostbyname_ex` like `getaddrinfo`; `test_network_is_blocked` calls both with a host in numbers, which asks no name server even without the guard. Two mutations on a copy (either `setattr` line out): only that test fails.
+- Q97 (frontend): one line in Q52a's test between Q69a's and Q69b's. Three mutations on a copy: `fetch('...')` and `atob(...)` fail only Q52a's test and pass everything with the line out; the call with a backtick text was already refused by an older test as well.
+
+**Check by the main session:** the changes read; 810 tests pass (633 security, 91 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`; no new test function, so the count stays; `.venv/tmp` holds only pytest's two folders, no `__pycache__` outside `.venv`.
+
+**Found, and what became of it:** the frontend agent, asked to break its rule, found that a second statement in the config script passes everything and can give a built-in another meaning (`String.prototype.replace = ...`, which by reading switches off `escapeHtml`). New item Q98, one line: the script's only `=` is its own (counted: one today). It is the config script's part of what Q70 asks for the page's own script. The backend agent's notes are on 1.4f, all on the safe side.
+
+**What changed for a user:** nothing; tests only.
+
+**Docs:** checklist: the decision (before the round), both items ticked with their notes, Q98 new, "Last updated", "Counts" (171 done, 88 open: 30 security, 3 harness, 11 bugs, 38 quality, 6 features; counted from the file), "Next in order", the line of session 22. Walkthrough: "Last updated", three rows of the file map, one lesson, two lines of section 7. `PREFERENCES.md`: no rule given, not changed.
+
+**Background and promises:** nothing runs, no routine; the two agents are finished and idle; no promise open.
+
+**Uncommitted on `b4bfe4f`** (8 paths, no new file): `app/main.py`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_smoke.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend 1.4g, then 1.4d; frontend Q98, then S11j; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90. 1.4g is looked at for its size before it goes out (its item says it may be two).
+
+---
+
+## 2026-11-30, session 22, fifth pass: 1.4c (the network guard also stops `sendmsg`) and Q96 (`_url(` in the scripts is read)
+
+**Asked:** "Q96 to frontend and 1.4C to backend."
+
+**Size, before the tasks went out:** both are one small change and went out whole; a line on that in each item. 1.4c uses the closed socket decided for 1.4b; Q96's pattern had been tried in the third pass.
+
+**Done:**
+- 1.4c (backend): `no_network` wraps `sendmsg`, the address being the third argument after the buffers when it is given; the closed socket of `test_network_is_blocked` calls it. Mutation on a copy (the `setattr` line out): only that test fails, with the `OSError`.
+- Q96 (frontend): in Q52a's line the `\b` before `url\(` is `(?<![A-Za-z])`. Two mutations on a copy (the class with `_url(` in each script): only Q52a's test fails for each; with the old `\b` both pass everything.
+
+**Check by the main session:** the diffs read; 810 tests pass (633 security, 91 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`; no new test function, so the count stays; `.venv/tmp` holds only pytest's two folders, no `__pycache__` outside `.venv`.
+
+**Found, and what became of it:** the backend agent read what still goes past the guard. The older name lookups (`gethostbyname`, `gethostbyname_ex`, `gethostbyaddr`, `getnameinfo`) became two items, 1.4f (by name) and 1.4g (by address); for each the main session tried first how its test stays harmless with the guard off: an address in numbers as the host asks no name server, and `getnameinfo` has flags for that; `gethostbyaddr` has none, so its mutation is another one, written into 1.4g. The C class called directly and a child process are notes on 1.4c. The frontend agent found the stylesheet's and the markup's lines without the `\b`, so nothing to do there; Q96's line leans on Q69a and Q69b for a letter that an escape takes away: a note.
+
+**What changed for a user:** nothing; tests only.
+
+**Docs:** checklist: both items ticked with their notes, 1.4f and 1.4g new, a note on 1.4e, "Last updated", "Counts" (169 done, 89 open: 30 security, 4 harness, 11 bugs, 38 quality, 6 features; counted from the file), "Next in order", the line of session 22. Walkthrough: "Last updated", three rows of the file map, two lines of section 7. `PREFERENCES.md`: no rule given, not changed.
+
+**Background and promises:** nothing runs, no routine; the two agents are finished and idle; no promise open.
+
+**Uncommitted on `b4bfe4f`** (8 paths, no new file): `app/main.py`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_smoke.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend 1.4f, then 1.4g; frontend Q97, then S11j; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90.
+
+---
+
+## 2026-11-30, session 22, fourth pass: 1.4b (the network guard also stops `sendto`) and Q69b (no backslash in the page's own script outside its three patterns)
+
+**Asked:** "1.4B to backend and Q69B to frontend."
+
+**Size, before the tasks went out:** both are one rule each and went out whole. Each got a decision of the main session first, written into its item:
+- 1.4b: the test's socket is a UDP one closed before the call. The guard raises on the address; without the guard the real `sendto` raises `OSError` and sends nothing (tried, both shapes of the call, and `sendmsg` too). That replaces the mutation the item named in the third pass: the plain one works again, and no packet can leave while the patch is still wrong.
+- Q69b: the rule of the item (no `\x`, no `\u`) was too narrow: `'st\yle'` is `style` and `'url\(//h/p.gif)'` is `url(`. Replaced by: the main script has no backslash outside its three patterns of today, held as written in a list. Tried with a script on today's page first.
+
+**Done:**
+- 1.4b (backend): `no_network` wraps `sendto`, the address being the last argument; `test_network_is_blocked` calls it in both shapes on a closed socket. Mutation on a copy (the `setattr` line out): only that test fails, with the `OSError`.
+- Q69b (frontend): `PATTERNS` and one line at the end of Q52a's test. Four mutations on a copy: only Q52a's test fails for each; with the line out all four pass everything.
+
+**Check by the main session:** the diffs read; 810 tests pass (633 security, 91 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`; no new test function, so the count stays; `.venv/tmp` holds only pytest's two folders, no `__pycache__` outside `.venv`.
+
+**Found, and what became of it:** nothing that became an item. Notes on 1.4b: the three wrappers repeat their check (1.4e may join them), the docstring names no call. Note on Q69b: a word cut out of a longer one (`'restyle'.slice(2)`) passes, of the kind of the word in pieces.
+
+**What changed for a user:** nothing; tests only.
+
+**Docs:** checklist: the two decisions (before the round), both items ticked with their notes, "Last updated", "Counts" (167 done, 89 open: 30 security, 3 harness, 11 bugs, 39 quality, 6 features; counted from the file), "Next in order", the line of session 22. Walkthrough: "Last updated", three rows of the file map, two lessons, two lines of section 7. `PREFERENCES.md`: no rule given, not changed.
+
+**Background and promises:** nothing runs, no routine; the two agents are finished and idle; no promise open.
+
+**Uncommitted on `b4bfe4f`** (8 paths, no new file): `app/main.py`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_smoke.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend 1.4c, then 1.4d; frontend Q96, then Q97; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90.
+
+---
+
+## 2026-11-30, session 22, third pass: 1.4a (the network guard also stops `connect_ex`) and Q69a (the config script holds no backslash)
+
+**Asked:** "1.4 is going to backend and Q69 is going to frontend."
+
+**Size, before the tasks went out:** both were a little too big, and each was cut in the checklist first; only the first parts were sent, and the owner was told so in one line.
+- 1.4 held five things: three calls to patch (`connect_ex`, `sendto`, `sendmsg`), a test of the event loop, and the move of the guard into a module a probe can import. Now 1.4a (`connect_ex`, sent), 1.4b (`sendto`), 1.4c (`sendmsg`), 1.4d (the loop), 1.4e (the module).
+- Q69 held two rules of different width: no backslash at all in Tailwind's settings script, and no `\x` or `\u` in the page's own script, which has backslashes in its patterns. Now Q69a (sent) and Q69b.
+
+**Decided by the main session, written into the items before the round:**
+- 1.4a's test calls `connect_ex` on a UDP socket. With the patch taken away by the mutation the test calls the real one; on a UDP socket that sends nothing, on a TCP socket it would. For 1.4b and 1.4c, which send, the mutation is to let the guard's function return without raising and without calling the real one.
+- Q69a's line is `assert "\\" not in INLINE[0]`, the last line of Q52a's test; no backslash at all, because an escape by number (`'u\162l('`) spells the word too. Tried with a script first: the config script has none today.
+
+**Done:**
+- 1.4a (backend): `no_network` in `tests/conftest.py` wraps `connect_ex` like `connect`; `test_network_is_blocked` in `tests/test_smoke.py` has one more block. Mutation on a copy (the `setattr` line out): only that test fails.
+- Q69a (frontend): the line and its comment in `tests/test_dashboard.py`. Mutations on a copy (`u\x72l(`, `\u0075rl(`, and `u\162l(` of its own): only Q52a's test fails for each; with the line out the first passes everything.
+
+**Check by the main session:** the three diffs read; 810 tests pass (633 security, 91 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`; no new test function in this round, so the count stays; `.venv/tmp` holds only pytest's two folders, no `__pycache__` outside `.venv`.
+
+**Found, and what became of it:** the frontend agent, asked to break its rule, ran three ways through. A text decoded at run time (`atob`, `decodeURIComponent`): a note on Q69a, not written by accident. `_url(`, which Q52a's `\burl\(` does not read and Tailwind takes for ` url(`: new item Q96; the main session tried the changed pattern (`(?<![A-Za-z])url\(`) on today's page before writing it into the item: true today, and it finds the class. A plain `fetch(` in the config script, where no test counts it: new item Q97. The backend agent's notes on the guard (a path of a Unix socket passes; `127.0.0.2` is blocked) are notes on 1.4a.
+
+**What changed for a user:** nothing; tests only.
+
+**Docs:** checklist: the two cuts and decisions (before the round), both first parts ticked with their notes, Q96 and Q97 new, "Last updated", "Counts" (165 done, 91 open: 30 security, 4 harness, 11 bugs, 40 quality, 6 features; counted from the file), "Next in order", the line of session 22. Walkthrough: "Last updated", three rows of the file map, one lesson, two lines of section 7. `PREFERENCES.md`: no rule given, not changed.
+
+**Background and promises:** nothing runs, no routine; the two agents are finished and idle; no promise open.
+
+**Uncommitted on `b4bfe4f`** (8 paths, no new file): `app/main.py`, `tests/conftest.py`, `tests/test_dashboard.py`, `tests/test_smoke.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend 1.4b, then 1.4c; frontend Q69b, then Q96; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90.
+
+---
+
+## 2026-11-30, session 22, second pass: the two agents started; Q46b (`app/main.py` imports `leads` once) and Q68 (no character reference in the markup)
+
+**Asked:** "let's assign Q46B to backend and Q68 to frontend."
+
+**How it was read:** the round starts at once with the two named items, one per agent; announced in one line first. No agent existed in this conversation, so `backend` and `frontend` were started here, once, with the roles of session 9; they are reused by name from now on.
+
+**Size, before the tasks went out:** Q46b is one line taken away and went out whole (looked first: no test names the import lines of `app/main.py`). Q68's step has two halves (no `&#`, no other `&name;`); the main session found one line that holds both and tried it with a script on today's page and on the item's six mutations, so the item went out whole with the line in its brief: `re.findall(r"&\w*.?", MARKUP) == ["&family=", "&display="]`. Both written into the items before the round.
+
+**Done:**
+- Q46b (backend): line 12 of `app/main.py`, the second `from app.api import leads`, removed. Nothing else moved; no new test, no mutation.
+- Q68 (frontend): new test `test_the_markup_has_no_character_reference_only_the_two_ampersands_of_the_fonts_address` in `tests/test_dashboard.py`, after Q65's. Six mutations on a copy (three spellings, each as a `fill` and in a class): only the new test fails for each; with its line out, the confirmed spelling passes everything. The copy is deleted.
+
+**Check by the main session:** the two diffs read (one line out, one test in, nothing else); 810 tests pass (633 security, 91 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`; `.venv/tmp` holds only pytest's two folders, no `__pycache__` outside `.venv`.
+
+**Found, and what became of it:** the frontend agent, asked to break its rule, could not with a reference in the markup. Three things it saw are notes on Q68 and not items, by the standing decision of session 21 (none is written by accident): a reference in a text the scripts write into the page; a JS escape there; a `<link>` in the head whose address is only `#x`. The backend agent's run counted 810 and not the 809 of its brief, because the frontend's test was already there; it said so. A lesson on that is in the walkthrough's section 6.
+
+**What changed for a user:** nothing. `app/main.py` does the same with one import fewer.
+
+**Docs:** checklist: both items ticked with their notes, "Last updated", the command's count, "Counts" (163 done, 86 open: 30 security, 1 harness, 11 bugs, 38 quality, 6 features; counted from the file), "Next in order", the line of session 22. Walkthrough: "Last updated", the row of `tests/test_dashboard.py` in the file map, one lesson, the line of section 7 on what is not held yet, the count in section 8. `PREFERENCES.md`: no rule given, not changed in this pass.
+
+**Background and promises:** nothing runs, no routine; the two agents are finished and idle; no promise open.
+
+**Uncommitted on `b4bfe4f`** (6 paths, no new file): `app/main.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend 1.4 (S11p after the main session's lookup); frontend Q69, then S11j; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90. The size of 1.4 and of Q69 is looked at before they go out.
+
+---
+
+## 2026-11-30, session 22, first pass: the rules read, setup of checkout `leadsense-v-main`
+
+**Asked:** "I want you to check out the preferences.md file and follow it as a habit for this chat. Set up the environment according to the rules inside it."
+
+**How it was read:** a setup turn as section 1 of `PREFERENCES.md` describes it; "as a habit" as in session 20: the file is followed in every turn without being told again. No source file edited, no agent started, no commit.
+
+**Base:** `b4bfe4f` ("Sync LeadSense updates from leadsense-v-dev"), which holds all of session 21: the owner committed its eight paths. The tree was clean before this entry.
+
+**Rules:** `PREFERENCES.md` read whole, 96 lines, 11 sections. Nothing in it was new and no rule changed; it is followed from this turn on, the one-line replies of section 4 and the folder rule of section 3 included.
+
+**Setup:** `.venv` built in the repo root from Python 3.15.2, `TMPDIR` set to `.venv/tmp`, the dependencies of `requirements-dev.txt` installed with `pip --no-cache-dir` and `PIP_CONFIG_FILE=/dev/null` (pytest 9.2.0); no `uv`, nothing written outside the folder. The install ran as a background task of a few minutes (some packages are built from source on this Python) and had ended before the tests were run.
+
+**Check:** 809 tests pass in about 3 seconds (633 security, 90 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`: the numbers the docs name. The checklist counted from the file: 161 done, 88 open, as its "Counts" line says (65% by items). No `__pycache__` outside `.venv`; `.venv/tmp` holds only pytest's own two folders.
+
+**Read and looked at:** the two dependency files (`requirements.txt` is UTF-16, left as it is), `pytest.ini`, the journal's entries of session 21's eighth and ninth pass, the checklist's head (rules, commands, counts, "Next in order"), the walkthrough's head and section 8, the list of tracked files and `app/main.py`, which still imports `leads` twice (lines 4 and 12), as Q46b says.
+
+**Found:** nothing new.
+
+**Changed:** this entry, the "Last updated" lines of the checklist, the walkthrough and `PREFERENCES.md`, and a "Session 22" line under the checklist's standing rules. Counts, "Next in order" and the walkthrough's standing parts stand as session 21 left them.
+
+**Background and promises:** nothing runs, no routine, no agent exists in this conversation yet; no promise open.
+
+**Uncommitted on `b4bfe4f`:** the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** as session 21 left them: backend Q46b, then 1.4; frontend Q68, then Q69; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90.
+
+---
+
 ## 2026-11-30, session 21, ninth pass: the hourly routine removed
 
 **Asked:** "remove the automation."

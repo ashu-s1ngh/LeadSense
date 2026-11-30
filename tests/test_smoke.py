@@ -67,8 +67,24 @@ def test_scheduled_job_saves_new_leads_once(client, fake_github, issue):
 def test_network_is_blocked():
     with socket.socket() as sock, pytest.raises(RuntimeError, match="blocked"):
         sock.connect(("192.0.2.1", 80))
+    with socket.socket(type=socket.SOCK_DGRAM) as sock, pytest.raises(RuntimeError, match="blocked"):
+        sock.connect_ex(("192.0.2.1", 80))
+    sock = socket.socket(type=socket.SOCK_DGRAM)
+    sock.close()  # closed first: without the guard the real `sendto` and `sendmsg` raise `OSError` and send nothing
+    for args in ((b"", ("192.0.2.1", 80)), (b"", 0, ("192.0.2.1", 80))):
+        with pytest.raises(RuntimeError, match="blocked"):
+            sock.sendto(*args)
+    with pytest.raises(RuntimeError, match="blocked"):
+        sock.sendmsg([b""], [], 0, ("192.0.2.1", 80))
     with pytest.raises(RuntimeError, match="blocked"):
         socket.getaddrinfo("api.github.com", 443)
+    # A host in numbers, never a name, and `getnameinfo` always with both flags: without the guard the real call hands
+    # the text back and asks no name server.
+    for lookup in (socket.gethostbyname, socket.gethostbyname_ex):
+        with pytest.raises(RuntimeError, match="blocked"):
+            lookup("192.0.2.1")
+    with pytest.raises(RuntimeError, match="blocked"):
+        socket.getnameinfo(("192.0.2.1", 80), socket.NI_NUMERICHOST | socket.NI_NUMERICSERV)
 
 
 def test_temp_files_stay_inside_the_repo(tmp_path):

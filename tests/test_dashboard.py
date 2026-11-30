@@ -1055,6 +1055,7 @@ ASKS = re.compile(  # the other ways to ask the network or to load something; wh
     r"|\b(?:import|open)\s*\("  # a dynamic import; window.open and a request object's open
     r"""|\bset(?:Timeout|Interval)\(\s*['"`]""")  # a timer given text to run
 TAGS = {"a", "bdi", "defs", "div", "linearGradient", "p", "polyline", "span", "stop", "td", "tr"}  # none of them loads anything by itself
+PATTERNS = [r"/^https?:\/\//i", r"/^([\d.]+)(m?)s$/", r"/^cubic-bezier\(([^)]+)\)$/"]  # the main script's only backslashes (Q69b)
 
 
 def test_scripts_name_no_way_to_ask_the_network_besides_fetch_and_none_to_run_text_as_code():
@@ -1078,10 +1079,28 @@ def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_a
     # A tag that is new stops the test until it is put on the list on purpose.
     assert [set(re.findall(r"<([A-Za-z][\w-]*)", code)) for code in CODE] == [set(), TAGS]
     # `url(#name)` points at something in the same drawing, as the chart's fill does; any other `url(` would be fetched.
+    # Q96: read wherever no letter stands before it, so `safeUrl(` is another word and `_url(` and `2url(` are not: a class handed to Tailwind's script writes a space as `_`
+    # (`classList.add('[background-image:_url(//h/p.gif)]')`), which a word's beginning (`\b`) took for a letter of the word.
     # Q79: nor Q61's other words, which name an address without `url(`: a class handed to Tailwind's script (`classList.add('[background-image:image-set("//h/p.gif"_1x)]')`)
     # and a value of its settings (`backgroundImage: { far: 'image-set("//h/p.gif" 1x)' }`) may each become a rule, and `'@import "//h/x.css"'` is one. Read in `INLINE`, so the
     # cost: no comment may say one of the three either. Not seen: `image(` and `src(` (Q66), as in the stylesheet and the markup.
-    assert [re.findall(r"(?i)\burl\((?!#).{0,30}|image-set\(|@import|@font-face", code) for code in INLINE] == [[], []]
+    assert [re.findall(r"(?i)(?<![A-Za-z])url\((?!#).{0,30}|image-set\(|@import|@font-face", code) for code in INLINE] == [[], []]
+    # Q69a: nor does Tailwind's settings script hold a backslash, which spells any of those words so that the line above reads another: `backgroundImage: { hero: 'u\x72l(//h/p.gif)' }`
+    # with `class="bg-hero"` loads the picture, and so do `\u0075rl(` and, by number, `u\162l(`. Read in `INLINE`, so the cost: no text, no pattern and no comment of that script
+    # may hold one. The page's own script has some in its patterns today and is Q69b's.
+    assert "\\" not in INLINE[0]
+    # Q97: nor a `(` or a backtick: the settings are data and call nothing, so `fetch('//h/x')`, the same call written with a backtick text and no bracket, and a text decoded when the
+    # script runs (`hero: atob('dXJs...')`, `decodeURIComponent('url%28...')`) all stop here; the two tests that count `fetch(` read the page's own script only. Comments are read too.
+    # The cost: a value of the settings written with a bracket (`rgb(...)`, `calc(...)`) stops the test until it is allowed on purpose; today's colours are all written with `#`.
+    assert "(" not in INLINE[0] and "`" not in INLINE[0]
+    # Q98: and one `=`, which the first test above holds to be that of `tailwind.config = {`: a second statement that sets something reaches into the page's own script. After
+    # `String.prototype.replace = String.prototype.toString;` its `escapeHtml` hands a lead's text on as it came, after `RegExp.prototype.test = value => true;` its `safeUrl` lets every
+    # address through (both read, not run in a browser). An arrow and a comparison need the sign too. The cost: a comment or a text of the settings that holds `=` stops the test.
+    assert INLINE[0].count("=") == 1
+    # Q69b: nor the page's own script outside its three patterns, each held as it is written: `x['\x73tyle']` and `x.\u0073tyle` spell `style` unread there too. A list of the letters
+    # behind the backslash would not do: before a sign with no meaning of its own it stands for that sign, so `'st\yle'` is `style` and `'url\(//h/p.gif)'` is `url(`, with a
+    # backslash the patterns use. Read in `INLINE`, comments too. The cost: a new pattern with a backslash, or a change to one of the three, stops the test until `PATTERNS` says so.
+    assert "\\" not in re.sub("|".join(map(re.escape, PATTERNS)), "", INLINE[1])
 
 
 # Q83: a ` //` inside a text of the scripts hides no code
@@ -1278,6 +1297,14 @@ def test_no_value_of_the_markup_names_an_address_in_the_stylesheets_way():
     # The drawing is there, so the markup was read. Every `url(` is refused: the markup has no `url(#name)` today (the chart's is in the text the
     # script writes, which is Q52a's). No backslash either: `u\rl(` is `url(` to a browser, and the markup needs none.
     assert 'id="pipeline-chart"' in MARKUP and re.findall(r"(?i)url\(|image-set\(|\\", MARKUP) == []
+
+
+# Q68: no character reference in the markup
+# A browser turns `&#40;`, `&lpar;` or `&#117;` in a value into its character before it reads the value, so `fill="url&#40;//h/x.svg#p)"` is `url(`
+# to it and not to Q65. The markup's two `&` of today are held as they are spelled, with the sign after the name: both go on with `=`, which no
+# reference does, and a browser reads some old names without their `;`. The cost: a visible text that needs `&amp;` stops the test until it is listed.
+def test_the_markup_has_no_character_reference_only_the_two_ampersands_of_the_fonts_address():
+    assert re.findall(r"&\w*.?", MARKUP) == ["&family=", "&display="]
 
 
 # S11d: a sync refused inside the cooldown says so; S11h: and one refused by GitHub's rate limit
