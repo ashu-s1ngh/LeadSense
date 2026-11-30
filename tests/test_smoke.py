@@ -8,7 +8,7 @@ import pytest
 from app.core.config import settings
 from app.db.session import SESSION_OPTIONS, AsyncSessionLocal, engine_options
 from app.services.automation import auto_sync_github_gigs
-from app.services.github import GitHubProvider
+from app.services.github import GitHubProvider, ProviderError
 
 ROOT = Path(__file__).resolve().parents[1]
 LEAD = {"title": "Fix my API", "url": "https://example.com/gig/1", "source": "manual", "tech_stack": ["python"]}
@@ -49,8 +49,10 @@ def test_fetch_leads_maps_github_items(fake_github, issue):
 
 def test_fetch_leads_raises_on_github_error(fake_github):
     fake_github(status=503)
-    with pytest.raises(Exception, match="503"):
+    with pytest.raises(ProviderError) as raised:
         asyncio.run(GitHubProvider().fetch_leads("fastapi"))
+    # The type itself, not a subclass, and the whole text: only a `ProviderError` becomes the sync route's fixed 502.
+    assert (type(raised.value), str(raised.value)) == (ProviderError, "Failed to fetch leads from GitHub: 503")
 
 
 def test_scheduled_job_saves_new_leads_once(client, fake_github, issue):

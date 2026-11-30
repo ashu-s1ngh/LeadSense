@@ -40,7 +40,7 @@ from app.core.body_limit import BodyLimitMiddleware, BodyTooLarge, BodyTooSlow
 from app.core.config import Settings, settings
 from app.core.host_check import LET_IN, HostCheckMiddleware, let_in
 from app.core.security_headers import SECURITY_HEADERS, SecurityHeadersMiddleware
-from app.api.leads import sync_cooldown
+from app.api.leads import SYNC_RATE_LIMITED, SYNC_TOO_SOON, sync_cooldown
 from app.core.uncaught_errors import UncaughtErrorMiddleware
 from app.db.models import Lead
 from app.db.session import engine, engine_options, get_db
@@ -2092,6 +2092,7 @@ def test_sync_cooldown_is_a_whole_number_of_seconds_and_not_negative(seconds):
 # S11c: the sync route claims the cooldown before anything else. Inside the window it answers 429 with a sentence of
 # its own (not the one for GitHub's rate limit) and says in `Retry-After` how long to wait, in whole seconds rounded
 # up; GitHub is not asked, and nothing is logged. The route's cooldown is replaced by one with a clock moved by hand.
+# S11ab: the sentence is the same however little of the window is left; the last step has a hundredth of a second.
 TOO_SOON = {"detail": "Sync was started a moment ago. Try again shortly."}
 
 
@@ -2102,7 +2103,7 @@ def test_sync_inside_the_cooldown_is_refused_and_github_is_not_asked(client, fak
     github = fake_github()
     assert client.post("/leads/sync").status_code == 200
     caplog.clear()
-    for now[0], retry_after in [(1_000, "10"), (1_000.5, "10"), (1_009.75, "1")]:
+    for now[0], retry_after in [(1_000, "10"), (1_000.5, "10"), (1_009.75, "1"), (1_009.99, "1")]:
         refused = client.post("/leads/sync")
         assert (refused.status_code, refused.json(), refused.headers["retry-after"]) == (429, TOO_SOON, retry_after)
         assert carried(refused.headers.raw) == sorted(TABLE.items())
@@ -2115,18 +2116,38 @@ def test_sync_inside_the_cooldown_is_refused_and_github_is_not_asked(client, fak
 # than the API, and the browser hands it the body only if the answer carries `Access-Control-Allow-Origin` for it.
 # The route's refusal passes the CORS layer like any answer; one made by a layer outside it would not, and the page
 # would say that the backend is not running. `Retry-After` is not exposed to the page and need not be: the page does
-# not read it.
-def test_the_cooldowns_refusal_can_be_read_by_the_page_on_its_own_origin(client, fake_github, monkeypatch):
+# not read it. S11ac: asked from each allowed origin, since the page may be opened on any of them, not only the first.
+@pytest.mark.parametrize("origin", settings.CORS_ORIGINS)
+def test_the_cooldowns_refusal_can_be_read_by_the_page_on_its_own_origin(client, fake_github, monkeypatch, origin):
     monkeypatch.setattr("app.api.leads.sync_cooldown", Cooldown(10, clock=lambda: 1_000))
     github = fake_github()
-    let_through, refused = [client.post("/leads/sync", headers={"Origin": ALLOWED}) for _ in range(2)]
+    let_through, refused = [client.post("/leads/sync", headers={"Origin": origin}) for _ in range(2)]
     assert let_through.status_code == 200
-    assert (refused.status_code, refused.json(), refused.headers["access-control-allow-origin"]) == (429, TOO_SOON, ALLOWED)
+    assert (refused.status_code, refused.json(), refused.headers["access-control-allow-origin"]) == (429, TOO_SOON, origin)
     assert len(github.calls) == 1
+
+
+# S11aa: the same for the other 429, GitHub's rate limit, whose sentence the page shows since S11h. It carries no
+# `Retry-After`, so a header taken off only such answers would leave the test above green. S11ad: asked from each
+# allowed origin as well; the tests' list names more than one, or both tests would quietly hold the first only.
+@pytest.mark.parametrize("origin", settings.CORS_ORIGINS)
+def test_the_rate_limits_refusal_can_be_read_by_the_page_on_its_own_origin(client, fake_github, origin):
+    assert len(settings.CORS_ORIGINS) > 1
+    github = fake_github(status=429)
+    refused = client.post("/leads/sync", headers={"Origin": origin})
+    assert (refused.status_code, refused.json(), refused.headers["access-control-allow-origin"]) == (429, RATE_LIMITED, origin)
+    assert "retry-after" not in refused.headers and len(github.calls) == 1
 
 
 def test_the_routes_own_cooldown_is_built_from_the_setting_and_counts_on_the_default_clock():
     assert (sync_cooldown.seconds, sync_cooldown.clock) == (settings.SYNC_COOLDOWN_SECONDS, time.monotonic)
+
+
+# S11z: the page's test reads the two sentences from the route's names, and the tests here hold what the route answers
+# with copies written to the letter. This line ties the two: a route that answered with a bare text while a name held
+# another sentence would leave the page following a sentence the API never says.
+def test_the_two_429s_the_sync_route_answers_with_are_the_named_sentences():
+    assert (TOO_SOON, RATE_LIMITED) == ({"detail": SYNC_TOO_SOON}, {"detail": SYNC_RATE_LIMITED})
 
 
 # S11e: where the claim stands in the route. A keyword that is refused never gets to it: its 422 starts no window, and

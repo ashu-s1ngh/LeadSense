@@ -4,6 +4,277 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-30, session 21, ninth pass: the hourly routine removed
+
+**Asked:** "remove the automation."
+
+**Done:** the routine `9a79a5eebf26968a7ea9f8002a3485e1` (the hourly run of the tests, set up in the third pass) deleted by its id; the list of this conversation's routines read again afterwards: empty. It had run by itself once, at 09:17, and passed.
+
+**Background now:** nothing runs and nothing is scheduled: no routine, no background task or monitor, the two agents idle. No promise open.
+
+**Changed:** this entry; the checklist's "Last updated" line and its line on the routine under the commands; the note on the routine in the walkthrough's section 8. No code, no test, no count changed; the handover of the eighth pass below stands, but for its line on the routine.
+
+---
+
+## 2026-11-30, session 21, eighth pass: wrap-up of the session
+
+**Asked:** "start wrapping up the chat now and if there are any promises left unfulfilled, then just fulfill them."
+
+**Promises:** none open. Read back through every reply of the session: each said what was being done in that turn (the setup; the size check and the sending of the two tasks of each round; "I'll report in one line when they finish", in the third pass), and each of those was done and is in the docs. The "next" at the end of the replies and of the entries below names what comes next and is not a promise (the owner's rule); nothing of it was started.
+
+**Background, checked one by one, this conversation only:**
+- Background tasks and monitors: none.
+- Agents: the two, `backend` and `frontend`, both finished with their last task and idle.
+- Processes that name this folder: one, the Ink app that runs this conversation. No pytest, no server.
+- Leftovers: no mutation copy and no scratch file under `.venv/tmp/` (pytest's own two folders only), no `__pycache__` outside `.venv`, no stash, no new file or folder at the root.
+- Routines: one, and it stays: `9a79a5eebf26968a7ea9f8002a3485e1`, the hourly run of the tests the owner asked for in the third pass (minute 17 of every hour, silent when all pass, changes nothing). It was not deleted at the wrap-up, because the owner set it up and has not said to remove it; it goes on running in this conversation until it is deleted by its id, the conversation is archived, or Ink ends it after about a week without the conversation being opened. This is the one thing left scheduled, and the reply names it.
+
+**Final check:** 809 tests pass (633 security, 90 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`.
+
+**Docs against the code:** the checklist's counts were counted again from the file and agree (161 done, 88 open: 30 security, 1 harness, 11 bugs, 40 quality, 6 features); the twelve items of the session are ticked and the one open new one (Q46b) stands, and `app/main.py` still imports `leads` twice, as Q46b says; the checklist's command line and the walkthrough's section 8 say 809, as the run does; the walkthrough's file map names the session's changes in the three test files, and its section 6 holds the session's three lessons; `PREFERENCES.md` has only its "Last updated" line changed, from the first pass.
+
+**What the session did** (it began with 805 tests, 149 done, 93 open; it ends with 809 tests, 161 done, 88 open; 12 items done, 7 new, of which 6 were done in the session; by the count of items the project stood at 62% and stands at 65%):
+
+| Pass | Asked | Done |
+|---|---|---|
+| 1 | the rules from `PREFERENCES.md`; how much is done; setup | 62% (149 of 242); `.venv`, 805 pass; all of session 20 found in Git at `360c17e` |
+| 2 | start the agents and assign tasks | the two agents created; S11z, Q84 done; S11ab, Q93, Q94 new |
+| 3 | S11aa, Q93; an hourly run of the tests, and one run now | both done; S11ac new; the routine created, the tests run once |
+| 4 | S11ab, Q94 | both done; Q95 new; the routine's first run passed |
+| 5 | S11ac, Q95 | S11ac decided (the tests' settings name two origins) and cut in two, S11ad new; both done |
+| 6 | S11ad, Q79 | both done; nothing new |
+| 7 | Q46, Q76 | Q46 cut in two, Q46b new; Q46a and Q76 done |
+| 8 | wrap-up | this entry |
+
+**What changed for a user:** nothing. No file under `app/` or `frontend/` changed in this session.
+
+**What changed for whoever works on the code, each until the test is changed on purpose:** the sentences of the two 429s are tied to the app's two names (S11z); both 429s must be readable from each allowed origin, and the tests' settings name two origins for that (S11aa, S11ac, S11ad); the cooldown's sentence is held with a hundredth of a second left (S11ab); the smoke test of a failing GitHub takes only `ProviderError` with its whole text (Q46a); in the page's scripts: no element found by its number, a path or a point (Q84), not the word `all` in the code (Q93), no name that holds `Range`, no `createRange`, no `getSelection` (Q94, Q95), no `image-set(`, `@import` or `@font-face` (Q79), and none of six newer names that ask the network or leave the page (Q76).
+
+**Decisions of the main session:** the tests' settings name two allowed origins (fifth pass); a survivor of the text-rule kind becomes an item only if a person could write it by accident, otherwise it waits as a note (fourth pass; three notes since: `caretPositionFromPoint` on Q95, a backslash that spells a word on Q79, a header taken off only for a request with a query on S11aa).
+
+**Rules given or changed in the session:** none. `PREFERENCES.md` was read in the first pass; only its "Last updated" line changed. One item per agent per round throughout, each named by the owner from the third pass on; twice the named item was cut in two before the round and only its first half sent, said to the owner in one line each time.
+
+**Lessons of the session, in short** (walkthrough, section 6): two agents that make copies at the same time each delete only their own folder (third pass); an item that says "each" or "every" is counted before it goes out (fifth pass); an item named "two small leftovers" is two items (seventh pass).
+
+**Uncommitted on `360c17e`** (8 paths, no new file): `tests/conftest.py`, `tests/test_security.py`, `tests/test_dashboard.py`, `tests/test_smoke.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's: a later conversation in a fresh checkout has this work only if they were committed.
+
+**Waiting for the owner:** the commit of the eight paths; whether the hourly routine stays; and as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13 (Q29 waits for it), S12 (D2).
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend Q46b, then 1.4, and S11p after the main session's lookup; frontend Q68, then Q69, S11j, Q70, Q64, Q49, Q53, and Q92 and Q90 each after the main session's decision; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90.
+
+---
+
+## 2026-11-30, session 21, seventh pass: Q46a (the smoke test expects the provider's own error) and Q76 (no newer way to ask the network)
+
+**Asked:** "Q46 to backend and Q76 to frontend."
+
+**Before the round, Q46 was cut in two.** It held two things in two files that have nothing to do with each other: a smoke test that took any error whose text held "503", and `leads` imported twice in `app/main.py` (lines 4 and 12 today). Q46a is the test and went out; Q46b, new, is the import and waits. The owner was told in one line. Read for the brief: the error is raised on line 151 of `app/services/github.py`, its whole text is `Failed to fetch leads from GitHub: 503`.
+
+**Q76** was sized whole: none of its six names is in the scripts, and `ASKS` does not see `WebSocketStream(` today.
+
+**Q46a (backend).** `tests/test_smoke.py`: `test_fetch_leads_raises_on_github_error` holds the type itself, `ProviderError`, and the whole text. Nothing in `app/`. Mutation on a copy (a plain `Exception` with the same text): 9 failed, 800 passed: the smoke test and eight cases of the security tests, which held the type already. Run again by the main session with the same result.
+
+**Q76 (frontend).** `tests/test_dashboard.py`: six more names in `ASKS`, its comment, the opening list. No new test. The existing lines said nothing about `WebSocketStream` or `fetchLater`: each is another word for them. Mutations on a copy, one per name, each failing only Q52a's first test; `fetchLater` run again by the main session: 1 failed, 808 passed.
+
+**Found:** nothing new; neither agent named a survivor.
+
+**Check:** 809 tests pass (633 security, 90 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`. No `__pycache__` outside `.venv`, no mutation copy left.
+
+**Security of the change:** tests only; no answer of the API and no line of the page changed.
+
+**Lesson** (walkthrough, section 6): an item named "two small leftovers" is two items.
+
+**Docs:** checklist: Q46 renamed Q46a and ticked with what was done, Q46b new, Q76 ticked, the counts (161 done, 88 open: 30 security, 1 harness, 11 bugs, 40 quality, 6 features), "Next in order", the "Session 21" line. Walkthrough: the rows of the smoke and the dashboard tests in the file map, one lesson, one line of section 7.
+
+**Background and promises:** the routine `9a79a5eebf26968a7ea9f8002a3485e1` is scheduled, at the owner's request; nothing else runs; both agents finished and idle; no promise open.
+
+**Uncommitted on `360c17e`** (8 paths, no new file): `tests/conftest.py`, `tests/test_security.py`, `tests/test_dashboard.py`, `tests/test_smoke.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend Q46b, frontend Q68; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90.
+
+---
+
+## 2026-11-30, session 21, sixth pass: S11ad (the rate limit's 429 readable from each allowed origin) and Q79 (the scripts say none of the stylesheet's other words for an address)
+
+**Asked:** "S11 AD to backend and Q79 to frontend."
+
+**Before the round:** both items sized and the result written into each. S11ad: the tests' list names two origins since S11ac, and the scratch test of the fifth pass held this 429 for both. Q79: `image-set`, `@import` and `@font-face` each stand 0 times in the two scripts, comments included; the one `url(` is the chart's `url(#name)`. Both stayed whole; no decision was needed.
+
+**S11ad (backend).** `tests/test_security.py`: S11aa's test runs once per allowed origin, and its first line holds that the tests' list names more than one. Nothing in `app/` or `tests/conftest.py`. Mutations on a copy: the header off a 429 without `Retry-After` for every origin but the first: only the second origin's case fails; the tests' settings back to one origin: the new line fails. The first run again by the main session: 1 failed, 808 passed.
+
+**Q79 (frontend).** `tests/test_dashboard.py`: the `url(` line of Q52a's second test also refuses `image-set(`, `@import` and `@font-face`, with its comment and the opening list. No new test. Mutations on a copy: a class and a setting handed to Tailwind's script, an `@import` text, an `@font-face` text, each failing only that test; the first run again by the main session: 1 failed, 808 passed. Seen in passing: a backslash that spells the words in a script's text; a note on Q79 and no item, by the rule of the fourth pass.
+
+**Check:** 809 tests pass (633 security, 90 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`. No `__pycache__` outside `.venv`, no mutation copy left.
+
+**Security of the change:** tests only; no answer of the API and no line of the page changed.
+
+**Docs:** checklist: the two items ticked with what was done, the counts (159 done, 89 open: 30 security, 1 harness, 11 bugs, 41 quality, 6 features), "Next in order", the command's count, the "Session 21" line. Walkthrough: the two test rows of the file map, two lines of section 7, section 8's count. No new item.
+
+**Background and promises:** the routine `9a79a5eebf26968a7ea9f8002a3485e1` is scheduled, at the owner's request; nothing else runs; both agents finished and idle; no promise open.
+
+**Uncommitted on `360c17e`** (7 paths, no new file): `tests/conftest.py`, `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend Q46, frontend Q76; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90.
+
+---
+
+## 2026-11-30, session 21, fifth pass: S11ac (the cooldown's 429 readable from each allowed origin) and Q95 (no range inside a longer name)
+
+**Asked:** "S11 AC to backend and Q95 for frontend."
+
+**Before the round, S11ac needed a decision.** Its Steps said to look first at what the list of allowed origins holds under the tests' settings: one origin (`tests/conftest.py`), where the app's default holds four. Run once per origin of that list, the test would have run once and held nothing new. Tried on a copy: with the tests' settings naming two, `http://127.0.0.1:5500` and `http://localhost:5500`, all 807 tests pass unchanged, and a scratch test of both 429s passes for each origin. Decided: the tests' settings name those two; `ALLOWED` stays the first. Not taken: adding an origin to the shared list inside a test and taking it out again. The item was cut in two, one per test to widen: S11ac for the cooldown's, S11ad (new) for the rate limit's. The owner was told in one line that only the first half went out.
+
+**Q95** was sized whole: the letters `Range` with a capital are not in the scripts.
+
+**S11ac (backend).** `tests/conftest.py`: the second origin and a comment. `tests/test_security.py`: S11k's test runs once per origin. Nothing in `app/`. Mutation on a copy (the header off a 429 for every origin but the first): only the second origin's case fails; run again by the main session, 1 failed, 807 passed. Seen in passing: nothing holds that the tests' list names two; written into S11ad as one line.
+
+**Q95 (frontend).** `tests/test_dashboard.py`: `\bRange\b` is `Range`, with the comment and the opening list. Mutation on a copy (`caretRangeFromPoint`): only Q78's test fails; run again by the main session, 1 failed, 807 passed. Seen in passing: `caretPositionFromPoint(...).offsetNode`; by the rule set in the fourth pass it is a note on Q95 and no item.
+
+**Check:** 808 tests pass (632 security, 90 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`. No `__pycache__` outside `.venv`, no mutation copy left.
+
+**Security of the change:** tests and the tests' settings only; no answer of the API and no line of the page changed. The second origin is named in the tests' environment, not in the app's default, which a test holds as it was.
+
+**Lesson** (walkthrough, section 6): an item that says "each" or "every" is counted before it goes out.
+
+**Docs:** checklist: the two items ticked with what was done, S11ad new with the extra line, the counts (157 done, 91 open: 31 security, 1 harness, 11 bugs, 42 quality, 6 features), "Next in order", the command's count, the "Session 21" line. Walkthrough: the two test rows of the file map, one lesson, three lines of section 7, section 8's count.
+
+**Background and promises:** the routine `9a79a5eebf26968a7ea9f8002a3485e1` is scheduled, at the owner's request; nothing else runs; both agents finished and idle; no promise open.
+
+**Uncommitted on `360c17e`** (7 paths, no new file): `tests/conftest.py`, `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11ad, frontend Q79; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90.
+
+---
+
+## 2026-11-30, session 21, fourth pass: S11ab (the cooldown's sentence with a hundredth of a second left) and Q94 (the scripts make no range); the routine's first run
+
+**Asked:** "backend S11AB and Q94 to frontend."
+
+**Before the round:** both items sized and the result written into each. S11ab: the cheapest place is one more step, `(1_009.99, "1")`, in the list that `test_sync_inside_the_cooldown_is_refused_and_github_is_not_asked` already walks. Q94: `createRange`, the word `Range` and `getSelection` each stand 0 times in the scripts, so all three can join the pattern. Both stayed whole. The briefs now name each agent's own folder under `.venv/tmp/mut/` as the only one it removes (the fault of the third pass); no run broke this time.
+
+**S11ab (backend).** `tests/test_security.py`: the step added, one comment line. No new test, nothing in `app/`. Mutation on a copy (`left > 0.2`, another sentence below it): only that test fails; run again by the main session, 1 failed, 806 passed.
+
+**Q94 (frontend).** `tests/test_dashboard.py`: three more names in `REACHES`, its comment, the file's opening list. No new test. Mutations on a copy: `document.createRange()`, `new Range()` and `getSelection().getRangeAt(0)`, each failing only Q78's test; the second run again by the main session, 1 failed, 806 passed.
+
+**Found:** Q95, new: `document.caretRangeFromPoint(0, 0)`, seen in passing by the frontend agent and run by the main session, passes all 807: the pattern holds `Range` as a whole word. One word of the pattern closes it, and `getRangeAt` and `StaticRange` with it; the letters `Range` with a capital are not in the scripts today.
+
+**Decided:** Q95 is written as the last of its kind for now: after it, a survivor of this kind becomes an item only if a person could write it by accident; otherwise it waits in a note. Six lines in a row (Q78, Q81, Q82, Q84, Q93, Q94) each showed the next.
+
+**The routine's first run:** at 09:17, while the round's results were being checked: 807 pass; it said nothing and changed nothing, as written.
+
+**Check:** 807 tests pass (631 security, 90 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`. No `__pycache__` outside `.venv`; the empty `.venv/tmp/mut` the agents left, as told, removed by the main session.
+
+**Security of the change:** tests only; no answer of the API and no line of the page changed.
+
+**Docs:** checklist: the two items ticked with what was done, Q95 new, the counts (155 done, 92 open: 31 security, 1 harness, 11 bugs, 43 quality, 6 features), "Next in order", the "Session 21" line. Walkthrough: the two test rows of the file map, two lines of section 7.
+
+**Background and promises:** the routine `9a79a5eebf26968a7ea9f8002a3485e1` is scheduled, at the owner's request; nothing else runs; both agents finished and idle; no promise open.
+
+**Uncommitted on `360c17e`** (6 paths, no new file): `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11ac, frontend Q95; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90.
+
+---
+
+## 2026-11-30, session 21, third pass: S11aa (the rate limit's 429 readable on the page's origin), Q93 (the word `all` not in the scripts' code), and an hourly run of the tests
+
+**Asked:** "S11AA is going for backend and Q93 for frontend. Also set up a scheduled automation of the tests at an interval of 1 hour maybe, and on the 5th turn run it once."
+
+**How it was read:** the two items as named, one per agent. The routine: the suite once an hour. "On the 5th turn run it once" was taken for "run it once right now", as the owner has asked each time before with such a routine; the reading was said in the first line of the reply. If the fifth turn of the conversation was meant, the suite is run in every turn that changes code anyway.
+
+**The tests, once by hand:** 806 pass before the round, also with `-X dev -W error`.
+
+**The routine:** id `9a79a5eebf26968a7ea9f8002a3485e1`, at minute 17 of every hour (first run 09:17), in this conversation. Its prompt: stay in this folder, run the suite, end quietly when all pass, one line naming the failing tests otherwise, edit nothing, start no agent, leave nothing running. Removed with one call by its id. Ink ends it by itself if the conversation is not opened for about a week.
+
+**Before the round:** both items sized and the result written into each: S11aa's Steps were tried with a scratch test in session 20, Q93's count stands from the second pass. Both stayed whole.
+
+**S11aa (backend).** `tests/test_security.py`: one new test after S11k's, `test_the_rate_limits_refusal_can_be_read_by_the_page_on_its_own_origin`. Nothing in `app/`: the answer carries the header today. Mutation on a copy, the header off the 429s without `Retry-After`: only the new test fails. Run again by the main session: 1 failed, 806 passed.
+
+**Q93 (frontend).** `tests/test_dashboard.py`: one line after Q81's, the word `all` not in `CODE`, with its comment, the file's opening list and the "Not seen" part above `REACHES`. Mutations on a copy: the three ways of the item and a fourth, each failing only that test. Run again by the main session with the first: 1 failed, 806 passed.
+
+**Found:**
+- S11ac, new (backend's survivor): both tests of the readable 429 ask with the first allowed origin only.
+- No item (backend's second survivor, decided by the main session): the header taken off only when the request has a query. A condition of that kind can be put on anything, and no test holds them all.
+- A fault of the briefs: each agent was told to delete `.venv/tmp/mut` whole, and with both at work one's clean-up took the other's copy; the frontend's first run broke and was made again. Both results were run again by the main session. A brief now names the agent's own folder as the only one to remove; the lesson is in the walkthrough's section 6.
+
+**Check:** 807 tests pass (631 security, 90 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`. No `__pycache__` outside `.venv`, no mutation copy left.
+
+**Security of the change:** tests only; no answer of the API and no line of the page changed.
+
+**Docs:** checklist: the two items ticked with what was done, S11ac new, the counts (153 done, 93 open: 32 security, 1 harness, 11 bugs, 43 quality, 6 features), "Next in order", the command's count, the line on the routine, the "Session 21" line. Walkthrough: the two test rows of the file map, one lesson, two lines of section 7, section 8's count and its note on the routine.
+
+**Background and promises:** the routine is scheduled, at the owner's request; nothing else runs; both agents finished and idle; no promise open.
+
+**Uncommitted on `360c17e`** (6 paths, no new file): `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11ab, frontend Q94; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90.
+
+---
+
+## 2026-11-30, session 21, second pass: the two agents started; S11z (the route's sentences are the named ones) and Q84 (no element found by its number, a path or a point)
+
+**Asked:** "go on and start up the agents and assign them tasks."
+
+**How it was read:** start the round at once, one item per agent (section 6 of `PREFERENCES.md`), the items picked by the main session from "Next in order" and named to the owner before anything was sent: backend S11z, frontend Q84.
+
+**Before the round:** both items checked for their size on today's code and the result written into each item. S11z: the two copies and the two names hold the same sentences, so the line is true today. Q84: each of the names occurs 0 times in the page, comments included, so each can join the pattern. Both stayed whole; no decision was needed.
+
+**Agents:** `backend` and `frontend` created in this conversation, once, in one call and not in the background, each with a brief that carries the owner's rules (this folder only, offline, no Git write, no docs edits, one task, nothing left running) and asks, at the end, for an attempt to break what was just added.
+
+**S11z (backend).** `tests/test_security.py`: the import on line 43 takes `SYNC_RATE_LIMITED` and `SYNC_TOO_SOON` too; one new test, `test_the_two_429s_the_sync_route_answers_with_are_the_named_sentences`, with the one line. Mutations on a copy: the route answering with a bare text while the name holds another sentence, for each of the two: the new test fails together with the dashboard's 429 test, and alone when the page follows the name. Run again by the main session for the rate limit: 1 failed, 805 passed.
+
+**Q84 (frontend).** `tests/test_dashboard.py`: `REACHES` holds eight more names (`all` behind a dot or as a bracket's text, `createTreeWalker`, `createNodeIterator`, `nextNode`, `currentNode`, the word `evaluate`, `elementFromPoint`, `elementsFromPoint`), with its comment and one line in the file's opening list. No new test. Mutations on a copy: one per name and the lines of the item, each failing only Q78's test and passing without the change; the item's own `evaluate` line holds `/*` and trips Q83's test by itself, so the agent wrote it another way. Run again by the main session with `document.all[9]`: 1 failed, 805 passed.
+
+**Found by the agents, each run and passing all 806:**
+- S11ab, new: the cooldown's sentence is held only with 10, 9.5 and 0.25 seconds left; another sentence for the last fifth of a second passes. Run again by the main session.
+- Q93, new: `document.all` without a dot or a bracket before the word (`const { all } = document`, `Reflect.get(document, 'all')`, a comment between dot and word). One line as Q81's closes all three: the word `all` is not in the code today. The first run again by the main session.
+- Q94, new: a range that holds the head and deletes the `<style>` element. Not run again by the main session.
+- No item: the rate limit's sentence changed for some keyword; the page always asks with the same one.
+
+**Decided:** Q93 goes before Q94 and before the older items of the frontend's list: it is one line and closes three ways at once. Q94 carries a note that it is the fifth line of its kind, and that the next survivor is weighed against its cost before it becomes an item (the lesson of session 20's fourth pass).
+
+**Check:** 806 tests pass (630 security, 90 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`. No `__pycache__` outside `.venv`, no mutation copy left under `.venv/tmp/`.
+
+**Security of the change:** tests only; no answer of the API and no line of the page changed.
+
+**Docs:** checklist: the two items ticked with what was done, three new items, the counts (151 done, 94 open: 32 security, 1 harness, 11 bugs, 44 quality, 6 features), "Next in order", the command's count, the "Session 21" line. Walkthrough: the two test rows of the file map, two lines of section 7, section 8's count.
+
+**Background and promises:** nothing runs; both agents finished and idle; no routine; no promise open.
+
+**Uncommitted on `360c17e`** (6 paths, no new file): `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11aa, frontend Q93; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90.
+
+---
+
+## 2026-11-30, session 21, first pass: the rules read, how much is done, setup of checkout `leadsense-v-dev`
+
+**Asked:** "check out the preferences.md file in the repo and tell me how much of the project has been done for now, as a percentage. Also set up the environment according to the preferences.md file."
+
+**How it was read:** a setup turn as section 1 of `PREFERENCES.md` describes it, with one question answered. No source file edited, no agent started, no commit.
+
+**Base:** `360c17e` ("Sync LeadSense updates from leadsense-v-alt"), which holds all of session 20: the owner committed its eight paths. The tree was clean before this entry.
+
+**Rules:** `PREFERENCES.md` read whole, 96 lines, 11 sections. Nothing in it was new and no rule changed; it is followed from this turn on, the one-line replies of section 4 and the folder rule of section 3 included.
+
+**How much is done:** 149 of 242 checklist items, 62% (61.6). Counted from the file, and it agrees with the "Counts" line: 149 ticked, 93 open (32 security, 1 harness, 11 bugs, 43 quality, 6 features). The number is a count of items, not of effort: the items are small on purpose and new ones are cut off or found in most rounds (session 14 counted 91 of 175, 52%), so the share moves more slowly than the work.
+
+**Setup:** `.venv` built in the repo root from Python 3.15.2, `TMPDIR` set to `.venv/tmp`, the dependencies of `requirements-dev.txt` installed with `pip --no-cache-dir` and `PIP_CONFIG_FILE=/dev/null` (pytest 9.2.0); no `uv`, nothing written outside the folder.
+
+**Check:** 805 tests pass in about 3 seconds, the number the docs name. No `__pycache__` outside `.venv`; `.venv/tmp` holds only pytest's own two folders.
+
+**Found:** one thing to know, nothing to fix: with `-p no:cacheprovider` pytest warns of an unknown option `cache_dir` (the line in `pytest.ini` belongs to the plugin that the flag switches off). The plain command of the checklist runs without a warning.
+
+**Changed:** this entry, the "Last updated" lines of the checklist, the walkthrough and `PREFERENCES.md`, and a "Session 21" line under the checklist's standing rules. Counts, "Next in order" and the walkthrough's standing parts stand as session 20 left them.
+
+**Background and promises:** nothing runs, no routine, no agent exists in this conversation yet; no promise open.
+
+**Uncommitted on `360c17e`:** the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** as session 20 left them: backend S11z, frontend Q84; the main session S17c, the lookup for S11p, the decisions for Q92 and Q90.
+
+---
+
 ## 2026-11-30, session 20, eighth pass: wrap-up of the session
 
 **Asked:** "Okay start wrapping up the chat."

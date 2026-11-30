@@ -14,7 +14,8 @@ os.environ["TMPDIR"] = str(TMP)
 tempfile.tempdir = None
 os.environ["PROJECT_NAME"] = "LeadSense"
 os.environ["Database_URL"] = "sqlite+aiosqlite://"
-os.environ["CORS_ORIGINS"] = "http://127.0.0.1:5500"
+# Two, the first two of the app's default: what the page must be able to read is asked from each, not only the first.
+os.environ["CORS_ORIGINS"] = "http://127.0.0.1:5500,http://localhost:5500"
 os.environ["ALLOWED_HOSTS"] = "127.0.0.1,localhost"
 os.environ["DB_ECHO"] = "false"
 os.environ["SCHEDULER_ENABLED"] = "true"

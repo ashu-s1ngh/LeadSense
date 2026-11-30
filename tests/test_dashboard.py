@@ -46,6 +46,8 @@ Q48a: the toast is seen through one class: `showToast` alone gives it and its ow
 Q48b: that class is the page's own name `toast-shown`; `visible`, which is Tailwind's name, is on the list of names the stylesheet gives no rule to.
 Q52a: the page's two scripts name no way to ask the network besides `fetch`, which is only ever called, and none to run text as code; the text
       they write into the page holds only the eleven tags of today and no `url(` that leaves the page.
+Q76: nor a newer way to ask or to leave the page: `fetchLater`, `WebSocketStream`, `RTCPeerConnection`, `WebTransport`, `customElements`, `navigation`.
+Q79: nor do the scripts, read with their comments, say Q61's other words for an address: `image-set(`, `@import`, `@font-face`.
 Q52b: the page's markup asks by address for the four tags of the head (Tailwind's script, two `preconnect` links, the fonts' stylesheet) and for
       nothing else; every other address in it is a place in the page itself.
 Q52c: the tags the page's script writes carry only the twenty attributes of today, each written as `name="..."`; none is an inline handler.
@@ -66,7 +68,11 @@ Q67: the page's `<script>` and `<style>` tags are the four of today as written, 
 Q78: the page's scripts reach an element by a selector only for the sync button's label, and name no `.head`, no list of elements and no copy
      of one: the `<style>` element, whose text is a sheet too, is not reached by its place through any of them.
 Q82: nor do they walk from an element to its neighbours: the thirteen names of a child, a sibling, a parent and `closest` are on that list too.
+Q84: nor do they find one by its number, by a path or by a point: `.all`, a tree walker, a node iterator, `evaluate` and `elementFromPoint` too.
 Q81: the scripts' code does not say the word `head` in any capitals, so the head is not named without a dot either (`document['head']`).
+Q94: nor do they make a range, which holds and deletes what stands at a place: `createRange`, `getSelection` and (Q95) any name that holds
+     `Range` with its capital, as `caretRangeFromPoint` does.
+Q93: nor the word `all`, so the list of every element is not named without a dot or a bracket either (`const { all } = document`).
 Q83: where the tests cut a comment off a line of the scripts, no text is open: a ` //` inside a text hides no code behind it from them.
 Q85: no backtick text of the scripts runs over a line's end, where a cut could begin inside it with nothing before it on its line.
 Q89: no line of the scripts ends in a backslash, behind which a `'` or `"` text would go on over the line's end in the same way.
@@ -1039,6 +1045,7 @@ COMMENT = re.compile(r"(?m)(^|\s)//.*$")  # from a `//` that begins a line or fo
 CODE = [COMMENT.sub("", code) for code in INLINE]  # the same without comments: some of them say `fetch` or `<style>`
 ASKS = re.compile(  # the other ways to ask the network or to load something; what builds a loading tag without any text or writes one from pieces of text; the ways to run text as code
     r"\b(?:XMLHttpRequest|WebSocket|EventSource|importScripts|Image|Audio|navigator|eval|Function)\b"  # `navigator`: sendBeacon, serviceWorker; `Function` works without `new`
+    r"|fetchLater|WebSocketStream|RTCPeerConnection|WebTransport|customElements|\bnavigation\b"  # Q76, the newer ways: `WebSocket` above ends at the word and `fetchLater` is another word than `fetch` for every line that reads it, so neither was seen; a peer connection asks its `iceServers`; `navigation.navigate` leaves the page; `customElements.define` with `extends: 'script'` makes a loading tag without `createElement`; `navigation` as a word, in comments too (`Navigation` and `navigationBar` are not it). What a browser does with each was not run
     r"|Work(?:er|let)\b|createElement"  # also SharedWorker, and a worklet's `addModule`; createElementNS
     r"|\b(?:write|writeln)\b|insertAdjacentHTML"  # `'<' + 'script ...'` written into the page; the word itself, called or not (`document['write']`), in comments too; `rewrite` is not it
     r"|outerHTML|createContextualFragment|DOMParser|parseFromString|setHTML|parseHTML|execCommand"  # the other writers and readers of markup from a text; `setHTML` and `parseHTML` also with `Unsafe` behind; `execCommand`: its `insertHTML`
@@ -1062,13 +1069,19 @@ def test_scripts_name_no_way_to_ask_the_network_besides_fetch_and_none_to_run_te
     # Q81: nor the word `head`: `document['head'].lastElementChild.textContent = '@import ...'` and `const { head } = document` name the element that holds the page's sheet without
     # the dot Q78 looks for. The cost: the code may not say it (comments may; `headers`, `thead` and `header` are other words). Q78's `.head` stays in `REACHES`, for the ` //` in a text.
     assert [re.findall(r"(?i)\bhead\b", code) for code in CODE] == [[], []]
+    # Q93: nor the word `all`: `const { all } = document`, `Reflect.get(document, 'all')` and a comment between the dot and the word name the list of every element, the `<style>`
+    # element in it by its number, without what Q84 looks for. The cost: the code may not say it (comments may; `allLeads` and `Promise.allSettled` are other words, `Promise.all` is not).
+    assert [re.findall(r"(?i)\ball\b", code) for code in CODE] == [[], []]
 
 
 def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_address_to_load():
     # A tag that is new stops the test until it is put on the list on purpose.
     assert [set(re.findall(r"<([A-Za-z][\w-]*)", code)) for code in CODE] == [set(), TAGS]
     # `url(#name)` points at something in the same drawing, as the chart's fill does; any other `url(` would be fetched.
-    assert [re.findall(r"(?i)\burl\((?!#).{0,30}", code) for code in INLINE] == [[], []]
+    # Q79: nor Q61's other words, which name an address without `url(`: a class handed to Tailwind's script (`classList.add('[background-image:image-set("//h/p.gif"_1x)]')`)
+    # and a value of its settings (`backgroundImage: { far: 'image-set("//h/p.gif" 1x)' }`) may each become a rule, and `'@import "//h/x.css"'` is one. Read in `INLINE`, so the
+    # cost: no comment may say one of the three either. Not seen: `image(` and `src(` (Q66), as in the stylesheet and the markup.
+    assert [re.findall(r"(?i)\burl\((?!#).{0,30}|image-set\(|@import|@font-face", code) for code in INLINE] == [[], []]
 
 
 # Q83: a ` //` inside a text of the scripts hides no code
@@ -1318,10 +1331,24 @@ def test_script_and_style_tags_are_the_four_of_today_as_written_and_each_is_clos
 # The cost: no text and no comment of the scripts may say one of the two.
 # Seen here, in comments too: `.head` behind anything (`button.ownerDocument.head`), any other `querySelector`, a list of elements, a copy of one,
 # and each name of the walk, behind a dot or not (`x['parentNode']`). `head` not behind a dot (`document['head']`) is Q81's, in Q52a's first test.
-# Not seen: a name of the walk put together from pieces (`x['first' + 'Child']`), and an element found by its place without a walk
-# (`document.all[9]`, a tree walker, `document.evaluate`).
+# Q84: nor does it find an element by its number, by a path or by a point, which needs none of those names: `document.all[9]`, a tree walker
+# (`document.createTreeWalker(...)`, then `nextNode()` and `currentNode`), `document.evaluate('/html/*[1]/*[last()]', ...)`. Eight more names in
+# `REACHES`: `all` behind a dot or as the text that opens a bracket (`document['all']`; the comments say the plain word, so that one stays free),
+# `createTreeWalker`, `createNodeIterator`, `nextNode`, `currentNode`, `evaluate` as a whole word (`evaluated` is another), `elementFromPoint` and
+# `elementsFromPoint`. The cost: no text and no comment of the scripts may say `evaluate`, nor `.all`.
+# `all` neither right behind a dot nor as a bracket's text (`const { all } = document`, `Reflect.get(document, 'all')`, a comment between the dot and
+# the word) is Q93's, in Q52a's first test, as `head` is Q81's.
+# Q94: nor does it make a range, which needs no name of a walk and no number: `range.selectNode(document.scripts[0])` holds the head as its
+# `startContainer`, and `setStart` with `deleteContents` then deletes the `<style>` element by its place. Three more names in `REACHES`: `createRange`,
+# `Range` with its capital (`new Range()`) and `getSelection`, which hands out a range too.
+# Q95: `Range` without the word's ends, so inside a longer name too: `document.caretRangeFromPoint(0, 0)` gives a range from a point, `getRangeAt`
+# one from a selection reached another way, and `StaticRange` is one. The cost: no name, no text and no comment of the scripts may hold `Range`
+# (`dateRange`, `inRange`), nor say `getSelection`; `range` in small letters and `arrangeRows` stay free.
+# Not seen: a name put together from pieces (`x['first' + 'Child']`, `'a' + 'll'`), and a loop over `document`'s properties.
 REACHES = re.compile(r"getElementsBy|cloneNode|importNode|\.\s*head\b"
-                     r"|(?:first|last)(?:Element)?Child|(?:previous|next)(?:Element)?Sibling|\bchildren\b|childNodes|parentNode|parentElement|\bclosest\b")
+                     r"|(?:first|last)(?:Element)?Child|(?:previous|next)(?:Element)?Sibling|\bchildren\b|childNodes|parentNode|parentElement|\bclosest\b"
+                     r"""|\.\s*all\b|\[\s*['"`]all\b|createTreeWalker|createNodeIterator|nextNode|currentNode|\bevaluate\b|elements?FromPoint"""
+                     r"|createRange|Range|getSelection")
 
 
 def test_scripts_reach_by_a_selector_only_the_sync_buttons_label_and_name_no_head_no_list_of_elements_and_no_copy_of_one():
