@@ -404,6 +404,29 @@ def test_refused_setting_is_named_and_its_value_is_not_shown(tmp_path, monkeypat
         assert "GITHUB_TOKN" in shown and "SYNC_INTERVAL_MINUTES" in shown and "SECRETVALUE" not in shown
 
 
+# S19b: the address of a real database carries its password, so the printed settings leave the address out whole
+def test_database_url_is_read_whole_and_left_out_of_the_printed_settings(monkeypatch):
+    url = "postgresql+asyncpg://lead:S3cr3tPw@db.example:5432/leads"
+    monkeypatch.setenv("Database_URL", url)  # the environment, since the tests set it there and it wins over a `.env` file
+    loaded = Settings(_env_file=None)
+    assert loaded.Database_URL == url
+    for shown in (repr(loaded), str(loaded)):
+        assert "S3cr3tPw" not in shown and "db.example" not in shown and "Database_URL" not in shown
+        assert "PROJECT_NAME='LeadSense'" in shown  # the other settings are still printed
+
+
+# S19c: a wrongly typed address is refused by the settings in fixed words; SQLAlchemy's own error repeats a piece of it
+@pytest.mark.parametrize("url", [
+    "postgresql+asyncpg://lead:S3cr3tPw", "postgresql+asyncpg://db.example:S3cr3tPw/leads", "postgresql+asyncpg//lead:S3cr3tPw@db.example/leads",
+], ids=["no host", "password as the port", "no colon after the scheme"])
+def test_database_url_that_cannot_be_read_is_refused_and_no_piece_of_it_is_shown(monkeypatch, url):
+    monkeypatch.setenv("Database_URL", url)
+    with pytest.raises(ValidationError) as raised:
+        Settings(_env_file=None)
+    for shown in (str(raised.value), repr(raised.value), "".join(traceback.format_exception(raised.value))):
+        assert "Database_URL" in shown and "S3cr3tPw" not in shown
+
+
 # S4c: an optional GITHUB_TOKEN raises GitHub's search limit. It is sent to GitHub's address only, shown nowhere,
 # and a value that is not plain token text is refused when the settings are built, without being repeated.
 def test_no_token_is_set_by_default_or_in_the_tests(defaults):

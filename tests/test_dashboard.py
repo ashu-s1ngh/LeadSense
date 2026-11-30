@@ -228,13 +228,27 @@ def test_skeleton_is_one_page_of_rows_built_by_the_script():
     assert 'aria-hidden="true"' in row and "skeleton-bar" in row
     assert "SKELETON_ROW.repeat(ROWS_PER_PAGE)" in SCRIPT
     assert "skeleton" not in PAGE[PAGE.index("<body"):PAGE.rindex("<script>")]
+    # Q113: and the constant's line is one text in single quotes up to its `;`, once, with no quote sign and no backslash inside: `showSkeleton` writes it as markup, and this test's first line reads it with `'(.*)';`, up to the line's last `';`.
+    # With a name joined into the text (`...aria-hidden="true">' + note + '<td ...`) or behind it (`+ note + ''`) every test passed, and what the name holds is markup in the table's body. Not seen: what the fixed text itself says, as far as the lines above and the tests of the scripts' texts leave it open (`${note}` typed into it is printed as it stands, no value). The cost: an honest row with a `'` or a `\` in it stops the test until it is allowed on purpose.
+    assert len(re.findall(r"\n        const SKELETON_ROW = '[^'\\\n]*';\n", PAGE)) == 1
 
 
 def test_placeholders_and_busy_state_leave_with_any_row_write():
     writers = re.findall(r"(?:body|\$\('leads-table-body'\))\.innerHTML\s*=\s*([^;]*);", SCRIPT)
     assert sorted(writers) == ["SKELETON_ROW.repeat(ROWS_PER_PAGE)", "html"]
     set_rows = re.search(r"function setRows\(html\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
-    assert "body.innerHTML = html;" in set_rows and "body.removeAttribute('aria-busy');" in set_rows
+    # Q110: and `setRows` is these four lines and no other: the callers' tests hold what each hands it, not what it does with the text before the write. A line
+    # `html = html.replace('refresh.', 'refresh. ' + reason);` above the write passed every test and puts an error's or an answer's text into every table as markup; so `html += note;`
+    # and `body.append(note);` behind it. Not seen: the name or `$` given another meaning (a second `function setRows(` is Q100's count). The cost: an honest new line changes the list on purpose.
+    assert set_rows.split("\n            ") == ["", "const body = $('leads-table-body');", "body.innerHTML = html;", "body.removeAttribute('aria-busy');", "skeletonShown = false;"]
+    # Q111: and the page names `leads-table-body` three times: the `<tbody>`'s id and one `const body = $('leads-table-body');` each in `setRows` and `showSkeleton`, the two writers. A third writer beside
+    # them (`$('leads-table-body').append(note);` behind `renderTable`'s if/else) and a second element with the id in front of the real one each passed every test. Not seen: the name put together from pieces (`$('leads-table-' + 'body')`). The cost: an honest third use changes the number on purpose.
+    assert PAGE.count("leads-table-body") == 3
+    # Q112: and `showSkeleton`, the other writer, is these five lines and no other: a line more that writes into the body (`body.append(note);`) and `body` handed to a name outside the function
+    # (`tableBody = body;`), from where any function writes into the table without saying its name, each passed every test. Not seen: the name or `$` given another meaning; what `SKELETON_ROW` holds (a text joined behind it on its own line still passes) and what `setFooter` does with its text. The cost: an honest new line changes the list on purpose.
+    assert re.search(r"function showSkeleton\(\) \{(.*?)\n        \}", SCRIPT, re.S).group(1).split("\n            ") == [
+        "", "const body = $('leads-table-body');", "body.innerHTML = SKELETON_ROW.repeat(ROWS_PER_PAGE);", "body.setAttribute('aria-busy', 'true');", "skeletonShown = true;", "setFooter('Loading opportunities…');",
+    ]
     assert SCRIPT.count("setAttribute('aria-busy', 'true')") == 1 and "aria-busy" not in PAGE[:PAGE.rindex("<script>")]
 
 
@@ -1125,6 +1139,14 @@ def test_scripts_name_no_way_to_ask_the_network_besides_fetch_and_none_to_run_te
     # Q93: nor the word `all`: `const { all } = document`, `Reflect.get(document, 'all')` and a comment between the dot and the word name the list of every element, the `<style>`
     # element in it by its number, without what Q84 looks for. The cost: the code may not say it (comments may; `allLeads` and `Promise.allSettled` are other words, `Promise.all` is not).
     assert [re.findall(r"(?i)\ball\b", code) for code in CODE] == [[], []]
+    # Q64a: and the page says two words with `Attribute` in them, in this order, the busy state's `removeAttribute` and `setAttribute` (what each is called with is the busy state's test's and Q110's list): an attribute
+    # given by a call is not text in a tag, so the tests of the templates do not read it. `document.body.setAttribute('onmouseover', 'x');` runs its text as code and `setAttribute('background', '//h.example/p.gif')` loads an address; each passed
+    # every test, and so did `setAttributeNS`, `toggleAttribute` and `createAttribute` with `setNamedItem`. Not seen: the name put together from pieces that cut the word (`document.body['setAttr' + 'ibute'](...)`; `'set' + 'Attribute'` still says it); `attributes.setNamedItem` with a node taken from another element. The cost: an honest `getAttribute` or `hasAttribute`, or a comment of the page that says such a word, stops the test until the list says so on purpose.
+    assert re.findall(r"\w*Attribute\w*", PAGE) == ["removeAttribute", "setAttribute"]
+    # Q114: and every `classList` of the page is followed by `.add('word')`, `.remove('word')` or `.toggle('word', `, one written-out word of letters, digits, `_` and `-`: Tailwind's script turns a class it has never seen into a rule, and a class
+    # can name an address (Q61, Q79 and Q96 refuse such words in the classes the page writes out); a class given from a name is written out nowhere, so no test read it. `$('sync-button').classList.add(note);`, `.toggle(note, true)`, `.replace('bg-mist', note)`
+    # and a function saying `$('sync-button').classList.add(lead.source);` each passed every test. Not seen: `.className = note;` and the other assignments (what is left of Q64); the word `classList` put together from pieces. The cost: an honest `classList.contains(...)` or `replace(...)`, a second word in one call, or a comment of the page that says `classList`, stops the test until the line says so on purpose.
+    assert re.findall(r"classList(?!\.(?:add|remove)\('[\w-]+'\)|\.toggle\('[\w-]+', )", PAGE) == []
 
 
 def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_address_to_load():
@@ -1187,7 +1209,7 @@ def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_a
     # `...Start FastAPI and refresh. ' + error.message + '</td></tr>'`, written to show the reason, every test passed (the older ones hold where the call stands, its beginning and, between
     # two `[^;]*`, its words), and an error's message is not the page's own text: for an answer that is not JSON a browser's message can quote a piece of what was answered, which is then
     # markup in the table's body. `setFooter(...)` on the same line of the page writes with `textContent`, so what it gets is text and not markup: left.
-    # Not seen: what `setRows` does with the text before it writes it (a line `html = ...` above `body.innerHTML = html;`); a writer of the row that goes around `setRows` is Q70c's and `ASKS`'s.
+    # What `setRows` does with the text before it writes it is Q110's; a writer of the row that goes around `setRows` is Q70c's, `ASKS`'s and Q111's.
     # The cost: an honest change to the row's words or classes stops the test until the text here says so.
     assert PAGE.count("""setRows('<tr><td colspan="5" class="px-5 py-14 text-center text-sm font-semibold text-rose-500">Backend unavailable. Start FastAPI and refresh.</td></tr>');""") == 1 == PAGE.count("setRows('")
 

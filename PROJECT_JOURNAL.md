@@ -4,6 +4,280 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-30, session 26, eighth pass: wrap-up of the session
+
+**Asked:** "All right start wrapping up the chat now and if there are any promises left unfulfilled, then just fulfill them."
+
+**Promises:** none open. Each reply of the session said what was being done in that turn (the setup; the sizing and the sending of each round's tasks; once, that the first part of S19 was being cut ready for the backend agent; once, that Q64 was sized first and only its first part sent; once, that S19c's open point was decided first), and each of those was done and is in the docs. The "next" at the end of the replies and of the entries below names what comes next and is not a promise (the owner's rule); nothing of it was started.
+
+**Automations:** none to delete. No routine was created in this conversation, and its list of routines, read now, is empty. Only this conversation was looked at, by the folder rule.
+
+**Background, checked one by one, this conversation only:**
+- Background tasks and monitors: none (the one of the session, the install of the first pass, ended before the tests were run).
+- Agents: the two, `backend` and `frontend`, both finished with their last task and idle.
+- Processes of this folder: no pytest, no server.
+- Leftovers: no mutation copy and no scratch file under `.venv/tmp/` (pytest's own two folders only), no `__pycache__` outside `.venv`, no stash, no new file or folder at the root or in `tests/`.
+
+**Final check:** 828 tests pass (648 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`.
+
+**Docs against the code:** the checklist's counts were counted again from the file and agree (209 done, 84 open: 29 security, 0 harness, 11 bugs, 38 quality, 6 features); the eight items of the session are ticked, and S19d, Q64b, Q64 and S19 stand open; the checklist's command line and the walkthrough's section 8 say 828, as the run does; the walkthrough's file map names `repr=False` and `readable_url` for `app/core/config.py`, S19b and S19c for `tests/test_security.py`, and Q110 to Q114 and Q64a for `tests/test_dashboard.py`; its section 6 holds the session's three lessons; `PREFERENCES.md` has only its "Last updated" line changed, from the first pass.
+
+**What the session did** (it began with 824 tests, 201 done, 83 open; it ends with 828 tests, 209 done, 84 open; 8 items done, 9 new, of which 7 were done in the session; by the count of items the project stood at 71% (201 of 284) and stands at 71% (209 of 293)):
+
+| Pass | Asked | Done |
+|---|---|---|
+| 1 | follow `PREFERENCES.md` as a habit; setup | `.venv`, 824 pass; all of session 25 found in Git at `be940db` |
+| 2 | Q110 for frontend | the frontend agent created; Q110 done; Q111 new |
+| 3 | Q111 for frontend | done; Q112 new |
+| 4 | Q112 for frontend | done; Q113 new |
+| 5 | Q113 for frontend; why is the backend free, when will it work | Q113 done; the question answered; S19b cut from S19 for the backend agent |
+| 6 | "do it for both of them" | the backend agent created; S19b done; Q64 cut, Q64a done; S19c and Q114 new; 825 tests |
+| 7 | Q114 for frontend, S19c for backend | both done; 828 tests; S19d new; Q64b cut ready after the round |
+| 8 | wrap-up | this entry |
+
+**What changed for a user:** whoever prints or logs the settings no longer sees the database's address and password (S19b). Whoever starts the server with a database address typed wrong is told that `Database_URL` cannot be read and how it is written, without the password that SQLAlchemy's own error repeated (S19c). The page did not change.
+
+**What changed for whoever works on the code, each until the test is changed on purpose:** `setRows` is its four lines (Q110) and `showSkeleton` its five (Q112); the page names `leads-table-body` three times (Q111); `SKELETON_ROW` is one text in single quotes (Q113); the page says two words with `Attribute` in them (Q64a); every `classList` is followed by `.add('word')`, `.remove('word')` or `.toggle('word', ` (Q114).
+
+**Decisions of the main session:** the rule of each of Q110 to Q114, each tried on the page first, and what older line gives way (Q110) or stays (Q112, Q30's line); the cut of S19 (S19b: `repr=False`, not `SecretStr`, not a `repr` of our own) and of Q64 (Q64a: the two words; Q64b: the names that begin with `on`); S19c's place and form (a validator in `Settings`, fixed words, `from None`); which survivors became items (Q111, Q112, Q113, Q114, S19c, S19d) and which stayed notes.
+
+**Rules given or changed in the session:** none. `PREFERENCES.md` was read in the first pass; only its "Last updated" line changed. One item per agent per round, named by the owner; in passes 2 to 5 the owner named the frontend agent alone, and in the fifth asked why the backend agent was free: from then on the main session cuts an item ready for an agent that has none, in the same pass.
+
+**Lessons of the session, in short** (walkthrough, section 6): "everything goes through X" has three parts, and the cheapest, that nothing goes around X, was written last; an agent with nothing to do is a question for the main session; a mutation that passes is a finding too, so every line of a defence is taken out once.
+
+**Uncommitted on `be940db`** (7 paths, no new file): `app/core/config.py`, `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's: a later conversation in a fresh checkout has this work only if they were committed.
+
+**Waiting for the owner:** the commit of the seven paths; S11ae (the word to run Node, which stands outside the folder); and as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13 (Q29 waits for it), S12 (D2).
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S19d (sized, whole), then what is left of S19 (`.env.example`), S20 and S25, each to be read against today's code and cut first, and S11p after the main session's lookup; frontend Q64b (sized, whole), then what is left of Q64 (to be read again and cut), Q49, Q53, and Q99, Q92 and Q90 each after the main session's decision; the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90.
+
+---
+
+## 2026-11-30, session 26, seventh pass, after the round: Q64b cut, so that the frontend agent has an item ready
+
+**Why:** the entry below ends with the frontend agent's next item waiting for the main session ("what is left of Q64, after the main session has read it again and cut it"). By the lesson of the sixth pass that reading is the main session's next task, in the same pass.
+
+**Done (main session, no file but the checklist):** what is left of Q64 read against today's code, on a copy, the dashboard file's 91 tests. An assignment to `on...` through `document` or `window` fails today by Q70's line, and the word `onclick` is refused anywhere on the page; the bare `onerror = ...` passes all 91. Cut off as Q64b with its decision: the names that begin with `on` and stand in front of an assignment sign are, in the two scripts, none and the page's own `once`. The rule was tried on today's page and on single lines. Q64 keeps the properties (`.ping`, `.target`, `.href`, `.src`, `.background`) and the class by assignment.
+
+**Docs:** checklist: Q64's note, Q64b new behind Q64a's record, "Counts" (209 done, 84 open: 29 security, 0 harness, 11 bugs, 38 quality, 6 features; counted from the file), "Next in order", "Last updated".
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S19d (sized, whole); frontend Q64b (sized, whole).
+
+---
+
+## 2026-11-30, session 26, seventh pass: S19c (a database URL that cannot be read is refused in fixed words) and Q114 (`classList` gets written-out words)
+
+**Asked:** "Okay Q114 for frontend and S19C for backend."
+
+**How it was read:** as named, one item each. Announced to the owner in one line before the tasks went out, with the note that S19c's open point is decided first.
+
+**Before the round (main session):** Q114 was ready (sixth pass). S19c's decision: the URL is refused by a validator of `Database_URL` in `Settings`, not around the engine's line, because `app/db/session.py` and `alembic/env.py` both take it from the settings and the error then has the form of every other refused setting; `make_url` inside `try`, a `ValueError` of fixed words, `from None`. Tried on a subclass with three wrong URLs, a right one, the tests' and the default; `sqlalchemy` is on S11o's list of imports. Seen and left: `errors()` and `json()` of the error hold the input, as for every setting. Written into the item before the task went out.
+
+**Done (backend agent, reused by name), S19c:** the import and the validator in `app/core/config.py`; one parametrized test, three cases, in `tests/test_security.py`, written first and seen failing.
+
+**Done (frontend agent, reused by name), Q114:** the one assert behind Q64a's line, three lines of comment; it chose the place for a reason (an older comment beside Q79's lines says "the line above").
+
+**Checked (main session):** both diffs read; 828 tests pass (648 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; Q114's four mutations and S19c's three run again on a fresh copy (whole, with `frontend/`): Q114's each fail that one test; S19c's check taken out and the value in the words each fail its test, `from None` taken out passes; `.venv/tmp` holds pytest's two folders only (an empty `mut` folder the two agents had left to each other was removed); no `__pycache__` outside `.venv`.
+
+**Found:**
+- S19c's `from None` is held by no test. Tried by the main session: the printed traceback of the inner error (`errors()[0]["ctx"]["error"]`) shows the piece without it and not with it, so one line of test can hold it. New item S19d, sized, whole.
+- Backend, with the validator in place: wrong URLs that `make_url` reads and the engine refuses with a piece (the password as the scheme, a made-up SQLite URL), and right-looking ones with the password in another place. Notes on S19c, no item: none is a mistake somebody makes by accident.
+- Frontend: an assignment inside `toggle`'s second place and `className += ...` pass all 91: they go to what is left of Q64. `tailwind.config = { safelist: [note], ` in the settings script passes all 91: Q99's, which waits for the main session's decision.
+
+**Decided:** S19c's place and form; S19d as an item (the owner's rule: every defence is switched off once); the backend's other findings as notes.
+
+**Lesson** (walkthrough, section 6): a mutation that passes is a finding too; every line of a defence is taken out once.
+
+**Docs:** checklist: Q114 and S19c ticked with their records, S19d new; "Last updated", the commands' count (828), "Counts" (209 done, 83 open: 29 security, 0 harness, 11 bugs, 37 quality, 6 features; counted from the file), "Next in order", the session's line. Walkthrough: "Last updated", the file map's rows for `app/core/config.py`, `tests/test_security.py` and `tests/test_dashboard.py`, one lesson, section 8's count.
+
+**What changed for a user:** whoever starts the server with a database address typed wrong (the `@host` missing, the password where the port belongs) is told that `Database_URL` cannot be read and how it is written, and the password is not printed. The page did not change.
+
+**Background and promises:** nothing runs; no routine; both agents are finished and idle; no promise open.
+
+**Uncommitted on `be940db`:** `app/core/config.py`, `tests/test_security.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S19d (sized, whole); frontend what is left of Q64, after the main session has read it again and cut it; the main session that cut, then S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
+## 2026-11-30, session 26, sixth pass: S19b (the printed settings leave the database URL out) and Q64a (two words with `Attribute`)
+
+**Asked:** "Okay yeah, do it for both of them."
+
+**How it was read:** the two items the last reply had named: S19b for the backend agent, Q64 for the frontend agent. Announced to the owner in one line before the tasks went out, with the note that Q64 is sized first.
+
+**Before the round (main session):** S19b was ready (fifth pass). Q64 read against today's code: it is three things (attributes given by a call, assignments to a property that begins with `on`, the properties `.ping`, `.target`, `.href`, `.src`, `.background`), so it was cut. Today the scripts say `setAttribute` once and `removeAttribute` once. Tried on a copy, the dashboard file's 91 tests: five lines that give an attribute by a call pass all 91. Two of the item's other cases fail an older test today; that is written into Q64 as to be found out before its rest goes out. Decided for the first part, Q64a: say what is there, `re.findall(r"\w*Attribute\w*", PAGE) == ["removeAttribute", "setAttribute"]`; the cost, an honest `getAttribute`, is named. Written into the checklist before the tasks went out.
+
+**The agents:** `backend` started in this pass (general-purpose, in the foreground, one call), with every rule in its brief; `frontend` reused by name. Each was told of the other, of its files, and that the count may be one higher.
+
+**Done (backend agent), S19b:** `Database_URL: str = Field(default=..., repr=False)` in `app/core/config.py`, one line of comment; one test in `tests/test_security.py`, written first and seen failing. Its probes: `model_dump()` and its kin give the URL whole, as they should; an error for another field does not show it.
+
+**Done (frontend agent), Q64a:** the one assert at the end of the `ASKS` test, three lines of comment. It corrected the brief: `['set' + 'Attribute']` is seen by the line, `['setAttr' + 'ibute']` is not.
+
+**Checked (main session):** both diffs read; 825 tests pass (645 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; S19b's mutation run again on a copy with its one test (passes with the word, fails without); Q64a's five mutations run again on a fresh copy, each failing that one test alone; `.venv/tmp` holds pytest's two folders only; no `__pycache__` outside `.venv`. One slip of the main session's own: its first copy for S19b's mutation was made without `frontend/`, and the app does not start without that folder; made again whole.
+
+**Found:**
+- Backend: a wrongly typed database URL (no `@host`, or the password in the port's place) stops the start with SQLAlchemy's `invalid literal for int() with base 10: 'S3cr3tPw'`. Run again by the main session with `make_url` and `create_async_engine`, no connection made: so. New item S19c; where the URL is refused is to be decided first. Its other two findings are B13 (known) and a note.
+- Frontend: a class given by `classList` from a name passes every test, and Tailwind's script turns a class into a rule that can name an address. Run again by the main session, also as `classList.add(lead.source)` in a function: all 91 pass. New item Q114, its rule tried on today's page (nine uses, holds). The assignments it named go to what is left of Q64.
+
+**Decided:** S19b's way (fifth pass); the cut of Q64 and Q64a's rule; Q114 sized, whole; S19c needs its decision before it is sized.
+
+**Lesson** (walkthrough, section 6): an agent with nothing to do is a question for the main session; an item that waits for the main session is its next task.
+
+**Docs:** checklist: Q64's note and Q64a (ticked, with its record), Q114 new; S19b ticked with its record, S19c new; "Last updated", the commands' count (825), "Counts" (207 done, 84 open: 29 security, 0 harness, 11 bugs, 38 quality, 6 features; counted from the file), "Next in order", the session's line. Walkthrough: "Last updated", the file map's rows for `app/core/config.py`, `tests/test_security.py` and `tests/test_dashboard.py`, one lesson, section 8's count.
+
+**What changed for a user:** whoever prints the settings, or logs them, no longer sees the database's address and password. The page did not change.
+
+**Background and promises:** nothing runs; no routine; both agents are finished and idle; no promise open.
+
+**Uncommitted on `be940db`:** `app/core/config.py`, `tests/test_security.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q114 (sized, whole); backend S19c after the main session's decision; the main session that decision, then S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
+## 2026-11-30, session 26, fifth pass: Q113 (`SKELETON_ROW` is one fixed text), and S19b cut for the backend agent
+
+**Asked:** "Okay, QQ113 to frontend and again tell me: why is the backend free till now? When will it start working?"
+
+**How it was read:** "QQ113" is Q113 (said so in the first line of the reply); one item for the frontend agent. The second half is a question, answered in the same reply in full: the backend agent is free because only the frontend agent was named in each round and an agent starts on the owner's word, and because its items (what is left of S19, S20, S25) were written on the second day and are each read against today's code and cut before they go out; it starts in the round the owner names it. So that there is an item to name, the main session cut the next part of S19 in this pass. The backend agent was not started: no item was named for it.
+
+**Before the round (main session):** Q113's rule and its two mutations had been tried in the fourth pass. Decided now: the count of the name `SKELETON_ROW` is left out, a third use has nowhere to go that is not held. Written into the item before the task went out.
+
+**Done (frontend agent, reused by name):** in `tests/test_dashboard.py`, at the end of `test_skeleton_is_one_page_of_rows_built_by_the_script`: one assert, the constant's line is one text in single quotes with no quote sign and no backslash inside, once; two lines of comment. The page did not change.
+
+**Checked (main session):** the diff read; 824 tests pass (644 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; both mutations run again on a fresh copy, each failing that one test alone; `.venv/tmp` holds pytest's two folders only; no `__pycache__` outside `.venv`.
+
+**Found (the agent's survivors):** three, none of which brings a value into the table as markup (an assignment to the `const`, which a browser refuses at load; `console.log` of it; `${note}` in a text in single quotes). Notes on Q113, no item. The line of items that began with Q100 (what reaches the table's body as markup) has no open item after this one.
+
+**While the agent worked (main session), S19 read against today's code:** what is left of it is `.env.example` and the database URL in `repr(settings)`. Tried: with a URL that carries a password in the environment, `repr(settings)` and `str(settings)` both show it. Tried on a subclass: `Field(..., repr=False)` leaves the field out of both and keeps `settings.Database_URL` as it is. Cut off as S19b, with the decision in the item: the one word, not `SecretStr` (two more files) and not a `repr` of our own (it would have to read every form of a URL right). Sized: one word in `app/core/config.py`, one test; whole.
+
+**Decided:** as above. S19 keeps `.env.example`; S20 and S25 are still to be read and cut.
+
+**Lessons:** none new.
+
+**Docs:** checklist: Q113 ticked with its record; S19's note of this pass and S19b new below S19a; "Last updated", "Counts" (205 done, 83 open: 29 security, 0 harness, 11 bugs, 37 quality, 6 features; counted from the file), "Next in order", the session's line. Walkthrough: "Last updated" and the file map's row for `tests/test_dashboard.py`. The commands and section 8 still say 824, as the run does.
+
+**Background and promises:** nothing runs; no routine; the one agent is finished and idle. One thing was said in the reply as being done in this turn, the cutting of S19's next part: done, above. No promise open.
+
+**Uncommitted on `be940db`:** `tests/test_dashboard.py` and the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S19b (sized, whole); frontend Q64 (to size first), then Q49, Q53; the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
+## 2026-11-30, session 26, fourth pass: Q112 (`showSkeleton` is its five lines)
+
+**Asked:** "All right Q112 for frontend."
+
+**How it was read:** one item for the frontend agent; the backend agent was not named, so it got nothing and is still not started. Announced to the owner in one line before the task went out.
+
+**Before the round (main session):** Q112's list tried with a script on a copy, the dashboard file's 91 tests with each change alone. It holds on today's page; the item's five mutations each pass all 91 and are each stopped by it, and so is a sixth (a second statement on the footer's line). Two changes were held already and were named in the brief as no cases: a text joined in `setFooter`'s call (Q30's test) and a parameter (two older tests). Decided: Q30's line `"setFooter('Loading opportunities…');" in skeleton` stays, although the list says it too, because it stands in another test that reads on its own. Written into the item before the task went out.
+
+**Done (frontend agent, reused by name):** in `tests/test_dashboard.py`, behind Q111's line: one assert, the body of `showSkeleton` as a list of its lines, with two lines of comment. The page did not change.
+
+**Checked (main session):** the diff read; 824 tests pass (644 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; the five mutations run again on a fresh copy, each failing `test_placeholders_and_busy_state_leave_with_any_row_write` alone; `.venv/tmp` holds pytest's two folders only; no `__pycache__` outside `.venv`.
+
+**Found (the agent's survivors):** one that puts markup into the table: a text joined to `SKELETON_ROW`, the row `showSkeleton` writes. Run again by the main session as the agent wrote it (`+ note + ''` behind the text: all 91 pass) and in the form somebody would write (a name joined into the middle of the text: all 91 pass). Three kin were tried too and fail the older test already (`+ note;` without the empty text, backticks with `${note}`, `let` with `+=`). One new item, Q113: `SKELETON_ROW` is one fixed text, in the way of Q109; its rule was tried on today's page and holds. The agent's other survivors are notes on Q112: `async`, a click listener, `$` given another meaning, `skeletonShown` set behind the function, and `setFooter` not held line by line (it writes text into the footer).
+
+**Decided:** Q113 is sized (one assert) and goes out whole; security first, so before Q64. `setFooter` gets no item: what it writes is text, through `textContent`, and not the table.
+
+**Lessons:** none new. The round went the way of section 6's last lesson: with both writers held, the survivor moved to what the writer writes.
+
+**Docs:** checklist: Q112 ticked with its record, Q113 new behind it, "Last updated", "Counts" (204 done, 83 open: 28 security, 0 harness, 11 bugs, 38 quality, 6 features; counted from the file), "Next in order", the session's line. Walkthrough: "Last updated" and the file map's row for `tests/test_dashboard.py`. The commands and section 8 still say 824, as the run does.
+
+**Background and promises:** nothing runs; no routine; the one agent is finished and idle; no promise open.
+
+**Uncommitted on `be940db`:** `tests/test_dashboard.py` and the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q113 (sized, whole), then Q64, Q49, Q53; backend has no item ready (what is left of S19, S20 and S25 are each to be read against today's code and cut first; S11p waits for the main session's lookup); the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
+## 2026-11-30, session 26, third pass: Q111 (the page names `leads-table-body` three times)
+
+**Asked:** "All right Q111 for frontend."
+
+**How it was read:** one item for the frontend agent; the backend agent was not named, so it got nothing and is still not started. Announced to the owner in one line before the task went out.
+
+**Before the round (main session):** Q111's rule tried with a script on a copy, the dashboard file's 91 tests with each change alone. Today's page says the name three times; the item's four mutations each pass all 91 and each make it four. One case of the item was wrong and was corrected in it: `document.querySelector('tbody').append(note);`, written down as "expected to pass still", fails an older selector test already. What the count does not reach, and passes: the name put together from pieces. The wording of Q109's mended sentence was decided. All of it written into the item before the task went out.
+
+**Done (frontend agent, the same one as in the second pass, reused by name):** in `tests/test_dashboard.py`: `assert PAGE.count("leads-table-body") == 3` behind Q110's line, with two lines of comment, and the one stale sentence of Q109's comment replaced. The page did not change.
+
+**Checked (main session):** the diff read; 824 tests pass (644 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; the four mutations run again on a fresh copy, each failing `test_placeholders_and_busy_state_leave_with_any_row_write` alone; `.venv/tmp` holds pytest's two folders only; no `__pycache__` outside `.venv`.
+
+**Found (the agent's survivors):** three, all through `showSkeleton`, the body's other writer, which no test holds line by line: a line more in it that writes into the body, or that hands `body` to a name outside the function. The first run again by the main session, with two of its kin: all 91 pass. One new item, Q112: `showSkeleton` is its five lines, in the way of Q110; its list was tried on today's page and holds.
+
+**Decided:** Q112 is sized (one assert) and goes out whole; whether Q30's older `in skeleton` line then says nothing new is to be named by the agent and decided before it is touched.
+
+**Lessons:** none new. The try before the brief found the item's wrong "expected to pass" case: a sentence in an item about what the tests will do is tried like any other (section 6 has it).
+
+**Docs:** checklist: Q111 ticked with its record, Q112 new behind it, "Last updated", "Counts" (203 done, 83 open: 28 security, 0 harness, 11 bugs, 38 quality, 6 features; counted from the file), "Next in order", the session's line. Walkthrough: "Last updated" and the file map's row for `tests/test_dashboard.py`. The commands and section 8 still say 824, as the run does.
+
+**Background and promises:** nothing runs; no routine; the one agent is finished and idle; no promise open.
+
+**Uncommitted on `be940db`:** `tests/test_dashboard.py` and the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q112 (sized, whole), then Q64, Q49, Q53; backend has no item ready (what is left of S19, S20 and S25 are each to be read against today's code and cut first; S11p waits for the main session's lookup); the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
+## 2026-11-30, session 26, second pass: Q110 (`setRows` is its four lines)
+
+**Asked:** "Okay Q110 for frontend."
+
+**How it was read:** one item for the frontend agent; the backend agent was not named, so it got nothing and was not started. Announced to the owner in one line before the task went out.
+
+**Before the round (main session):** Q110 read and its rule tried with a script on a copy, the dashboard file's 91 tests with each change alone. The rule (the body of `setRows`, as the older test cuts it, split at a line's end and twelve spaces, equal to its four lines) holds on today's page. Four changes passed all 91 and are stopped by it: the line of the finding above the write, `html += note;` above the write, `html = note + html; body.innerHTML = html;` on one line, `body.append(note);` behind the write. Four were held already and are not said again: `body.innerHTML = html + note;`, a second parameter with a default, `insertAdjacentHTML` behind the write (Q71), a second `function setRows(html) {` further down (Q100's count), so the item's "`function setRows(` stands once" was left out. Decided: the item goes out whole; the new line takes the place of the older test's `in set_rows` line, which it says whole. Written into the item before the task went out.
+
+**The agent:** `frontend` started (general-purpose, in the foreground, one call), with every rule in its brief: the folder, offline, no Git write, no docs, one task, nothing left running, no other agents; the mutations on a copy under `.venv/tmp/mut/q110/`.
+
+**Done (frontend agent):** in `tests/test_dashboard.py`, `test_placeholders_and_busy_state_leave_with_any_row_write`: one assert in place of one, three lines of comment. The page did not change. Five mutations, each passing all 91 before the line and failing the test with it.
+
+**Checked (main session):** the diff read (one file, four lines in, one out); 824 tests pass (644 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; the five mutations run again on a fresh copy, each failing that one test; `.venv/tmp` holds pytest's two folders only; no `__pycache__` outside `.venv`.
+
+**Found (the agent's survivors, with the line in place):** writers of the table's body that go around `setRows` (`$('leads-table-body').append(note);` behind `renderTable`'s if/else, and its kin), and a second `<tbody>` with the same id in front of the real one: both run again by the main session, all 91 pass. They are one new item, Q111: the page names `leads-table-body` three times. Kept as notes on Q110, not items, because nobody writes them by accident: `async function setRows`, `$` given another meaning, `html = note;` in front of the function, `skeletonShown = true;` behind `renderTable`'s if/else. Q109's comment has one sentence that Q110 made stale; its mending is a step of Q111.
+
+**Decided:** Q111 is a quality item, not a security one: what goes around `setRows` this way is written as text, not as markup. It is sized (one count, one sentence of a comment) and goes out whole.
+
+**Docs:** checklist: Q110 ticked with its record, Q111 new behind it, "Last updated", "Counts" (202 done, 83 open: 28 security, 0 harness, 11 bugs, 38 quality, 6 features; counted from the file), "Next in order", the session's line. Walkthrough: "Last updated", the file map's row for `tests/test_dashboard.py`, one lesson at the end of section 6. The commands and section 8 still say 824, as the run does.
+
+**Background and promises:** nothing runs; no routine; the one agent is finished and idle; no promise open.
+
+**Uncommitted on `be940db`:** `tests/test_dashboard.py` and the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q111 (sized, whole), then Q64, Q49, Q53; backend has no item ready (what is left of S19, S20 and S25 are each to be read against today's code and cut first; S11p waits for the main session's lookup); the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
+## 2026-11-30, session 26, first pass: the rules read, setup of checkout `leadsense-v-base`
+
+**Asked:** "go and check out the preferences.md file. Whatever is written in there, we are going to follow that as a habit for this chat. Based on everything that is in there, just set up the whole environment and all."
+
+**How it was read:** a setup turn as section 1 of `PREFERENCES.md` describes it; "as a habit" as before: the file is followed in every turn of the conversation without being told again. Replies are one line (section 4). No source file edited, no agent started, no commit.
+
+**Base:** `be940db` ("Sync LeadSense updates from leadsense-v-lab"), which holds all of session 25: the owner committed its eight paths (the checklist counts 201 done and 83 open, `app/main.py` holds `short_loc` and `MORE_ERRORS`). The tree was clean before this entry.
+
+**Rules:** `PREFERENCES.md` read whole, 96 lines, 11 sections. Nothing in it was new and no rule changed; it is followed from this turn on, the one-line replies of section 4 and the folder rule of section 3 included.
+
+**Setup:** `.venv` built in the repo root from Python 3.15.2, `TMPDIR` set to `.venv/tmp`, the dependencies of `requirements-dev.txt` installed with `pip --no-cache-dir` and `PIP_CONFIG_FILE=/dev/null` (pytest 9.2.0); no `uv`, nothing written outside the folder. The install ran as a background task of a few minutes and had ended before the tests were run.
+
+**Check:** 824 tests pass in about 3 seconds (644 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`: the numbers the docs name. The checklist counted from the file: 201 done, 83 open, as its "Counts" line says (71% by items, 201 of 284). No `__pycache__` outside `.venv`; `.venv/tmp` holds only pytest's own two folders.
+
+**Read and looked at:** the two dependency files (`requirements.txt` is UTF-16, left as it is), `pytest.ini`, `.gitignore`, the journal's entry of session 25's eighth pass, the checklist's head (rules, commands, counts, "Next in order"), the walkthrough's head and section 8, and the list and sizes of the files under `app/`, `frontend/`, `alembic/` and `tests/`.
+
+**Found:** nothing new.
+
+**Changed:** this entry, the "Last updated" lines of the checklist, the walkthrough and `PREFERENCES.md`, and a "Session 26" line under the checklist's standing rules. Counts, "Next in order" and the walkthrough's standing parts stand as session 25 left them.
+
+**Background and promises:** nothing runs, no routine, no agent exists in this conversation yet; no promise open.
+
+**Uncommitted on `be940db`:** the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** as session 25 left them: frontend Q110 (sized, whole), then Q64, Q49, Q53; backend has no item ready (what is left of S19, S20 and S25 are each to be read against today's code and cut first; S11p waits for the main session's lookup); the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
 ## 2026-11-30, session 25, eighth pass: wrap-up of the session
 
 **Asked:** "Okay start wrapping up the chat now. If there are any promises left unfulfilled, then just quickly fulfill them."

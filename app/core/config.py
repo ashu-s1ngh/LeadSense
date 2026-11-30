@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, BeforeValidator, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 # The token goes into a request header, so no line break or control character may get that far. GitHub's tokens
 # fit; one pasted with quotes or with `Bearer ` in front is refused at start-up, not by GitHub an hour later.
@@ -24,7 +25,8 @@ def plain_token(secret: SecretStr) -> SecretStr:
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "LeadSense"
-    Database_URL: str = "sqlite+aiosqlite:///./leadsense.db"
+    # The address of a real database carries its password; `repr=False` leaves it out of `repr` and `str` of the settings.
+    Database_URL: str = Field(default="sqlite+aiosqlite:///./leadsense.db", repr=False)
     # Echo prints every SQL statement with its values, and only then do database errors show them too; keep it off.
     DB_ECHO: bool = False
     SCHEDULER_ENABLED: bool = True
@@ -65,6 +67,19 @@ class Settings(BaseSettings):
     # when the app does not start: a secret under a misspelt name (`GITHUB_TOKN`) would be printed there. With
     # `hide_input_in_errors` the key and the fault are named and the value is left out; the start still stops.
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=True, hide_input_in_errors=True)
+
+    # SQLAlchemy's own error for an address it cannot read repeats the piece it stopped at, and with the `@host` left
+    # out that piece is the password; the engine is built when the app is imported, so it would be printed at start-up.
+    # Here the address is refused in fixed words, `from None` keeps SQLAlchemy's error from being chained behind
+    # ours, and an address that can be read is handed back unchanged.
+    @field_validator("Database_URL")
+    @classmethod
+    def readable_url(cls, value):
+        try:
+            make_url(value)
+        except Exception:
+            raise ValueError("Database_URL is not an address SQLAlchemy can read; it is written scheme://user:password@host:port/name") from None
+        return value
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
