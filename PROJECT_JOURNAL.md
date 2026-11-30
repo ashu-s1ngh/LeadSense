@@ -4,6 +4,255 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-30, session 25, eighth pass: wrap-up of the session
+
+**Asked:** "Okay start wrapping up the chat now. If there are any promises left unfulfilled, then just quickly fulfill them."
+
+**Promises:** none open. Each reply of the session said what was being done in that turn (the setup; the sizing and the sending of each round's tasks; once, that an item had been cut and only its first part sent; once, that a named item was closed as already held and what the backend agent got instead), and each of those was done and is in the docs. The "next" at the end of the replies and of the entries below names what comes next and is not a promise (the owner's rule); nothing of it was started.
+
+**Automations:** none to delete. No routine was created in this conversation, and its list of routines, read now, is empty. Only this conversation was looked at, by the folder rule.
+
+**Background, checked one by one, this conversation only:**
+- Background tasks and monitors: none (the one of the session, the install of the first pass, ended before the tests were run).
+- Agents: the two, `backend` and `frontend`, both finished with their last task and idle.
+- Processes of this folder: no pytest, no server.
+- Leftovers: no mutation copy and no scratch file under `.venv/tmp/` (pytest's own two folders only), no `__pycache__` outside `.venv`, no stash, no new file or folder at the root or in `tests/`.
+
+**Final check:** 824 tests pass (644 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`.
+
+**Docs against the code:** the checklist's counts were counted again from the file and agree (201 done, 83 open: 28 security, 0 harness, 11 bugs, 38 quality, 6 features); the nine items of the session are ticked, and Q110 and what is left of S19 stand open; the checklist's command line and the walkthrough's section 8 say 824, as the run does; the walkthrough's file map names `short_loc`, the 32 errors and `hide_input_in_errors` and what the session added to both test files; its section 3 says what a 422 answer and a refused setting give back; its section 6 holds the session's four lessons; `PREFERENCES.md` has only its "Last updated" line changed, from the first pass.
+
+**What the session did** (it began with 813 tests, 192 done, 88 open; it ends with 824 tests, 201 done, 83 open; 9 items done, 4 new, of which 3 were done in the session; by the count of items the project stood at 69% (192 of 280) and stands at 71% (201 of 284)):
+
+| Pass | Asked | Done |
+|---|---|---|
+| 1 | follow `PREFERENCES.md` as a habit; setup | `.venv`, 813 pass; all of session 24 found in Git at `aa9aaa4` |
+| 2 | Q108; "what is the second one going to do? Start that one too" | the two agents created; Q108 done; for the backend S36b chosen, cut in two (S36c), its first part done; 818 tests |
+| 3 | Q106, S36c | both done, sent whole after the main session's decisions; 823 tests |
+| 4 | Q107, S18 | Q107 done; S18 closed as already held, not sent; S19a cut from S19 and done instead; 824 tests |
+| 5 | Q102, frontend alone | done; Q109 new; the backend agent got nothing |
+| 6 | Q109, frontend alone | done; Q110 new; the backend agent got nothing |
+| 7 | how much of the project is done | 201 of 284 items, 71%, with the numbers of each phase; nothing changed |
+| 8 | wrap-up | this entry |
+
+**What changed for a user:** a request that is refused with 422 gets a small answer whatever it sent: the name of an unknown key comes back as its first 64 characters (S36b), and at most 32 errors are listed, with one fixed entry behind them when there were more (S36c). Whoever starts the server with a wrong `.env` is told the key and the fault without the value (S19a). The page did not change.
+
+**What changed for whoever works on the code, each until the test is changed on purpose:** the rows' call begins and ends as written (Q108); the lines from that call to the row's `return` are a list (Q106); `scoreOf` is its one line (Q107); the page says `setRows` five times, with its bracket or without (Q102); the row of a failed load is one fixed text (Q109).
+
+**Decisions of the main session:** the cut of S36b and its way (64 characters, no mark, the case of 60,000 characters); S36c's number (32, from the 24 faults of an honest wrong lead) and that the answer says so (`MORE_ERRORS`); Q106 as one list; S18 closed with the tests named; S19a as the first part of S19 and its way (one word, unknown keys still refused); the rules of Q108 and Q109, each tried on the page first; which survivors became items (Q109, Q110: what a person writes by accident, and the function everything goes through) and which stayed notes.
+
+**Rules given or changed in the session:** none. `PREFERENCES.md` was read in the first pass; only its "Last updated" line changed. One item per agent per round, named by the owner; in the second pass the owner left the second agent's item to the main session, and in the fifth and sixth named one agent alone.
+
+**Lessons of the session, in short** (walkthrough, section 6): an item's numbers grow old (S36b's case was out of reach since the body limit); a limit's number comes from the honest case, and a report that says what it did not run again tells the main session what to run; an old item is read against today's code before it goes out (S18, S19); "held by the tests of ..." in a comment is a claim and is tried.
+
+**Uncommitted on `aa9aaa4`** (8 paths, no new file): `app/main.py`, `app/core/config.py`, `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's: a later conversation in a fresh checkout has this work only if they were committed.
+
+**Waiting for the owner:** the commit of the eight paths; S11ae (the word to run Node, which stands outside the folder); and as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13 (Q29 waits for it), S12 (D2).
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q110 (sized, whole), then Q64, Q49, Q53, and Q99, Q92 and Q90 each after the main session's decision; backend has no item ready: what is left of S19 (the password of a database URL in `repr(settings)`; `.env.example`), S20 and S25 are each to be read against today's code and cut first, and S11p waits for the main session's lookup; the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90.
+
+---
+
+## 2026-11-30, session 25, seventh pass: how much of the project is done
+
+**Asked:** "Okay just give me a report of how much is done in the project. Give me the numbers, percentage, and all."
+
+**How it was read:** a question, so it was answered in full and as briefly as it could be (section 4 of `PREFERENCES.md`): a small table and four lines. Nothing was changed and no agent was used.
+
+**Answered, counted from the checklist's file by its phases:** 201 of 284 items done, 83 open, 71%; 824 tests pass. Setup and audit 3 of 3; test harness 20 of 20; security 87 of 115 (76%); bugs 3 of 14 (21%); quality and operations 88 of 126 (70%); features 0 of 6. Said with it: this conversation closed 9 items and found 4, so the percentage moved from 69% to 71%; the count flatters the product, because the items are not of one size and the features and bugs, the large ones, are almost untouched; 7 open items wait for the owner; the session's work is uncommitted in 8 files.
+
+**Background and promises:** nothing runs; no promise open.
+
+---
+
+## 2026-11-30, session 25, sixth pass: Q109 (the row of a failed load is one fixed text)
+
+**Asked:** "All right now 109 Q 109 for frontend."
+
+**How it was read:** Q109 for the frontend agent; no item was named for the backend agent, so it got nothing, as in the fifth pass. The owner was told so before the agent got anything.
+
+**Before the round:** Q109 sized, whole. The rule decided and tried with a script on today's page and four changed copies of its text: the call stands once, to the letter, and `setRows('` stands once. `setFooter` on the same line writes with `textContent`, so it is left. Written into the item first.
+
+**Q109, done by the frontend agent:** one assert with its comment behind Q101's lines; Q100's comment mended in two sentences (what holds that row; a clause that was stale since Q103); no new test; the page untouched. Four mutations fail with the line; two of them passed without it, the other two already failed three older tests.
+
+**Found after it:** the agent's survivor went one step down, into `setRows` itself: a line above the write that changes `html`. The main session ran that line alone on a fresh copy: 824 pass; a change of what stands behind `innerHTML =` fails an older test. Every row goes through `setRows`, so the function's own lines are the next thing to hold: Q110, very small, in the way of Q105 and Q106.
+
+**Checked by the main session:** the diff of the test file, read; 824 tests pass in about 3 seconds (644 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; on a fresh copy the finding of Q109: the test fails, 823 pass; then the two changes inside `setRows`; the copy deleted; `.venv/tmp` holds only pytest's own two folders; no `__pycache__` outside `.venv`.
+
+**Security:** a test only; today's page writes a fixed text there.
+
+**What changed for a user:** nothing.
+
+**Docs:** checklist (Q109 ticked with its result, Q110 new behind it, counts 201 done and 83 open: 28 security, 0 harness, 11 bugs, 38 quality, 6 features; "Next in order"; the session's line), walkthrough (file map's row of `tests/test_dashboard.py`; the count stands at 824; no new lesson: it is Q104's again, "when a rule says everything goes through X, the next item is X itself"), this entry.
+
+**Background and promises:** nothing runs; both agents idle (the backend agent since the fourth pass); no routine; no promise open.
+
+**Uncommitted on `aa9aaa4`** (8 paths, no new file): `app/main.py`, `app/core/config.py`, `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q110, then Q64; backend has no item ready: what is left of S19, S20 and S25 are each to be cut first, S11p waits for the main session's lookup; the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
+## 2026-11-30, session 25, fifth pass: Q102 (the name `setRows` is counted with its bracket or without)
+
+**Asked:** "Okay let's just start only one agent in this turn: Q102 for frontend, just one."
+
+**How it was read:** one item, for the frontend agent alone; the backend agent gets nothing in this round, and nothing was looked for in its place. The owner was told so before the agent got anything.
+
+**Before the round:** Q102 sized, whole. Counted again on today's page: `setRows` five times (the comment above the function, the function's line, three calls), `setRows(` four times, as the item's steps say; each of the item's six changes adds a sixth name or takes a bracket away. Written into the item first.
+
+**Q102, done by the frontend agent:** Q100's line reads `assert PAGE.count("setRows") == 5 and PAGE.count("setRows(") == 4`, its comment mended; no new test; the page untouched. Each of the six, as an added line in a new function, passes with the old line and fails with the new. Two survivors, notes (the name in pieces; the page's comment and a new caller changed together).
+
+**Found beside it:** the row of a failed load passes every test with `error.message` joined into it. Q100's comment had said that row's line was held by four older tests; they hold its beginning and its words. The main session ran it on a fresh copy: 824 pass. A person writes exactly that line to show the reason, so it is an item: Q109, very small, in the way of Q101, with the two stale sentences of the comment to be mended in the same change.
+
+**Checked by the main session:** the diff of the test file, read; 824 tests pass in about 3 seconds (644 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; on a fresh copy `answer.text().then(setRows);` in a new function: the test fails, 823 pass; then the finding: 824 pass; the copy deleted; `.venv/tmp` holds only pytest's own two folders; no `__pycache__` outside `.venv`.
+
+**Security:** a test only. Q109 is a door that stands open in the tests, not in the page: today's row is a fixed text.
+
+**What changed for a user:** nothing.
+
+**Docs:** checklist (Q102 ticked with its result, Q109 new behind it, counts 200 done and 83 open: 28 security, 0 harness, 11 bugs, 38 quality, 6 features; "Next in order"; the session's line), walkthrough (file map's row of `tests/test_dashboard.py`, one lesson at the end of section 6; the count stands at 824), this entry.
+
+**Lesson:** "held by the tests of ..." in a comment is a claim, and it is tried when the thing next comes by (walkthrough, section 6).
+
+**Background and promises:** nothing runs; both agents idle (the backend agent since the fourth pass); no routine; no promise open.
+
+**Uncommitted on `aa9aaa4`** (8 paths, no new file): `app/main.py`, `app/core/config.py`, `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q109, then Q64; backend has no item ready: what is left of S19, S20 and S25 are each to be cut first, S11p waits for the main session's lookup; the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
+## 2026-11-30, session 25, fourth pass: S18 closed (already held), S19a (a refused setting's value is not printed) and Q107 (`scoreOf` hands back a number)
+
+**Asked:** "Q107 to frontend and S18 to backend."
+
+**How it was read:** one item per agent, as named; each sized first.
+
+**S18, read against today's code and closed, not sent:** the item ("one global error handler") is from the second day and older than S44b, which did its work with a layer of our own. Each thing it asks has an older test: the fixed body, the error's text nowhere, the CORS header on the 500, the error raised again so that the server logs it once. The one doubt was `debug=True`: tried on a copy with `debug=True,` added to `FastAPI(...)`: 1 failed, 822 passed, the test of the error outside the layer, as its comment says. Closed with the tests named in the item; nothing changed in the code.
+
+**What the backend agent got instead:** the owner had asked in the second pass that the second agent have a task, and the assignment is delegated, so the main session took the next open item of the backend's files, S19, and read it against the code. Its first example is no longer true (`GITHUB_TOKEN` is a setting and a `SecretStr` since S4c). Its true part, tried now: a secret under a misspelt key in `.env`, or any value of the wrong kind, is printed in the error that stops the start (`input_value='ghp_SECRETVALUE123'`). That part was cut off as S19a. Decided and tried on a class made from `Settings`: `hide_input_in_errors=True`, one word; the key and the fault are still named; an unknown key still stops the start (`extra="ignore"` is B11's and another question). The owner was told in one line before the agents got anything. Count before the round: 197 done, 85 open.
+
+**Q107, before the round:** sized, whole: `scoreOf`'s line in `SCRIPT` once, in the way of Q104's.
+
+**S19a, done by the backend agent:** the word in `Settings.model_config` with its reason above it (`app/core/config.py`); one test in `tests/test_security.py`, a `.env` under `tmp_path` with a misspelt key and a setting of the wrong kind, each value with a marker: the error's text and its `repr` name both keys and hold no marker. The mutation passes the 823 older tests and fails the new one; four tries of its own fail it too. Two survivors, both the gaps the item names (a sentence of our own that quotes a value; the start wrapped to print `errors()`): notes.
+
+**Q107, done by the frontend agent:** one assert with its comment in the test of the rows, behind Q106's lines; no new test; the page untouched. Three mutations pass without the line and fail with it. Survivors, all the name given another meaning (a second `function scoreOf (` with a space, `scoreOf = ...`, `const scoreOf = ...` before the rows' call, `const Number = ...`): notes on Q107. The agent named, for the third round, one rule that would close the kind: each function the rows use is declared once and never assigned. It stays a note.
+
+**Checked by the main session:** the diff of the three files, read whole; 824 tests pass in about 3 seconds (644 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; on a fresh copy with the word taken out and `Number(` taken off: the new test and the test of the rows fail, 822 pass; the copy deleted; `.venv/tmp` holds only pytest's own two folders; no `__pycache__` outside `.venv`; no new file at the root.
+
+**Security:** S19a keeps a secret out of the terminal and the logs when the start fails. Q107 is a test.
+
+**What changed for a user:** whoever starts the server with a wrong `.env` is told the key and the fault, without the value. Nothing else.
+
+**Docs:** checklist (S18 closed with its reasons, S19a new and ticked with its result, the note on S19 of what is left, Q107 ticked with its result, counts 199 done and 83 open: 28 security, 0 harness, 11 bugs, 38 quality, 6 features; the command line says 824; "Next in order"; the session's line), walkthrough (file map's rows of `app/core/config.py` and the two test files, section 3's entry on the token, one lesson at the end of section 6, section 8's count), this entry. `README.md` does not describe start-up errors and stands.
+
+**Lesson:** an old item is read against today's code before it goes out: S18 was already held, and S19's true part was one word (walkthrough, section 6).
+
+**Background and promises:** nothing runs; both agents idle; no routine; no promise open.
+
+**Uncommitted on `aa9aaa4`** (8 paths, no new file): `app/main.py`, `app/core/config.py`, `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q102 (to be sized), then Q64; backend has no item ready: what is left of S19, S20 and S25 are each to be cut first, S11p waits for the main session's lookup; the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
+## 2026-11-30, session 25, third pass: S36c (an answer lists the first 32 errors and says when there were more) and Q106 (the lines before the row's `return`, as a list)
+
+**Asked:** "Q106 to frontend and S36C to backend."
+
+**How it was read:** one item per agent, as named. Both were sized before they went out, and what each left open was decided and written into the item first.
+
+**S36c, before the round:** measured on a copy with S36b in: a body of 55,079 bytes with 5,000 unknown keys of four characters gets 422 with 5,000 errors, 440,012 bytes, eight times the request; 20 unknown keys give 1,742 bytes; the faults of the known fields are listed first, then the unknown keys in the body's order; a list of more than 20 tags is one error. Decided: 32, not the item's "for example 20", because a lead that is honestly wrong can hold 24 faults (four texts and 20 tags); and the answer says so: behind the first 32, one fixed entry of the same shape, `{"type": "more_errors", "loc": [], "msg": "Further errors are not listed"}`. Why it says so: without it a caller mends 32 faults and cannot know why the next answer is 422 again. With the decision taken the item was small enough to go out whole.
+
+**Q106, before the round:** the note of the second pass (a second `return` in the callback) made the two lines of the item too little. Decided: one list of everything from the rows' call to the row's `return`, which says the two lines too, so the item stayed one small thing and went out whole. Tried with a script on today's page and on six changed copies of its text.
+
+**S36c, done by the backend agent:** `ERRORS_MAX`, `MORE_ERRORS` and four changed lines in `hide_input_in_validation_errors` (`app/main.py`); one test with five cases in `tests/test_security.py` (5,000 unknown keys; 32; 33; 33 of two kinds; 3), each answer compared whole and under 6,000 bytes. No older test changed. Six mutations of the brief and eight of its own all fail a test. Its report said two things plainly: the counts were from before its fifth case, and one run with the cap at 2 had shown a sixth failure it did not capture. One survivor, a note: the cut written behind the list gives the same answer.
+
+**Q106, done by the frontend agent:** one assert with its comment in the test of the rows, behind Q108's line; no new test; the page untouched. It made the rule one step tighter than the brief: the comment must be one line, because code on a line with another indent sat inside the comment's piece and passed. Six mutations fail with the line; five of them passed without it. Survivors: a name of the callback given another meaning inside `renderTable` (note on Q106), and Q107's mutation, which passes every test (note on Q107).
+
+**Checked by the main session:** the diff of the three files, read whole; 823 tests pass in about 3 seconds (643 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; on a fresh copy the cap at 2 three times: the same five cases fail each time and the other 818 pass, so the agent's sixth failure was not seen again; then the cut taken out and `const score = lead.score;` put in: three cases of S36c and the test of the rows fail; the copy deleted; `.venv/tmp` holds only pytest's own two folders; no `__pycache__` outside `.venv`.
+
+**Security:** S36c bounds the answer to any body at under 6 KB; the new entry is a fixed text, nothing of the caller's. Q106 is a test.
+
+**What changed for a user:** a request with more than 32 faults is told the first 32 and that there are more. Nothing else.
+
+**Docs:** checklist (S36c and Q106 ticked with their results, the note on Q107, counts 196 done and 85 open: 29 security, 0 harness, 11 bugs, 39 quality, 6 features; the command line says 823; "Next in order"; the session's line), walkthrough (file map's rows of `app/main.py` and the two test files, section 3's entry on the 422 answer, one lesson at the end of section 6, section 8's count), this entry. `README.md` does not describe the 422 answer and stands.
+
+**Lesson:** a limit's number comes from the honest case (24 faults), not from the item's example; and a report that says what it did not run again tells the main session what to run (walkthrough, section 6).
+
+**Background and promises:** nothing runs; both agents idle; no routine; no promise open.
+
+**Uncommitted on `aa9aaa4`** (7 paths, no new file): `app/main.py`, `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q107, then Q102; backend has no item ready: S18 is to be read against today's code and sized first, S11p waits for the main session's lookup; the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
+## 2026-11-30, session 25, second pass: S36b (a long name in `loc` is cut) and Q108 (the rows' call begins and ends as it is written)
+
+**Asked:** "Alright let's start with Q108 and I suppose there should be two agents, right? What is the second one going to do? Start that one too and assign it the task."
+
+**How it was read:** the word to start the two agents, one item each: Q108 for the frontend agent, named by the owner, and for the backend agent an item of the main session's choice (the assignment is delegated). The owner's question was answered in the reply before the agents got anything: which item the second agent gets.
+
+**Choosing the backend's item:** the list said the backend had none ready: S11p waits for a lookup, and S36b, the next open item of its files, had not been sized. S36b was read and sized now. It is a security item (the size of an answer), it needs no decision of the owner, and its steps name two defences: the cut of a name and a cap on the number of errors. So it was cut in two before the round: S36b is the cut alone, S36c (new) is the cap. Count before the round: 192 done, 89 open.
+
+**Decided before the briefs, and written into the items first:**
+- S36b: its case of 100,000 characters is out of reach since S16a (the body limit of 65,536 bytes answers 413), so the case is 60,000 characters. `LOC_PART_MAX = 64` and one small function; every text part of `loc` cut to its first 64 characters, numbers left numbers; nothing put behind a cut name (it would be our text inside the caller's, and a name that really ends so could not be told apart); 64 because a lead's longest field name has 13 characters; cut by characters; no new import.
+- Q108: sized, whole. The rule was tried with a script on today's page and on six changed copies of its text before it went out: the call's first line once, and the row's end with the call's end behind it once.
+
+**The agents:** `backend` and `frontend` were started in this pass, once, both in one call, each with its roles, every rule of `PREFERENCES.md` and one item; they are reused by name from now on. Both ran in the foreground and had ended before the checks.
+
+**S36b, done by the backend agent:** `short_loc(loc)` in `app/main.py`, used by `hide_input_in_validation_errors` for each error. Five new tests in `tests/test_security.py`: four cases through `POST /leads/` (60,000 characters; 64 whole; 65 cut; an emoji as the 64th character whole), each answer under 200 bytes and read strictly as UTF-8, and one that calls the handler directly with two errors, two long names and a number each. That last one was the agent's own: asked to break its rule, it found four partial cuts that passed (only `loc[1]`, only `extra_forbidden`, only the last part, only the first error) and closed them. Mutations on a copy, without the new tests / with them: no cut 0 / 4, the cut at 63 0 / 5, at 65 0 / 4, every part a text 21 / 22.
+
+**Q108, done by the frontend agent:** one assert with its comment in the test of the rows, behind Q105's lines; no new test, the page untouched. Each of five mutations passes without the line and fails with it. Three survivors named with their lines: an own `map` put on `visible` before the call, `visible` made an object with a `map` of its own (both not things a person writes by accident: notes on Q108), and a second `return` in the rows' callback, `if (!score) return lead.source;`, which is Q106's ground and is written into Q106 with what it means for that item (the lines before the row's `return` held as a list).
+
+**Checked by the main session:** the diff of the three files, read whole; 818 tests pass in about 3 seconds (638 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; on a fresh copy with the cut taken out and the line of Q108's finding put in, 5 tests of S36b and the test of the rows fail and the other 813 pass; the copy deleted; `.venv/tmp` holds only pytest's own two folders; no `__pycache__` outside `.venv`.
+
+**Security:** S36b only makes an answer smaller; no status, type or message changed, and a name of up to 64 characters comes back whole. Q108 is a test.
+
+**What changed for a user:** a request with an unknown key whose name is longer than 64 characters is told the first 64. Nothing else.
+
+**Docs:** checklist (S36b and Q108 ticked with their results, S36c new, the note on Q106, counts 194 done and 87 open: 30 security, 0 harness, 11 bugs, 40 quality, 6 features; the command line says 818; "Next in order"; the session's line), walkthrough (file map's rows of `app/main.py` and the two test files, section 3's entry on the 422 answer, one lesson at the end of section 6, section 8's count), this entry. `README.md` does not describe the 422 answer and stands.
+
+**Lesson:** an item's numbers grow old: S36b's case had been out of reach since the body limit, and a test written from the item's words would have passed without the defence (walkthrough, section 6).
+
+**Background and promises:** nothing runs; both agents idle; no routine; no promise open.
+
+**Uncommitted on `aa9aaa4`** (7 paths, no new file): `app/main.py`, `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S36c (the main session decides first whether the answer says that there were more errors); frontend Q106 (sized again first, with its new note), then Q107, Q102; the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
+## 2026-11-30, session 25, first pass: the rules read, setup of checkout `leadsense-v-lab`
+
+**Asked:** "first of all check out the preferences.md file and we are going to follow whatever is written in there as kind of a habit for this chat. Based on that set up the whole environment thing."
+
+**How it was read:** a setup turn as section 1 of `PREFERENCES.md` describes it; "as kind of a habit" as before: the file is followed in every turn of the conversation without being told again. Replies are one line (section 4). No source file edited, no agent started, no commit.
+
+**Base:** `aa9aaa4` ("Sync LeadSense updates from leadsense-v-next"), which holds all of session 24: the owner committed its six paths (the checklist counts 192 done and 88 open, `tests/test_smoke.py` holds 14 tests). The tree was clean before this entry.
+
+**Rules:** `PREFERENCES.md` read whole, 96 lines, 11 sections. Nothing in it was new and no rule changed; it is followed from this turn on, the one-line replies of section 4 and the folder rule of section 3 included.
+
+**Setup:** `.venv` built in the repo root from Python 3.15.2, `TMPDIR` set to `.venv/tmp`, the dependencies of `requirements-dev.txt` installed with `pip --no-cache-dir` and `PIP_CONFIG_FILE=/dev/null` (pytest 9.2.0); no `uv`, nothing written outside the folder. The install ran as a background task of a few minutes and had ended before the tests were run.
+
+**Check:** 813 tests pass in about 3 seconds (633 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`: the numbers the docs name. The checklist counted from the file: 192 done, 88 open, as its "Counts" line says (69% by items, 192 of 280). No `__pycache__` outside `.venv`; `.venv/tmp` holds only pytest's own two folders.
+
+**Read and looked at:** the two dependency files (`requirements.txt` is UTF-16, left as it is), `pytest.ini`, `.gitignore`, the journal's entry of session 24's eighth pass, the checklist's head (rules, commands, counts, "Next in order"), the walkthrough's head and section 8, and the list and sizes of the files under `app/`, `frontend/`, `alembic/` and `tests/`.
+
+**Found:** nothing new.
+
+**Changed:** this entry, the "Last updated" lines of the checklist, the walkthrough and `PREFERENCES.md`, and a "Session 25" line under the checklist's standing rules. Counts, "Next in order" and the walkthrough's standing parts stand as session 24 left them.
+
+**Background and promises:** nothing runs, no routine, no agent exists in this conversation yet; no promise open.
+
+**Uncommitted on `aa9aaa4`:** the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** as session 24 left them: frontend Q108, then Q106, Q107, Q102; backend has no item ready (S11p waits for the main session's lookup, S36b is to be sized first); the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
 ## 2026-11-30, session 24, eighth pass: wrap-up of the session
 
 **Asked:** "start wrapping up the chat and if there is any promise unfulfilled, then just fulfill them real quick."

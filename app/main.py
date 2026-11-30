@@ -111,13 +111,34 @@ PLAIN_ERROR_TYPES = frozenset({
     "text_has_control_characters", "greater_than_equal", "less_than_equal",
 })
 
+# The longest name in `loc` that is given back whole. A lead's longest field name has 13 characters, so every
+# misspelling of a real field is still named in full.
+LOC_PART_MAX = 64
+
+def short_loc(loc) -> list:
+    """The place of an error, with every name cut to its first `LOC_PART_MAX` characters: the name of an unknown key
+    is the caller's own text and may be as long as the body. Cut by characters, so no character is cut in two;
+    nothing is added behind a cut name, and a number (a place in a list) stays a number."""
+    return [part[:LOC_PART_MAX] if isinstance(part, str) else part for part in loc]
+
+# The most errors one answer lists. Every unknown key is an error of its own: 5,000 short ones in a body of 55 KB
+# got an answer of 440 KB. A lead that is honestly wrong holds 24 faults at most (four texts and 20 tags), so it is
+# still told all of them, with a few misspelt keys beside.
+ERRORS_MAX = 32
+# Follows the listed errors when there were more: a caller who mends those knows why the next answer may be a 422
+# again. A fixed text of ours, in the shape of the entries before it; it is about no place, so its `loc` is empty.
+MORE_ERRORS = {"type": "more_errors", "loc": [], "msg": "Further errors are not listed"}
+
 @app.exception_handler(RequestValidationError)
 async def hide_input_in_validation_errors(request: Request, exc: RequestValidationError):
     # The default answer repeats what was sent (`input`, `ctx`): as large as the request, passwords included.
+    found = exc.errors()
     errors = [
-        {"type": error["type"], "loc": error["loc"], "msg": error["msg"] if error["type"] in PLAIN_ERROR_TYPES else "Invalid value"}
-        for error in exc.errors()
+        {"type": error["type"], "loc": short_loc(error["loc"]), "msg": error["msg"] if error["type"] in PLAIN_ERROR_TYPES else "Invalid value"}
+        for error in found[:ERRORS_MAX]
     ]
+    if len(found) > ERRORS_MAX:
+        errors.append(MORE_ERRORS)
     return JSONResponse(status_code=422, content={"detail": errors})
 
 app.include_router(leads.router)

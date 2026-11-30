@@ -893,6 +893,30 @@ def test_every_other_piece_of_outside_text_is_the_whole_content_of_a_box_of_its_
         "if (!value) return 'Recently';", "const date = new Date(value);", "if (Number.isNaN(date.getTime())) return 'Recently';",
         "return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(date);",
     ] and SCRIPT.count("function formatDate(") == 1
+    # Q108: and the rows' call begins and ends as it is written, each once: `setRows` gets the rows joined by nothing, and the lines above hold what a row prints, not what the call
+    # puts before, between or behind the rows. A row "Newest: ..." with `visible[0].created_at` in it, joined behind `.join('')`, passed every test and is markup in the table; so is
+    # `.concat(value)` before the `.join`, a text given to the `.join`, a text joined before `visible.map(`. The end is read from the row's `</tr>`, so nothing fits between the row
+    # and the call's end. Not seen: what stands between the call's first line and the row's `return` (Q106's); a second call of `setRows(` is Q100's count.
+    # The cost: an honest change to the call stops the test until the text here says so.
+    table = re.search(r"function renderTable\(enter = false\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    assert table.count("setRows(visible.map((lead) => {\n") == 1 == table.count("</tr>`;\n                }).join(''));\n")
+    # Q106: and from the call's first line to the row's `return` the callback is these lines and no other, the four `const` lines to the letter: Q103 holds the names a row prints,
+    # not what they are made of. `const score = lead.score;` printed a field as it came, `+ '?ref=' + lead.source` behind `url`'s `escapeHtml(...)` put one into the link, and
+    # `if (!score) return lead.source;` handed `setRows` a field through a second `return`; each passed every test. The comment is held by its beginning and as one line, so its words
+    # can still be mended and no code fits behind it; the last piece is empty, so the `return` begins its line. `title`'s line is said here a second time on purpose (Q39's test says
+    # it is in `table`): the list reads whole. Not seen: what `techStack`, `scoreOf`, `shownTitle` and `safeUrl` do, held or not by their own tests (`scoreOf` is Q107's).
+    # The cost: an honest new line there changes the list on purpose.
+    head = table[table.find("setRows(visible.map((lead) => {"):].partition("return `<tr")[0].split("\n                    ")
+    assert [piece[:9] if piece.startswith("//") and piece.splitlines() == [piece] else piece for piece in head] == [
+        "setRows(visible.map((lead) => {", "const stack = techStack(lead);", "const score = scoreOf(lead);", "const title = escapeHtml(shownTitle(lead));",
+        "const url = escapeHtml(safeUrl(lead.url));", "// S40c: ", "",
+    ]
+    # Q107: and `scoreOf` is this one line, once: `${score}` is the other place of a row that prints without `escapeHtml`, which is right as long as the function hands back a number,
+    # and what `Number(...)` gives prints as digits, a point, a sign, an `e`, `NaN` or `Infinity`, none of them markup. With `Number(` and its `)` taken off every test passed (Q106
+    # holds `const score = scoreOf(lead);`, not what it gives), and a text sent as a lead's score is printed as it came; so with `|| lead.score` behind the `Number(...)`.
+    # Not seen: the name given another meaning, as Q104's; `Number` replaced is Q70's and Q70b's; what `scoreTone(score)` does with the number is not this line's.
+    # The cost: an honest change to the function, a score rounded, stops the test until the text here says so.
+    assert SCRIPT.count("\n        function scoreOf(lead) { return Number(lead.comfort_score ?? lead.score ?? 0); }\n") == 1 == SCRIPT.count("function scoreOf(")
     # The two inline elements are boxes: the title by the page's own rule, a tag as an item of its flex row.
     assert re.search(r'<a [^<>]*class="one-line [^<>]*>\$\{title\}</a>', row) and "display: -webkit-box" in dict((selector, body) for _, selector, body in RULES)[".one-line"]
     assert '<div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span ' in row
@@ -1144,18 +1168,28 @@ def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_a
     # The cost: a comment or a text of the page that says the word stops the test; a fourth honest writer changes the count on purpose.
     assert PAGE.count("innerHTML") == 3
     # Q100: and `setRows(` four times, the function's own line and its three calls: a new function that hands `setRows` a text made from an answer writes it into the table's body as
-    # markup and says the word above not at all. The three: the row of a failed load, a fixed text (its line is held by the tests of Q24, Q30, Q33 and Q36), and the two of `renderTable`,
+    # markup and says the word above not at all. The three: the row of a failed load, a fixed text (the tests of Q24, Q30, Q33 and Q36 hold where it stands and its beginning, Q109 below holds the text whole), and the two of `renderTable`,
     # the rows, whose fields go through `escapeHtml` and `safeUrl` (S40c's, Q39's and Q43's tests, the two of the `href`), and the row for no match, a fixed text, which Q101 holds below.
-    # Not seen: what the call of the rows hands over (a `${lead.source}` without `escapeHtml` in a new box of the row); the name without this bracket (`.then(setRows)`,
-    # `const put = setRows;`, `setRows.call(`, `setRows (`); two calls made one and a new caller in the same change, which leaves four.
-    # The cost: a comment or a text of the page that says `setRows(` stops the test; an honest fifth caller changes the count on purpose.
-    assert PAGE.count("setRows(") == 4
+    # Q102: and the name itself five times, with its bracket or without, the four and the page's own comment above the function: `.then(setRows)` behind a fetch, written without a
+    # thought of markup, writes whatever was answered into the table's body and adds no bracket; so do `const put = setRows;`, `setRows.call(`, `setRows (`, `setRows?.(` and
+    # `window['setRows'](`, each a sixth name or a bracket less.
+    # Not seen: the name in pieces (`window['set' + 'Rows'](answer)`);
+    # the page's comment mended to say the name no longer and a new `.then(setRows)` in the same change, which leaves five; two calls made one and a new caller in the same change, which leaves four.
+    # The cost: a comment or a text of the page that says `setRows` stops the test, a second comment that names the function too; an honest fifth caller changes both counts on purpose.
+    assert PAGE.count("setRows") == 5 and PAGE.count("setRows(") == 4
     # Q101: and the row for no match is one backtick text as it stands, with no `${` and no `+` in it: `No matching opportunities for ${$('search-input').value}` is a line written to be
     # helpful, and it writes what was typed or pasted into the search field into the table's body as markup; no older test held the row. The text behind a name (`setRows(none)`) or from
     # a call stops here too, what such a name holds is not read. Not seen: a second row for no match in a branch of its own, which is a fifth `setRows(` and Q100's.
     # The cost: an honest change that brings a value into the row stops the test until the row is allowed on purpose, and the value must then go through `escapeHtml`.
     none = re.search(r"if \(!visible\.length\) \{\n\s*setRows\((.*?)\);\n\s*\} else \{", SCRIPT, re.S).group(1)
     assert re.fullmatch(r"`[^`+]*`", none) and "${" not in none
+    # Q109: and the row of a failed load is this one text in single quotes, to the letter, once, the one call of `setRows` that is handed such a text: with
+    # `...Start FastAPI and refresh. ' + error.message + '</td></tr>'`, written to show the reason, every test passed (the older ones hold where the call stands, its beginning and, between
+    # two `[^;]*`, its words), and an error's message is not the page's own text: for an answer that is not JSON a browser's message can quote a piece of what was answered, which is then
+    # markup in the table's body. `setFooter(...)` on the same line of the page writes with `textContent`, so what it gets is text and not markup: left.
+    # Not seen: what `setRows` does with the text before it writes it (a line `html = ...` above `body.innerHTML = html;`); a writer of the row that goes around `setRows` is Q70c's and `ASKS`'s.
+    # The cost: an honest change to the row's words or classes stops the test until the text here says so.
+    assert PAGE.count("""setRows('<tr><td colspan="5" class="px-5 py-14 text-center text-sm font-semibold text-rose-500">Backend unavailable. Start FastAPI and refresh.</td></tr>');""") == 1 == PAGE.count("setRows('")
 
 
 # Q83: a ` //` inside a text of the scripts hides no code

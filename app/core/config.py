@@ -61,7 +61,10 @@ class Settings(BaseSettings):
     # Read once, when the app is built (`docs_urls` in `app/main.py`): a changed value needs a new start.
     API_DOCS_ENABLED: bool = False
 
-    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
+    # pydantic repeats a refused value in the text of its error, and that text is what the terminal or a log shows
+    # when the app does not start: a secret under a misspelt name (`GITHUB_TOKN`) would be printed there. With
+    # `hide_input_in_errors` the key and the fault are named and the value is left out; the start still stops.
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True, hide_input_in_errors=True)
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod

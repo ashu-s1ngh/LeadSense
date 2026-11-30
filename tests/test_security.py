@@ -393,6 +393,17 @@ def test_good_answer_still_passes(fake_github, issue, body, leads):
     assert len(asyncio.run(GitHubProvider().fetch_leads("fastapi"))) == leads
 
 
+# S19a: a setting that is refused at start-up is named, and its value is not printed
+def test_refused_setting_is_named_and_its_value_is_not_shown(tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text("GITHUB_TOKN=ghp_SECRETVALUE123\nSYNC_INTERVAL_MINUTES=sixty_SECRETVALUE456\n")
+    monkeypatch.delenv("SYNC_INTERVAL_MINUTES")  # the environment wins over the file, and the tests set every known setting there
+    with pytest.raises(ValidationError) as raised:
+        Settings(_env_file=env_file)
+    for shown in (str(raised.value), repr(raised.value)):
+        assert "GITHUB_TOKN" in shown and "SYNC_INTERVAL_MINUTES" in shown and "SECRETVALUE" not in shown
+
+
 # S4c: an optional GITHUB_TOKEN raises GitHub's search limit. It is sent to GitHub's address only, shown nowhere,
 # and a value that is not plain token text is refused when the settings are built, without being repeated.
 def test_no_token_is_set_by_default_or_in_the_tests(defaults):
@@ -770,6 +781,46 @@ def test_unlisted_error_types_get_a_fixed_message():
     error = {"type": "value_error", "loc": ("body", "x"), "msg": "Value error, SENT", "input": "SENT", "ctx": {"error": ValueError("SENT")}}
     response = asyncio.run(hide_input_in_validation_errors(None, RequestValidationError([error])))
     assert json.loads(response.body) == {"detail": [{"type": "value_error", "loc": ["body", "x"], "msg": "Invalid value"}]}
+
+
+# S36b: the name of an unknown key comes back in `loc`, so a long one is cut to its first 64 characters
+@pytest.mark.parametrize("name, named", [
+    ("a" * 60_000, "a" * 64),  # fits under the body limit: the answer was about 60 KB
+    ("b" * 64, "b" * 64),
+    ("c" * 65, "c" * 64),
+    ("d" * 63 + "😀" + "d" * 9, "d" * 63 + "😀"),  # cut by characters: the emoji is the 64th and stays whole
+], ids=["60,000 characters", "64 stay whole", "65 are cut", "emoji as the 64th"])
+def test_long_unknown_key_name_is_cut_in_the_answer(client, name, named):
+    response = client.post("/leads/", json={**LEAD, name: 1})
+    assert response.status_code == 422
+    answer = json.loads(response.content.decode("utf-8"))  # the bytes themselves, read strictly
+    assert answer == {"detail": [{"type": "extra_forbidden", "loc": ["body", named], "msg": "Extra inputs are not permitted"}]}
+    assert len(response.content) < 200
+
+
+def test_every_name_of_every_error_is_cut():
+    # Called directly: a request of today puts a long name only in the second place of an `extra_forbidden` error.
+    errors = [{"type": "missing", "loc": ("body", letter * 70, 3, letter.upper() * 70), "msg": "Field required"} for letter in "km"]
+    response = asyncio.run(hide_input_in_validation_errors(None, RequestValidationError(errors)))
+    assert [error["loc"] for error in json.loads(response.body)["detail"]] == [["body", "k" * 64, 3, "K" * 64], ["body", "m" * 64, 3, "M" * 64]]
+
+
+# S36c: every unknown key is an error of its own, so an answer lists the first 32 errors and then says that there were more
+@pytest.mark.parametrize("lead, unknown, more", [
+    (LEAD, 5_000, True),  # a body of 55 KB: the answer was 440 KB
+    (LEAD, 32, False),
+    (LEAD, 33, True),
+    ({}, 30, True),  # with the three fields that are missing: 33 errors, the missing ones first
+    ({}, 0, False),
+], ids=["5,000 unknown keys", "32 are all listed", "33 are cut", "33 of two kinds", "3 are all listed"])
+def test_answer_lists_the_first_32_errors_and_says_when_there_were_more(client, lead, unknown, more):
+    names = [f"{n:04}" for n in range(unknown)]
+    response = client.post("/leads/", json={**lead, **dict.fromkeys(names, 1)})
+    assert response.status_code == 422
+    errors = [{"type": "missing", "loc": ["body", field], "msg": "Field required"} for field in LEAD if field not in lead]
+    errors += [{"type": "extra_forbidden", "loc": ["body", name], "msg": "Extra inputs are not permitted"} for name in names]
+    assert response.json() == {"detail": errors[:32] + [{"type": "more_errors", "loc": [], "msg": "Further errors are not listed"}] * more}
+    assert len(response.content) < 6_000
 
 
 # S37, case 1: deep nesting is refused like any other wrong value.
