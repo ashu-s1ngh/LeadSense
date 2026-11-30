@@ -4,6 +4,230 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-11-30, session 19, eighth pass: wrap-up of the session
+
+**Asked:** "Okay start wrapping up the chat and stop or delete whatever background task, automation, or whatever that might be running that we started. Also if there are any promises left unfulfilled, then just fulfill them."
+
+**Background:** nothing to stop or delete. Checked: no background task or monitor in this conversation; no routine on the account (listed account-wide: none); the two agents, `backend` and `frontend`, have finished their last tasks and are idle; no process of this folder runs; no mutation copy is left under `.venv/tmp/` (only pytest's own cache and temp folders); no `__pycache__` and no stray file in the repo. No routine was created in this session.
+
+**Promises:** none open. Every round that was started is finished, checked and in the docs. The lists under "Next tasks (info)" are information, not promises (the owner's rule), and nothing of them was started.
+
+**Final check:** 802 tests pass (626 security, 90 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`.
+
+**Docs against the code:** the checklist's counts were counted again from the file and agree (139 done, 98 open: 35 security, 1 harness, 11 bugs, 45 quality, 6 features); its command line and the walkthrough's say 802, as the run does; nothing under `app/` or `frontend/` changed in the session, so the walkthrough's settings and file map stand as session 17 left them. The known gap is unchanged: `README.md` has no row for `API_DOCS_ENABLED` (S17c, open, the main session's).
+
+**What the session did** (it began with 796 tests, 127 done, 95 open; it ends with 802 tests, 139 done, 98 open; 12 items done, 15 new):
+
+| Pass | Asked | Done |
+|---|---|---|
+| 1 | the rules from `PREFERENCES.md`; setup | `.venv`, 796 pass; all of session 17 found in Git at `e8c7ba4` |
+| 2 | start the agents; one new rule | the rule (the project folder is never left) in `PREFERENCES.md` section 3; the two agents created; S11r, Q78 done; S11t cut off; S11u, Q81, Q82 new |
+| 3 | S11t, Q81 | both done; S11v, Q83 new |
+| 4 | S11u, Q82 | both done; S11w, Q84 new |
+| 5 | S11v, Q83 | both done; Q85 cut off; S11x, Q86, Q87, Q88 new |
+| 6 | S11w, Q85 | both done; Q89 cut off; Q90 new, held back for a decision |
+| 7 | S11x, Q89 | both done; nothing new, a note on S11p |
+| 8 | wrap-up | this entry |
+
+**What changed for a user:** nothing. All twelve items are tests; nothing in `app/` or `frontend/` changed. What changed for whoever works on the code, each until the test is changed on purpose: a new folder at the repo root (S11r) or a file there that Python can import, in any capitals (S11u, S11w); a second `__init__.py` under `app/` or anything in the first (S11t); the words `__path__` and `submodule_search_locations` under `app/`, in a comment too (S11v); a byte that is not ASCII in a `.py` file under `app/` (S11x); in the page's scripts: a third `querySelector`, `.head`, the word `head` in the code, thirteen names of a walk between elements (Q78, Q81, Q82), a comment that begins inside a text, a backtick text over more than one line, a line that ends in a backslash (Q83, Q85, Q89).
+
+**Rules given or changed in the session:** one new, in the second pass: the project folder is never left and no other folder is accessed (`PREFERENCES.md` section 3). Nothing else changed; one item per agent per round was kept throughout, each named by the owner.
+
+**Lessons of the session, in short:** a rule is tried with a script on the code of today and on its own mutations before it goes into an item or a brief (fifth pass); a mutation line must not trip an older test, or it proves nothing about the new one (fifth pass); the tests on the page's scripts read text and are not a JavaScript reader, so each closes one way and shows the next, and an item is taken only while it is one line that is true today (sixth pass).
+
+**Uncommitted on `e8c7ba4`** (6 paths, no new file): `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's.
+
+**Waiting for the owner:** the commit of the six paths; and as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13 (Q29 waits for it), S12 (D2).
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11s, then S11p (after the main session's lookup), S11i, S11g, S11k, Q46, 1.4; frontend Q86, then Q87, Q88, Q90 (after the main session's decision), Q84, Q79, Q76, S11h (after S11g), Q68, Q69, S11j, Q70, Q64, Q49, Q53; the main session S17c, the lookup for S11p, the decision for Q90, the lookup for Q66, S10g, the lookup for S10e.
+
+---
+
+## 2026-11-30, session 19, seventh pass: S11x (every `.py` file under `app/` is ASCII) and Q89 (no line of the scripts ends in a backslash)
+
+**Asked:** "Okay S11X to backend and Q89 to frontend."
+
+**Before the round:** the owner was told the two tasks first. Both rules were tried with a script and the result written into each item: no file under `app/` holds a byte that is not ASCII, and both mutations do; no line of either script ends in a backslash, and the mutation's first line does. Read in the test file for S11x: S11m, S11n and S11o read names through `ast`, which hands them over as Python reads them, so the tests that such a letter could fool are the two that read bytes, S11t and S11v.
+
+**S11x, backend:** one new test in `tests/test_security.py`, `test_every_py_file_under_app_is_written_in_ascii`. The agent ran the line with `__pªth__` on a copy: the import of a file outside `app/` worked and only the new test failed, so S11v alone had not held it.
+
+**Q89, frontend:** one line at the end of Q83's test in `tests/test_dashboard.py`: no line of the scripts ends in a backslash. The page did not change.
+
+**Checked by the main session:** both diffs read; the suite run: 802 pass (626 security, 90 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`; one mutation of each on one copy under `.venv/tmp/mut/check` (a comment `# café` in `app/main.py`; a `'` text that goes on behind a backslash with `const { head } = document;` after it): exactly the two tests fail, 800 pass. The copy is deleted.
+
+**What the tests do not reach, and where it went:** the same name in a file that names the encoding `utf-7`, whose bytes are ASCII: it is the ground of S11p, which has waited since session 17 for the main session's lookup of Python's encoding line; a note with the agent's run is on S11p. No new item in this round, the first of the session without one.
+
+**What changed for a user:** nothing; both items are tests. Nothing in `app/` or `frontend/` changed.
+
+**Counts:** 139 done, 98 open (35 security, 1 harness, 11 bugs, 45 quality, 6 features), counted from the file.
+
+**Uncommitted on `e8c7ba4`** (6 paths, no new file): `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. No commit; nothing runs; both agents are idle.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11s; frontend Q86; the main session S17c. One item per agent per round.
+
+---
+
+## 2026-11-30, session 19, sixth pass: S11w (importable endings at the root in any capitals) and Q85 (no backtick text of the scripts runs over a line's end)
+
+**Asked:** "All right, S11W to backend and Q85 to frontend."
+
+**Before the round:** the owner was told the two tasks first. Both rules were tried with a script before they went out, as the last round's lesson says, and the result written into each item. S11w: Python's endings here are all small letters, nothing at the root matches in small letters, `apscheduler.PYC` does. Q85: true for every line of both scripts today, also the 13 lines with `${`; fails the two mutations; lets a one-line backtick text with a comment pass. Trying Q85's own "not reached" line showed that it is real (a `'` text that goes on behind a backslash at the line's end), so it was cut off as Q89 before the round.
+
+**S11w, backend:** in S8's test the names at the root and Python's endings are compared in small letters. The agent also set `PYTHONCASEOK=1` for one run on the copy: the file `apscheduler.PYC` is then really imported in place of the package, so the way is real, if narrow.
+
+**Q85, frontend:** one line at the end of Q83's test: on every line of the scripts' code, the complete texts taken out, no backtick is left. The page did not change.
+
+**Checked by the main session:** both diffs read; the suite run: 801 pass (625 security, 90 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`; one mutation of each on one copy under `.venv/tmp/mut/check` (an empty `shadow.PYC` at the root; a backtick text over two lines with `const { head } = document;` behind it): exactly the two tests fail, 799 pass. The copy is deleted.
+
+**What the tests do not reach, and where it went:** a quote sign in a pattern, which the pattern `TEXT` takes for the beginning of a text, so that a backtick after it is taken out with the "text" (Q90, new). No rule is decided for it yet: an even count of backticks was tried by the main session and lets one line pass, so Q90 says that a decision comes first. The same with the quote sign in a block comment is closed by Q86 when it forbids `/*`; a note is on Q86.
+
+**Trade-off, said plainly:** the tests on the page's scripts read text with patterns and are not a JavaScript reader. Each round closes one way and shows the next (Q83, Q85, Q89, Q90). The items stay cheap while each is one line and true for the page of today; Q90 is the first that may not be, and is held back for that reason.
+
+**What changed for a user:** nothing; both items are tests. Nothing in `app/` or `frontend/` changed.
+
+**Counts:** 137 done, 100 open (36 security, 1 harness, 11 bugs, 46 quality, 6 features), counted from the file.
+
+**Uncommitted on `e8c7ba4`** (6 paths, no new file): `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. No commit; nothing runs; both agents are idle.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11x; frontend Q89; the main session S17c. One item per agent per round.
+
+---
+
+## 2026-11-30, session 19, fifth pass: S11v (the app's code does not name `__path__`) and Q83 (a ` //` inside a text hides no code from the tests)
+
+**Asked:** "S11v to backend and Q83 to frontend."
+
+**Before the round:** the owner was told the two tasks first. Both items were sized, and both were decided otherwise than their Steps said, with the reason written into the item before it went out.
+
+- S11v: the Steps asked for `ast`. Decided simpler: a text rule over the bytes of the files under `app/`, which sees a name, an attribute, a string and a comment alike; and a second word beside `__path__`, `submodule_search_locations`, the same list reached through the package's `__spec__`. That was from the main session's memory of Python and not looked up, so the agent was asked to try it: the import did work.
+- Q83: the Steps asked to count the quote signs before the cut. Tried by the main session before the task went out and found too weak: in `const u = "'" + ' //'; ...` each sign stands an even number of times. Decided instead: take the complete texts out of what stands before the cut and allow no quote sign in the rest. Tried on today's 72 cut lines (all pass) and on three mutations (all fail). The same rule on every line fails today's `escapeHtml` line, so it is held on cut lines only, and the case that needs every line, a backtick text over several lines, was cut off as Q85.
+
+**S11v, backend:** one new test in `tests/test_security.py`, `test_no_file_under_app_holds_the_text_of_a_package_path`. All three mutations made the import of a file outside `app/` work and fail the new test alone.
+
+**Q83, frontend:** one new test in `tests/test_dashboard.py`, `test_no_comment_cut_from_a_line_of_the_scripts_begins_inside_a_text`; the pattern that cuts comments got a name, `COMMENT`, so that `CODE` and the test cut at the same place. The agent noticed that the mutations as briefed also failed Q78's test, because their hidden code said `lastElementChild`, which Q82 forbids since the last round, and ran them again with other hidden code to see the new test fail alone.
+
+**Checked by the main session:** both diffs read; the suite run: 801 pass (625 security, 90 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`; one mutation of each on one copy under `.venv/tmp/mut/check` (the `__spec__` line in `app/main.py`; `const u = "'" + ' //'; const { head } = document;` in the page's script): exactly the two new tests fail, 799 pass. The copy is deleted.
+
+**What the tests do not reach, and where it went:** a name written with a letter Python reads as another, `__pªth__` (S11x, new: the files under `app/` are ASCII today, so one line holds it); a ` //` in a block comment (Q86), in a pattern (Q87), and code after a line separator only a browser sees (Q88), all new and each one line, counted true for the page of today. Not made items: the word in parts; the list picked out of `vars(package)` without its name.
+
+**A mistake corrected:** Q83's "not reached" line, written by the main session in the third pass, said that a `/* ... */` comment hides nothing. The agent showed that `/* //*/ code` does. The old line stays as written; the Done note under it says so, and Q86 holds it.
+
+**Lesson:** a rule that was only reasoned about was wrong twice in this round (the quote count, the block comment), and both times a run showed it within minutes. A rule goes into an item only after it has been tried on the code of today and on its own mutations.
+
+**What changed for a user:** nothing; both items are tests. Nothing in `app/` or `frontend/` changed.
+
+**Counts:** 135 done, 100 open (37 security, 1 harness, 11 bugs, 45 quality, 6 features), counted from the file.
+
+**Uncommitted on `e8c7ba4`** (6 paths, no new file): `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. No commit; nothing runs; both agents are idle.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11w; frontend Q85; the main session S17c. One item per agent per round.
+
+---
+
+## 2026-11-30, session 19, fourth pass: S11u (no importable file at the repo root) and Q82 (the page's scripts walk from no element to its neighbours)
+
+**Asked:** "Okay S11U to backend and Q82 to frontend."
+
+**Before the round:** the owner was told the two tasks first. Both items were sized and a decision written into each before it went out. S11u: Python's own importable endings were printed with the repo's Python (eight, from `.py` to `.so`) and no root file ends in one; decided as one line in S8's test, no new test function. Q82: counted that none of the thirteen names of a walk is in the scripts, comments included; decided that all thirteen join `REACHES`, no new test function. The same two agents were used again, by name.
+
+**S11u, backend:** one line in S8's test in `tests/test_security.py`, and the test renamed to `test_repo_root_holds_no_importable_files`. Why it matters: a `.pyc` without its source at the root is imported before the installed package of the same name; the agent saw that happen on a copy. The endings are taken from Python itself, so the list cannot fall behind a new Python; the price is that it is the list of the machine the tests run on (`.pyd` is seen on Windows only).
+
+**Q82, frontend:** `REACHES` in `tests/test_dashboard.py` has a second line with the thirteen names; Q78's comment is brought up to date. The page did not change. The agent ran one line per name and a line of look-alike words (`grandchildren`, `closestScore`, `replaceChildren`), which passes as it should.
+
+**Checked by the main session:** both diffs read; the suite run: 799 pass (624 security, 89 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`; one mutation of each on one copy under `.venv/tmp/mut/check` (an empty `x.so` at the root; the line `document.body.previousElementSibling.lastElementChild.textContent = ...` in the page's script): exactly the two tests fail, 797 pass. The copy is deleted. Old entries that name S8's test by its old name were left as written; S11u's entry in the checklist says the new one.
+
+**What the tests do not reach, and where it went:** an importable ending in capitals, `apscheduler.PYC`, which needs `PYTHONCASEOK` (S11w, new, very small); an element found by its place without a walk, `document.all[9]`, a tree walker, `document.evaluate` (Q84, new). Not made items: `tests/apscheduler.pyc`, found under pytest only (the reason is on S11r); a name in pieces, the kind noted on Q69.
+
+**Trade-off seen in this round:** each of these list tests closes the ways that were thought of and leaves the next one open: Q78 led to Q81 and Q82, Q82 leads to Q84. The lists stay cheap because the page uses none of the names; the day the page needs one, the test says so and the list is changed on purpose.
+
+**What changed for a user:** nothing; both items are tests. Nothing in `app/` or `frontend/` changed.
+
+**Counts:** 133 done, 97 open (37 security, 1 harness, 11 bugs, 42 quality, 6 features), counted from the file.
+
+**Uncommitted on `e8c7ba4`** (6 paths, no new file): `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. No commit; nothing runs; both agents are idle.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11v; frontend Q83; the main session S17c. One item per agent per round.
+
+---
+
+## 2026-11-30, session 19, third pass: S11t (`app/__init__.py` held empty) and Q81 (the page's scripts do not say the word `head`)
+
+**Asked:** "S11T to backend and Q81 to frontend."
+
+**Before the round:** the owner was told the two tasks first. Both items were sized and a decision written into each before it went out. S11t: its Steps had left open what a new `__init__.py` in a sub-folder means; decided so that the item stays one small test: one comparison holds every `__init__.py` under `app/` with its bytes. Q81: counted that the scripts hold `headers` three times and the whole word `head` nowhere; decided as one line after Q77's, no new test function. The same two agents were used again, by name.
+
+**S11t, backend:** one new test in `tests/test_security.py`, `test_app_has_one_init_file_and_it_is_empty`. Why it matters: one line in an `__init__.py`, `__path__.append(...)`, makes a folder outside `app/` part of the package, so an import that names `app` reads a file none of the tests on `app/` sees. The agent ran the line on a copy and the import did work; the new test fails on it, and on an empty `app/core/__init__.py`.
+
+**Q81, frontend:** one line in the first test of Q52a in `tests/test_dashboard.py`: the scripts' code does not say the whole word `head`, in any capitals. It closes the two lines Q78 left open, `document['head']` and `const { head } = document`. The page did not change. The agent also corrected one line of Q78's comment, which would otherwise have said that Q81's ground is not seen.
+
+**Checked by the main session:** both diffs read; the suite run: 799 pass (624 security, 89 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`; one mutation of each on one copy under `.venv/tmp/mut/check` (an empty `app/core/__init__.py`; the line `const { head } = document;` in the page's script): exactly the two tests fail, 797 pass. The copy is deleted.
+
+**What the tests do not reach, and where it went:** `__path__` changed from another file of the app, for example `app/main.py`, towards a folder inside the repo (S11v, new); a ` //` inside a text of the scripts, which hides the rest of that line from the three lines that read the code without comments (Q83, new; it is older than Q81 and holds for `fetch` and `style` too). Not made an item: the word in pieces (`'he' + 'ad'`), the kind already noted on Q69.
+
+**Lesson:** a rule on a word (Q77, Q81) is only as good as the reader that takes the comments out. That reader, `CODE`, was written to keep comments from failing the tests, and nobody had asked what else it takes out. Q83 is that question.
+
+**What changed for a user:** nothing; both items are tests. Nothing in `app/` or `frontend/` changed.
+
+**Counts:** 131 done, 97 open (37 security, 1 harness, 11 bugs, 42 quality, 6 features), counted from the file.
+
+**Uncommitted on `e8c7ba4`** (6 paths, no new file): `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. No commit; nothing runs; both agents are idle.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11u; frontend Q82; the main session S17c. One item per agent per round.
+
+---
+
+## 2026-11-30, session 19, second pass: one rule added; S11r (the folders at the repo root) and Q78 (the page's script does not reach the `<style>` element by its place)
+
+**Asked:** "We can start in this turn and assign those tasks to the agents. We need to make a small addition to the preferences.md file: never ever try to get out of this current project folder or access other folders outside of this chat."
+
+**The rule:** written into `PREFERENCES.md` section 3 with its reading, and into the checklist's standing rules. Read as: nothing outside this folder is read, listed, searched, written, created or run, by the main session or an agent, without exception; the older line ("other checkouts are not read unless the owner asks") loses its "unless". What is still used because nothing works without it is named there: the Python `.venv` was built from, the network for an install the owner asked for, and the assistant's memory notes, which are not a folder on this machine. Both briefs carry the rule in its own paragraph.
+
+**Before the round:** the owner was told the two tasks first (backend S11r, frontend Q78). S11r held two lines with a mutation each, so it was cut by the low bar of section 5: S11r is the root folders, S11t (new) is `app/__init__.py` held empty. Q78 was left whole: one small test. The two agents were created in this conversation, `backend` and `frontend`, with the roles of section 6, one item each.
+
+**S11r, backend:** one new test in `tests/test_security.py`, `test_repo_root_holds_these_four_folders_and_no_other`: the folders at the root without a dot in front are `alembic`, `app`, `frontend`, `tests`. Why it matters: the root comes first on the import path, so a folder `apscheduler/` there is found before the installed package while S11o's list of names stays true. The agent decided that a link to a folder counts, and tried it. Its mutations on a copy: the folder handing on through `__path__` fails the new test alone; with an empty `__init__.py` the run stops in `conftest.py` before any test.
+
+**Q78, frontend:** one new test at the end of `tests/test_dashboard.py` with the pattern `REACHES`: the scripts' `querySelector` calls are the two of the sync button's label, and they name no `getElementsBy`, `cloneNode`, `importNode` and no `.head`. The page did not change. The agent's mutations on a copy (the head's last child given a text, `querySelector('head')`, `querySelectorAll('*')`, `getElementsByTagName('head')`, a `cloneNode`) each fail the new test.
+
+**Checked by the main session:** both diffs read; the suite run: 798 pass (623 security, 89 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`; one mutation of each on one copy under `.venv/tmp/mut/check` (an empty folder `apscheduler/` at the root, and the line `document.head.lastElementChild.textContent = '@import ...'` in the page's script): exactly the two new tests fail, 796 pass. The copy is deleted.
+
+**What the tests do not reach, and where it went:** a `.pyc` without its source at the root is imported before the package (S11u, new); `document['head']` and `const { head } = document` (Q81, new); an element reached by its place from `document.documentElement` or `document.body` (Q82, new). Not made an item, with the reason in S11r: a folder `tests/apscheduler/`, which is found under pytest only.
+
+**A trade-off to know:** S11r's test fails on any new folder at the root, also one a tool leaves there. That is its point, and it is why copies and scratch files stay under `.venv/tmp/`.
+
+**What changed for a user:** nothing; both items are tests. Nothing in `app/` or `frontend/` changed.
+
+**Counts:** 129 done, 97 open (37 security, 1 harness, 11 bugs, 42 quality, 6 features), counted from the file.
+
+**Uncommitted on `e8c7ba4`** (6 paths, no new file): `tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. No commit; nothing runs; both agents are idle.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11t; frontend Q81; the main session S17c. One item per agent per round.
+
+---
+
+## 2026-11-30, session 19, first pass: the rules read and setup in checkout `leadsense-v`
+
+**Asked:** "Check out the preferences file and see the rules in there. We are going to follow those and set up the whole environment thing, whatever needs to be done, and we'll move on after that."
+
+**Why "session 19":** session 17's last entry says another conversation of the owner called itself session 18 (checkout `leadsense-v2-edit`). Its work is not in this repo, but the number is taken, so this one is 19.
+
+**Preferences:** `PREFERENCES.md` read in full (95 lines, 11 sections) and followed from this turn on. Nothing in it was new and no rule changed; only its "Last updated" line names this session. Replies stay one line (section 4, session 16) until the owner says otherwise, so the 3-bullet list of section 1's setup turn is left out of the reply and stands here instead.
+
+**How "set up the whole environment thing" was read:** the setup turn of section 1 of the rules: dependency files, `.venv`, the install, the three docs, a look at the code, the tests, no source file edited. The two agents were not started: the message does not name them, and section 6 says they get work only on the owner's word.
+
+**Base:** commit `e8c7ba4` ("Sync LeadSense updates from leadsense-v2-try"), clean tree, 33 commits, `origin` is `ashu-s1ngh/LeadSense_v`. `git diff --stat 3a5b06f HEAD` shows exactly the 6 paths session 17 left uncommitted (`tests/test_security.py`, `tests/test_dashboard.py`, `PREFERENCES.md` and the three docs): all of session 17 is in Git. So of the two versions of the same six items that session 17's last entry describes, the one committed is session 17's (`leadsense-v2-try`); the item letters of this repo are its letters (S11r the folders at the repo root, S11s the `__pycache__` import, Q79 the `image-set(` in the scripts' text, Q80 `animate`, done). What the other conversation found besides (by its notes: symlinks under `app/`, dotted modules, `StylePropertyMap`) is not in this repo and has no item here; that folder was not read (the owner's rule).
+
+**Setup:** `.venv` built inside the repo by the recipe of the walkthrough's section 8 (Python 3.15.2, `TMPDIR` is `.venv/tmp`, pip with `--no-cache-dir` and `PIP_CONFIG_FILE=/dev/null`, no `uv`; `requirements.txt` is UTF-16 and pip reads it as it is). 796 tests pass (622 security, 88 dashboard, 11 smoke, 75 sync), and again with `-X dev -W error`. Run with `-B`: no `__pycache__` folder outside `.venv`.
+
+**Docs against the code:** the checklist's counts (127 done, 95 open) were counted again from the file and agree; the walkthrough's commands and its test count agree with the run; the 11 settings of `app/core/config.py` are as the walkthrough names them. The known gap is as session 17 left it: `README.md` has no row for `API_DOCS_ENABLED` (S17c, open, the main session's).
+
+**Changed:** this entry, the "Last updated" lines of the checklist, the walkthrough and `PREFERENCES.md`, and one line for this session under the checklist's standing rules. Nothing in `app/`, `tests/` or `frontend/`. No commit, nothing in the background, no agent exists in this conversation yet.
+
+**Waiting for the owner:** as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13 (Q29 waits for it), S12 (D2).
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S11r; frontend Q78; the main session S17c. One item per agent per round.
+
+---
+
 ## 2026-11-29, session 17, seventh pass, added at the end of the wrap-up: the same items were also done in another checkout
 
 **Found:** while saving the wrap-up notes, the main session's memory of this project showed that another conversation of the owner (it calls itself session 18, checkout `leadsense-v2-edit`) started from the same commit `3a5b06f` while this one was running, did the same six items there (S11n, Q75, S11o, Q77, S11q and the `animate` item) and wrapped up, also without a commit. That folder was not read from here (the owner's rule); this is from the notes that conversation left.

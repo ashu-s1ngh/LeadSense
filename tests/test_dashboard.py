@@ -62,6 +62,13 @@ S11d: a sync answered with 429 shows the answer's sentence only when it is, to t
       answer says gets the page's own sentence, and the 429's body is read inside the sync's time limit (behaviour was checked in Node).
 Q67: the page's `<script>` and `<style>` tags are the four of today as written, with their four closing tags: none has an attribute, a space
      or a capital, which every other reader here would pass by.
+Q78: the page's scripts reach an element by a selector only for the sync button's label, and name no `.head`, no list of elements and no copy
+     of one: the `<style>` element, whose text is a sheet too, is not reached by its place through any of them.
+Q82: nor do they walk from an element to its neighbours: the thirteen names of a child, a sibling, a parent and `closest` are on that list too.
+Q81: the scripts' code does not say the word `head` in any capitals, so the head is not named without a dot either (`document['head']`).
+Q83: where the tests cut a comment off a line of the scripts, no text is open: a ` //` inside a text hides no code behind it from them.
+Q85: no backtick text of the scripts runs over a line's end, where a cut could begin inside it with nothing before it on its line.
+Q89: no line of the scripts ends in a backslash, behind which a `'` or `"` text would go on over the line's end in the same way.
 """
 import re
 from pathlib import Path
@@ -1023,7 +1030,8 @@ def test_both_requests_build_their_address_from_the_one_constant_and_the_script_
 # the page's own. Not a request of the page: a link the script builds from a lead's address (`<a href>`) is followed only when the reader clicks it,
 # and `safeUrl` holds what it may be (S24). What a text test cannot see: a name put together from pieces (`window['ev' + 'al']`).
 INLINE = re.findall(r"<script>(.*?)</script>", PAGE, re.S)
-CODE = [re.sub(r"(?m)(^|\s)//.*$", "", code) for code in INLINE]  # the same without comments: some of them say `fetch` or `<style>`
+COMMENT = re.compile(r"(?m)(^|\s)//.*$")  # from a `//` that begins a line or follows a space to the end of its line; a `//` inside a text is cut too, which Q83 holds
+CODE = [COMMENT.sub("", code) for code in INLINE]  # the same without comments: some of them say `fetch` or `<style>`
 ASKS = re.compile(  # the other ways to ask the network or to load something; what builds a loading tag without any text or writes one from pieces of text; the ways to run text as code
     r"\b(?:XMLHttpRequest|WebSocket|EventSource|importScripts|Image|Audio|navigator|eval|Function)\b"  # `navigator`: sendBeacon, serviceWorker; `Function` works without `new`
     r"|Work(?:er|let)\b|createElement"  # also SharedWorker, and a worklet's `addModule`; createElementNS
@@ -1046,6 +1054,9 @@ def test_scripts_name_no_way_to_ask_the_network_besides_fetch_and_none_to_run_te
     # not say it (comments may; `getComputedStyle` and `stylesheet` are other words). `CODE` cuts at ` //` inside a text too, which hides the rest of that line; so `.style` is in `ASKS`.
     # In any mix of capitals: an HTML page takes attribute and tag names in any letters (`setAttribute('STYLE', ...)`, `querySelector('STYLE')`).
     assert [re.findall(r"(?i)\bstyle\b", code) for code in CODE] == [[], []]
+    # Q81: nor the word `head`: `document['head'].lastElementChild.textContent = '@import ...'` and `const { head } = document` name the element that holds the page's sheet without
+    # the dot Q78 looks for. The cost: the code may not say it (comments may; `headers`, `thead` and `header` are other words). Q78's `.head` stays in `REACHES`, for the ` //` in a text.
+    assert [re.findall(r"(?i)\bhead\b", code) for code in CODE] == [[], []]
 
 
 def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_address_to_load():
@@ -1053,6 +1064,30 @@ def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_a
     assert [set(re.findall(r"<([A-Za-z][\w-]*)", code)) for code in CODE] == [set(), TAGS]
     # `url(#name)` points at something in the same drawing, as the chart's fill does; any other `url(` would be fetched.
     assert [re.findall(r"(?i)\burl\((?!#).{0,30}", code) for code in INLINE] == [[], []]
+
+
+# Q83: a ` //` inside a text of the scripts hides no code
+# `CODE` cuts at a ` //` inside a text too: in `const u = ' //'; document['head']...` all that follows the text is code to a browser and is gone
+# for the three lines above that read `CODE` (`fetch` only called, the word `style`, the word `head`). So on each line that is cut, what stands
+# before the cut is read: its complete texts taken out, no quote sign is left, which means that no text was open where the cut began. Counting
+# the signs would not do: in `const u = "'" + ' //'; ...` each stands an even number of times before the cut. For cut lines only: held on every
+# line, the rule would stop `escapeHtml`'s pattern `/[&<>'"]/g`, whose quote signs stand outside a text. The cost: such a pattern on a line with a comment stops the test.
+# A backtick text that runs over a line's end is Q85's, the test's last line. Not seen: a ` //` in a pattern (`/[ //]/`) or in a `/* ... */`
+# comment, and code behind a comment after a line separator (U+2028), where a line ends for a browser and not for `COMMENT`.
+TEXT = re.compile(r"""'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\\n]|\\.)*`""")  # a complete text on one line, in each of the three quote signs
+
+
+def test_no_comment_cut_from_a_line_of_the_scripts_begins_inside_a_text():
+    # Each cut of `COMMENT`, found as `CODE` finds it, with its line up to the `//`. Some of today's have code before the cut, none of them a text.
+    befores = [code[code.rfind("\n", 0, cut.end(1)) + 1:cut.end(1)] for code in INLINE for cut in COMMENT.finditer(code)]
+    assert any(before.strip() for before in befores) and [before for before in befores if re.search(r"""['"`]""", TEXT.sub("", before))] == []
+    # Q85: nor does a backtick text run over a line's end: after ``const t = `abc`` the line `` // x`; const { head } = document;`` is cut from its first sign, so nothing stands
+    # before the cut. On every line of `CODE`, the complete texts taken out, no backtick is left; a line that puts a value in with `${` holds too. The cost: every backtick text is
+    # written on one line, and no pattern holds a backtick. A `'` or `"` text that goes on behind a backslash at the line's end is Q89's, the next line.
+    assert [line for code in CODE for line in code.split("\n") if "`" in TEXT.sub("", line)] == []
+    # Q89: nor does a `'` or `"` text: it goes on over a line's end only behind a backslash, as in `const t = 'abc\` before the line ` //'; const { head } = document;`. So no line
+    # ends in one, spaces at the end left out. Read with the comments, which a cut could hide it in: the cost is that no line of the scripts, a comment's too, ends in a backslash.
+    assert [line for code in INLINE for line in code.split("\n") if line.rstrip().endswith("\\")] == []
 
 
 # Q52b: what the page's markup asks for by address
@@ -1245,4 +1280,29 @@ def test_script_and_style_tags_are_the_four_of_today_as_written_and_each_is_clos
     assert BLOCK.findall(SCRIPT[len("<script>"):]) == ["", ""] and BLOCK.findall(CODE[1]) == []
     # As many closing tags as opening ones, written bare too: one that is missing or one too many would move where a body ends.
     assert closing == ["</script>", "</script>", "</style>", "</script>"]
+
+
+# Q78: the page's script does not reach the `<style>` element by its place
+# The text of that element is a sheet too: `document.head.lastElementChild.textContent = '@import ...'` gives it a rule and says none of Q52a's
+# names, nor the word `style`. How the script reaches an element today: `$` (its one `getElementById`) by an id of the markup,
+# `button.querySelector('span')` twice for the sync button's label, and `document.documentElement` twice, which only `getComputedStyle` reads.
+# It has no `querySelectorAll`, no `getElementsBy...`, no `cloneNode`, no `importNode` and no `.head`; Tailwind's settings reach nothing.
+# Q82: nor does it walk from an element to its neighbours, as `document.documentElement.firstElementChild.lastElementChild` and
+# `document.body.previousElementSibling.lastElementChild` do from elements every script holds. The thirteen names of that walk are in `REACHES`:
+# the first and the last child and the sibling before and after (each with `Element` and without), `children`, `childNodes`, `parentNode`,
+# `parentElement`, `closest`. `children` and `closest` as whole words: `grandchildren`, `replaceChildren` and `closestScore` are other words.
+# The cost: no text and no comment of the scripts may say one of the two.
+# Seen here, in comments too: `.head` behind anything (`button.ownerDocument.head`), any other `querySelector`, a list of elements, a copy of one,
+# and each name of the walk, behind a dot or not (`x['parentNode']`). `head` not behind a dot (`document['head']`) is Q81's, in Q52a's first test.
+# Not seen: a name of the walk put together from pieces (`x['first' + 'Child']`), and an element found by its place without a walk
+# (`document.all[9]`, a tree walker, `document.evaluate`).
+REACHES = re.compile(r"getElementsBy|cloneNode|importNode|\.\s*head\b"
+                     r"|(?:first|last)(?:Element)?Child|(?:previous|next)(?:Element)?Sibling|\bchildren\b|childNodes|parentNode|parentElement|\bclosest\b")
+
+
+def test_scripts_reach_by_a_selector_only_the_sync_buttons_label_and_name_no_head_no_list_of_elements_and_no_copy_of_one():
+    # Each `querySelector` with what stands before it and the eight characters behind: a third one, another argument, `querySelectorAll` and
+    # the name handed on without a call all read otherwise.
+    assert [re.findall(r"[\w.]*querySelector.{0,8}", code) for code in INLINE] == [[], ["button.querySelector('span')"] * 2]
+    assert [REACHES.findall(code) for code in INLINE] == [[], []]
 

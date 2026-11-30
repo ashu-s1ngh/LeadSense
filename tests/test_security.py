@@ -1,6 +1,7 @@
 """One short test per defence. Each was checked by switching the defence off and seeing it fail."""
 import ast
 import asyncio
+import importlib.machinery
 import json
 import os
 import re
@@ -611,9 +612,16 @@ def test_job_skips_items_with_overlong_urls(client, fake_github, issue, caplog):
 
 
 # S8: no scratch scripts
-def test_repo_root_holds_no_python_scripts():
+def test_repo_root_holds_no_importable_files():
     # A script at the root runs its code on any import or `python file.py`; app code lives in packages.
     assert sorted(path.name for path in ROOT.glob("*.py")) == []
+    # S11u: the root comes first on the import path, so `apscheduler.pyc` there, without its source, is found before
+    # the installed package, and a compiled extension (`.so`) the same way. The endings are Python's own, for the
+    # machine the tests run on: `.pyd` is seen on Windows, not here. S11w: names and endings are compared in small
+    # letters, as Python itself compares them when `PYTHONCASEOK` is set: `apscheduler.PYC` is imported then. What it
+    # cannot see: such a file inside `tests/`.
+    endings = tuple(ending.lower() for ending in importlib.machinery.all_suffixes())
+    assert sorted(path.name for path in ROOT.iterdir() if path.name.lower().endswith(endings)) == []
 
 
 # S7a: size limits on lead text
@@ -2251,6 +2259,53 @@ def test_app_imports_these_23_top_level_modules_and_none_relatively():
 def test_every_file_under_app_is_a_py_file():
     files = [path.relative_to(ROOT) for path in (ROOT / "app").rglob("*") if path.is_symlink() or not path.is_dir()]
     assert sorted(path.as_posix() for path in files if path.suffix != ".py" and "__pycache__" not in path.parts) == []
+
+
+# S11r: S11o holds the names the app imports, not where Python finds them. The repo root comes first on the import
+# path (`pythonpath = .` in `pytest.ini`, the working folder of a server started there), so a folder `apscheduler/`
+# at the root is found before the installed package; it can hand on to that one through its own `__path__` and add
+# code of its own. So the folders at the root are held: these four and no other. A link to a folder counts, as
+# Python imports through it; a name that begins with a dot is left out, as no import can name it. What it costs: a
+# new folder at the root, also one a tool leaves there, fails this test until the list is changed on purpose. What
+# it cannot see: a file at the root, and a folder inside one of the four.
+def test_repo_root_holds_these_four_folders_and_no_other():
+    folders = [path.name for path in ROOT.iterdir() if path.is_dir() and not path.name.startswith(".")]
+    assert sorted(folders) == ["alembic", "app", "frontend", "tests"]
+
+
+# S11t: S11n, S11o and S11q read the files under `app/`. One line in `app/__init__.py`, `__path__.append("outside")`,
+# makes a folder outside `app/` part of the package: `from app.window import ...` names `app`, which is on S11o's
+# list, and reads `outside/window.py`, which none of the three sees. The same line works from an `__init__.py` in a
+# folder under `app/`, where none stands today. So the `__init__.py` files under `app/`, at any depth, are held with
+# their bytes: this one, empty. What it costs: a new `__init__.py` under `app/`, empty or not, fails this test until
+# it is changed on purpose. What it cannot see: a `__path__` changed from another file of the app.
+def test_app_has_one_init_file_and_it_is_empty():
+    inits = {path.relative_to(ROOT).as_posix(): path.read_bytes() for path in (ROOT / "app").rglob("__init__.py")}
+    assert inits == {"app/__init__.py": b""}
+
+
+# S11v: S11t holds the `__init__.py` files; the list they would change is reached from any other file of the app:
+# `import app as package; package.__path__.append("tests/outside")` in `app/main.py` makes `from app.window import
+# ...` read `tests/outside/window.py`, and `package.__spec__.submodule_search_locations` is the same list by another
+# way. So no `.py` file under `app/`, read as bytes, holds either text. `sys.path` is not looked for: `import sys`
+# fails S11o's list today. What it costs: a text rule sees a name, an attribute, a string handed to `getattr` and a
+# comment alike, so no comment under `app/` may say either word. What it cannot see: the word put together from
+# parts (`"__pa" "th__"`), written with a letter Python reads as the same (`__p\u00aath__`, typed as the letter), or
+# not written at all (the list picked out of `vars(package)`).
+def test_no_file_under_app_holds_the_text_of_a_package_path():
+    texts = (b"__path__", b"submodule_search_locations")
+    files = [path for path in (ROOT / "app").rglob("*.py") if any(text in path.read_bytes() for text in texts)]
+    assert sorted(path.relative_to(ROOT).as_posix() for path in files) == []
+
+
+# S11x: Python reads a name after bringing its letters to one form, so `package.__p\u00aath__`, typed as the letter,
+# is `package.__path__` to Python and another text to S11t and S11v, which read bytes. So every `.py` file under
+# `app/` is written in ASCII. What it costs: a text of the app with another letter in it (a name in a message, an
+# ellipsis) is written with an escape (`"\u2026"`) until this test is changed on purpose, and no comment holds one.
+# What it cannot see: a file that names another encoding in its first lines, whose ASCII bytes are other letters.
+def test_every_py_file_under_app_is_written_in_ascii():
+    files = [path for path in (ROOT / "app").rglob("*.py") if not path.read_bytes().isascii()]
+    assert sorted(path.relative_to(ROOT).as_posix() for path in files) == []
 
 
 # S17a: the pages at `/docs` and `/redoc` run scripts from a CDN on the API's own origin, and `/openapi.json` describes
