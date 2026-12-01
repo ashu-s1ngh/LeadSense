@@ -2,7 +2,7 @@ import logging
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.services.github import GitHubProvider
+from app.services.github import GitHubProvider, ProviderError
 from app.services.leads import save_new_leads
 from app.db.session import AsyncSessionLocal as session
 
@@ -14,8 +14,12 @@ async def auto_sync_github_gigs():
 
     try:
         fetched_leads = await provider.fetch_leads("fastapi")
-    except Exception as e:
+    except ProviderError as e:
         print(f"Background Task Failed: {e}")
+        return
+    except Exception as e:
+        # Type only: an error nobody raised on purpose can carry in its text what it choked on, a lead's field for one.
+        print(f"Background Task Failed: {type(e).__name__}")
         return
 
     try:

@@ -229,6 +229,18 @@ def test_network_error_text_reaches_the_log_only(client, broken_github, caplog, 
     assert len(broken_github[0].calls) == 2 and client.get("/leads/").json() == []
 
 
+# S20a: an error nobody raised on purpose, a mistake in the code or a library's, can repeat in its text what it choked
+# on: a lead's field, a piece of GitHub's answer. The job names such a one by its type only.
+def test_unexpected_error_is_named_by_the_job_by_its_type_only(client, monkeypatch, capsys):
+    async def broken(self, keyword):
+        raise RuntimeError(f"could not read the lead from {OUTSIDE}")
+    monkeypatch.setattr(GitHubProvider, "fetch_leads", broken)
+    assert asyncio.run(auto_sync_github_gigs()) is None
+    printed = "".join(capsys.readouterr())
+    assert "Background Task Failed: RuntimeError\n" in printed and OUTSIDE not in printed
+    assert client.get("/leads/").json() == []
+
+
 @pytest.mark.parametrize("status, error, message", [
     (500, ProviderError, "Failed to fetch leads from GitHub: 500"),
     (429, RateLimitError, "GitHub rate limit reached: 429"),
@@ -425,6 +437,18 @@ def test_database_url_that_cannot_be_read_is_refused_and_no_piece_of_it_is_shown
         Settings(_env_file=None)
     for shown in (str(raised.value), repr(raised.value), "".join(traceback.format_exception(raised.value))):
         assert "Database_URL" in shown and "S3cr3tPw" not in shown
+    # S19d: holds `from None`; without it SQLAlchemy's error is chained behind ours and printed with the inner error
+    assert "S3cr3tPw" not in "".join(traceback.format_exception(raised.value.errors()[0]["ctx"]["error"]))
+
+
+# S19e: `.env.example` is the settings as shipped, written out: every name once, in the class's order, each value
+# the default and the token's line empty, so a copy of it changes nothing and no name has to be looked up in the code.
+def test_env_example_names_every_setting_once_and_holds_the_defaults(defaults):
+    lines = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+    assert [line.partition("=")[0] for line in lines if not line.startswith("#")] == list(Settings.model_fields)
+    assert all(re.fullmatch(r"#.*|\w+=\S*", line) for line in lines)
+    assert "GITHUB_TOKEN=" in lines
+    assert Settings(_env_file=ROOT / ".env.example") == defaults
 
 
 # S4c: an optional GITHUB_TOKEN raises GitHub's search limit. It is sent to GitHub's address only, shown nowhere,
@@ -2313,14 +2337,14 @@ def test_job_read_anew_with_an_hour_in_the_cooldown_setting_still_runs_twice_in_
 # source or an object kept on another module passes both, and so would the next such way; what each of them needs is
 # an import, at the top of the file or inside the job. So the text is held: the import statements of the job's module,
 # wherever they stand, are these five, each as written. What it costs: an import added to that file, or a name added
-# to one of these, fails this test until the list is changed, openly.
+# to one of these, fails this test until the list is changed, openly; S20a added `ProviderError` to the third so.
 def test_job_module_imports_only_these_five_wherever_an_import_stands():
     tree = ast.parse((ROOT / "app" / "services" / "automation.py").read_text(encoding="utf-8"))
     imports = [ast.unparse(node) for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))]
     assert sorted(imports) == sorted([
         "import logging",
         "from sqlalchemy.exc import SQLAlchemyError",
-        "from app.services.github import GitHubProvider",
+        "from app.services.github import GitHubProvider, ProviderError",
         "from app.services.leads import save_new_leads",
         "from app.db.session import AsyncSessionLocal as session",
     ])

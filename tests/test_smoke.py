@@ -1,5 +1,8 @@
 import asyncio
+import io
+import logging
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -11,6 +14,7 @@ import pytest
 
 from app.core.config import settings
 from app.db.session import SESSION_OPTIONS, AsyncSessionLocal, engine_options
+from app.main import LOG_HANDLER, setup_logging, undo_logging
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import GitHubProvider, ProviderError
 
@@ -162,3 +166,19 @@ def test_test_sessions_are_built_like_real_ones(session_factory):
 
     assert options(session_factory) == options(AsyncSessionLocal) == {**SESSION_OPTIONS, "bind": None}
     assert engine_built(session_factory) == engine_built(AsyncSessionLocal) == engine_options(settings.DB_ECHO)
+
+
+# Q18a: a log line of the app carries time, level and name, and INFO is let through. The one handler is on the `app`
+# logger once, however often it is put there, and the undo leaves the logger as it was found.
+def test_app_log_line_carries_time_level_and_name_and_the_setup_is_undone(monkeypatch):
+    stream, logger = io.StringIO(), logging.getLogger("app")
+    monkeypatch.setattr(LOG_HANDLER, "stream", stream)
+    try:
+        setup_logging()
+        setup_logging()
+        assert logger.handlers == [LOG_HANDLER]
+        logging.getLogger("app.services.github").info("a made-up line")
+        assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} INFO app\.services\.github: a made-up line\n", stream.getvalue())
+    finally:
+        undo_logging()  # also when an assert fails: nothing is left on the logger for the other tests
+    assert (logger.handlers, logger.level) == ([], logging.NOTSET)

@@ -1145,8 +1145,21 @@ def test_scripts_name_no_way_to_ask_the_network_besides_fetch_and_none_to_run_te
     assert re.findall(r"\w*Attribute\w*", PAGE) == ["removeAttribute", "setAttribute"]
     # Q114: and every `classList` of the page is followed by `.add('word')`, `.remove('word')` or `.toggle('word', `, one written-out word of letters, digits, `_` and `-`: Tailwind's script turns a class it has never seen into a rule, and a class
     # can name an address (Q61, Q79 and Q96 refuse such words in the classes the page writes out); a class given from a name is written out nowhere, so no test read it. `$('sync-button').classList.add(note);`, `.toggle(note, true)`, `.replace('bg-mist', note)`
-    # and a function saying `$('sync-button').classList.add(lead.source);` each passed every test. Not seen: `.className = note;` and the other assignments (what is left of Q64); the word `classList` put together from pieces. The cost: an honest `classList.contains(...)` or `replace(...)`, a second word in one call, or a comment of the page that says `classList`, stops the test until the line says so on purpose.
+    # and a function saying `$('sync-button').classList.add(lead.source);` each passed every test. Not seen: the class by another way than the word, `.attributes.class.value = note;` (what is left of Q64; `.className` is Q64c's); the word `classList` put together from pieces. The cost: an honest `classList.contains(...)` or `replace(...)`, a second word in one call, or a comment of the page that says `classList`, stops the test until the line says so on purpose.
     assert re.findall(r"classList(?!\.(?:add|remove)\('[\w-]+'\)|\.toggle\('[\w-]+', )", PAGE) == []
+    # Q64b: and the names beginning with `on` that stand in front of an assignment sign (`=`, `&&=`, `||=`, `??=`), in each script: none in the settings, and the page script's own `once`: a handler given by
+    # assignment is neither text in a tag nor an `addEventListener`, and only `onclick` and an assignment through `document`/`window` were refused. `onerror = () => {};`, `onerror = forceSync;` and
+    # `$('sync-button').onmouseover = forceSync;` each passed every test. Not seen: the name in brackets (`$('sync-button')['onmouseover'] = ...`); a handler in an object handed to a function. The cost: an honest new name of the script's own that begins with `on` (`const online = ...`) changes the list on purpose.
+    assert [re.findall(r"(?<![\w$])(on\w*)\s*(?:&&|\|\||\?\?)?=(?![=>])", code) for code in INLINE] == [[], ["once"]]
+    # Q64c: and the page does not say the word `className`: its class changes go through `classList`, which Q114 holds to one written-out word; a class given by assignment is Q114's reason by the other door.
+    # `$('sync-button').className = note;` and `$('sync-button').className += ' ' + note;` each passed every test. Not seen: the word put together from pieces (`.attributes.class.value = note;` and `.dataset.note = note;` are Q64d's). The cost: an honest `className` in the script, or the word in a comment of the page, changes the line on purpose.
+    assert "className" not in PAGE
+    # Q64d: and the properties the scripts assign to, the names behind a dot and in front of an assignment sign (`=`, `+=`, `??=` and the like), are these: one in the settings, seven in the page's script. A rule
+    # per property was always one name behind (`.ping`, `.target`, `.href`, `.src`, `.background`, `.className`); the list holds them and the ones not thought of. On the button found by `$('sync-button')`,
+    # `.formAction = note;`, `.href = note;`, `.dataset.note = note;` and `.attributes.class.value = note;` each passed every test. Not seen: a name of the list on another element (`$('sync-button').textContent = note;`
+    # passes: what is written where is Q52's and Q110's); the name in brackets (`['formAction'] = note`). The cost: an honest new property the script assigns to changes the list on purpose. Read in `CODE`: a comment says `.allLeads =`.
+    assert [sorted(set(re.findall(r"\.\s*([\w$]+)\s*(?:[-+*/%&|^]|\*\*|<<|>>>?|&&|\|\||\?\?)?=(?![=>])", code))) for code in CODE] == [
+        ["config"], ["disabled", "frame", "innerHTML", "shown", "text", "textContent", "timer"]]
 
 
 def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_address_to_load():

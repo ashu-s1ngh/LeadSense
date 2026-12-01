@@ -4,6 +4,263 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-12-01, session 27, eighth pass: wrap-up of the session
+
+**Asked:** "Okay wrap up the chat now. If there are any promises left unfulfilled, then just fulfill them real quick. If we made any scheduled task or automation by any chance, then just close them or delete them. Wrap up the chat."
+
+**Promises:** none open. Each reply of the session said what was being done in that turn (the setup; the sending of each round's items; once, that the main session would decide and cut the backend agent's next item on the owner's word, which was given in the fifth pass and done there; once, that Q64d was being done by the main session itself), and each of those was done and is in the docs. The "next" at the end of the replies and of the entries below names what comes next and is not a promise (the owner's rule); nothing of it was started: Q18b, Q49 and S19f stand ready and untouched.
+
+**Automations:** none to delete. No routine was created in this conversation, and its list of routines, read now, is empty. Only this conversation was looked at, by the folder rule.
+
+**Background, checked one by one, this conversation only:**
+- Background tasks and monitors: none (the one of the session, the install of the first pass, ended before the tests were run).
+- Agents: the two, `backend` and `frontend`, both finished with their last task and idle.
+- Processes of this folder: no pytest, no server.
+- Leftovers: no mutation copy and no scratch file under `.venv/tmp/` (pytest's own two folders only), no `__pycache__` outside `.venv`, no stash. One new file at the root, on purpose: `.env.example` (S19e).
+
+**Final check:** 831 tests pass (650 security, 91 dashboard, 15 smoke, 75 sync), and again with `-X dev -W error`.
+
+**Docs against the code:** the checklist's counts were counted again from the file and agree (217 done, 83 open: 29 security, 0 harness, 11 bugs, 37 quality, 6 features); the session's items are ticked (S19d, S19e, S20a, Q18a, Q64b, Q64c, Q64d, and Q64 closed), and S19f, Q18b, Q18, S20 and Q49 stand open; the checklist's command line and the walkthrough's section 8 say 831, as the run does; the walkthrough's file map has a row for `.env.example`, names the logging setup in `app/main.py` (not yet called by the lifespan), S20a in `app/services/automation.py`, and the session's items in the rows of the three test files; its section 6 holds the session's three lessons; `PREFERENCES.md` has only its "Last updated" line changed, from the first pass.
+
+**What the session did** (it began with 828 tests, 209 done, 84 open; it ends with 831 tests, 217 done, 83 open; 8 ticked, 7 new, of which 5 were done in the session; by the count of items the project stood at 71% (209 of 293) and stands at 72% (217 of 300)):
+
+| Pass | Asked | Done |
+|---|---|---|
+| 1 | follow `PREFERENCES.md`; setup | `.venv`, 828 pass; all of session 26 found in Git at `228f99e` |
+| 2 | S19d to backend, Q64b to frontend | both agents created; both done; S19e, S19f and Q64c cut after the round |
+| 3 | S19e to backend, Q64c to frontend | both done; 829 tests; `.env.example` new; S20a and Q64d cut after the round |
+| 4 | S20a for backend, one agent only | done; 830 tests; the owner told that the backend agent's next item needs a decision first |
+| 5 | "do your thing" | Q18 decided, tried on a copy and cut: Q18a, Q18b; no code changed |
+| 6 | Q18a for backend, one agent only | done; 831 tests |
+| 7 | Q64d, "you can just do it yourself" | done by the main session; Q64 closed; Q49 decided anew and ready |
+| 8 | wrap-up | this entry |
+
+**What changed for a user:** there is a file `.env.example` to copy to `.env`, with every setting and its shipped value and no secret (S19e). When the scheduled fetch stops on an error that is not one of the provider's own, the terminal names the error's kind and no longer its words, which could repeat a piece of a lead (S20a). Nothing else: the logging setup of Q18a is in the code and is not used by the running app until Q18b. The page did not change.
+
+**What changed for whoever works on the code, each until the test is changed on purpose:** `from None` in the database URL's validator is held (S19d); a new setting needs its line in `.env.example` (S19e); the job module's third import names `ProviderError` too (S20a); `app/main.py` holds `LOG_HANDLER`, `setup_logging()` and `undo_logging()` (Q18a); in the page's scripts the names beginning with `on` in front of an assignment sign are none and `once` (Q64b), the word `className` does not stand (Q64c), and the properties assigned to are a list of one and seven (Q64d).
+
+**Decisions of the main session:** `.env.example` is the settings as shipped, written out, and its test reads it as the settings' file (S19e); the job keeps the text of a `ProviderError` and names anything else by its type (S20a); logging: no new module, one handler built once in `app/main.py`, set up and taken down by the lifespan, `propagate` untouched (Q18); the rest of Q64 as one list of what is assigned to, in place of a rule per property (Q64d); Q49 as the two carriers' class text held whole, in place of a list of forbidden classes; which survivors stayed notes (Q64b's six, Q64d's bracket form) and that `function onerror() { ... }` waits for a browser.
+
+**Rules given or changed in the session:** none. `PREFERENCES.md` was read in the first pass; only its "Last updated" line changed. One item per agent per round, named by the owner; in passes 4 and 6 the owner named the backend agent alone, and in pass 7 had the main session do the frontend's item itself.
+
+**Lessons of the session, in short** (walkthrough, section 6): a failure on a copy is first a question about the copy; when a list of forbidden names grows every session, turn it round and say what is there; what an item says about an older test is read in that test first. Not a lesson of the walkthrough, but kept from the fourth pass: an agent without a ready item is told to the owner in the round's line, with the reason.
+
+**Uncommitted on `228f99e`** (10 paths, one of them new): `.env.example` (new, untracked), `app/main.py`, `app/services/automation.py`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's: a later conversation in a fresh checkout has this work only if they were committed, the new file included.
+
+**Waiting for the owner:** the commit of the ten paths; S11ae (the word to run Node, which stands outside the folder; `function onerror() { ... }` of Q64b's notes waits with it); and as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13 (Q29 waits for it), S12 (D2).
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend Q18b (sized, whole, very small), then what is left of Q18 (the `apscheduler` logger, the setting `LOG_LEVEL`: each to be decided first), what is left of S20 (the job's prints as log lines, after Q18b), S25 and S11p; frontend Q49 (decided, whole, very small), then Q53 (to be read against the page first), and Q99, Q92 and Q90 each after the main session's decision; the main session S19f (the README's sentence, ready), S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90.
+
+---
+
+## 2026-12-01, session 27, seventh pass: Q64d (the properties the scripts assign to, as a list), done by the main session; Q64 closed
+
+**Asked:** "Okay Q64D to frontend and you can just do it yourself."
+
+**How it was read:** the sentence can be heard two ways: Q64d goes to the frontend agent and something else is the main session's, or the frontend's item Q64d is done by the main session itself. Only Q64d is named, and "go ahead" covers what is named and nothing more, so the second was taken: Q64d, done here, no agent started, Q18b and S19f untouched. The reading was said to the owner in one line before the work, so that it can be corrected. In either reading the same line of test is written.
+
+**Done:** in `tests/test_dashboard.py`, behind Q64c's line in `test_scripts_name_no_way_to_ask_the_network_besides_fetch_and_none_to_run_text_as_code`: the sorted set of the names behind a dot and in front of an assignment sign, per script without comments, equals `["config"]` and `["disabled", "frame", "innerHTML", "shown", "text", "textContent", "timer"]`; four lines of comment; Q64c's stale half sentence mended. `frontend/index.html` unchanged. No new test function.
+
+**Mutations, on a copy** (taken before the edit, run before and after it): `.formAction`, `.href`, `.dataset.note` and `.attributes.class.value`, each `= note` on `$('sync-button')`: all 91 pass before, the one test fails after. `.textContent = note` passes before and after, as expected. Beside them: `.value` with the sign on the next line is found; four other lines failed an older test already; the name in brackets passes, as the comment says. The copy and its helper were deleted.
+
+**Q64 closed:** its four parts are done (Q64a to Q64d). Its notes of what none of them sees stay under it.
+
+**Check:** 831 pass (650 security, 91 dashboard, 15 smoke, 75 sync), and again with `-X dev -W error`; `.venv/tmp` holds pytest's two folders only; no `__pycache__` outside `.venv`.
+
+**After it, so that the frontend agent has an item to be named:** Q49 read against today's page. Six mutations on a copy (`flex`, `block`, `overflow-visible` on the top-stack card; `truncate`, `flex`, `overflow-visible` on the title link): all 91 pass with each. Decided anew, in place of session 13's list of forbidden classes: the class text of the clamp's two carriers is held whole, and their number. Tried on today's page: holds. Written into Q49; it is ready, whole, very small.
+
+**Counts:** 217 done, 83 open (29 security, 0 harness, 11 bugs, 37 quality, 6 features), counted from the file. Two ticked (Q64d, Q64); nothing new.
+
+**Docs:** checklist (Q64d ticked with its result, Q64 closed with a note, Q49's new decision, "Last updated", "Counts", "Next in order", the session line), walkthrough (line 5, the row of `tests/test_dashboard.py`), this entry.
+
+**Background and promises:** nothing runs; both agents idle since the sixth pass; no routine; no promise open.
+
+**Uncommitted on `228f99e`:** `.env.example` (new, untracked), `app/main.py`, `app/services/automation.py`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend Q18b; frontend Q49; the main session S19f.
+
+---
+
+## 2026-12-01, session 27, sixth pass: Q18a (one log handler with time, level and name, and its two functions)
+
+**Asked:** "All right let's just do the backend one, Q18A, for this turn."
+
+**How it was read:** one agent this round, the backend agent, with Q18a. The frontend agent gets nothing, and nothing is looked for in its place; Q64d stays ready for it. Announced to the owner in one line before the item went out.
+
+**Before the round:** nothing to cut or decide: Q18a was decided, tried on a copy and written out in the fifth pass. The head of `tests/test_smoke.py` was read for the brief (its imports, where a new test goes). It went out whole, by name to the backend agent.
+
+**Q18a (backend):** in `app/main.py`, above the lifespan: `LOG_HANDLER`, `setup_logging()`, `undo_logging()`, as decided, with three lines of comment. The lifespan is unchanged. In `tests/test_smoke.py` one test, `test_app_log_line_carries_time_level_and_name_and_the_setup_is_undone`. Six mutations on a copy, that one test: each fails (three on the line's match, one on the handlers, two on the last assert).
+
+**What changed for a user:** nothing yet. The tool is there; the running app uses it from Q18b on.
+
+**Check (the main session):** the diff read (`app/main.py`: the import and 16 lines; `tests/test_smoke.py`: four imports and the test); 831 pass (650 security, 91 dashboard, 15 smoke, 75 sync), and again with `-X dev -W error`; `.venv/tmp` holds pytest's two folders only; no `__pycache__` outside `.venv`.
+
+**After the round:** nothing to cut: the backend agent has Q18b ready (sized in the fifth pass), the frontend agent Q64d. No survivor, no new item.
+
+**Counts:** 215 done, 85 open (29 security, 0 harness, 11 bugs, 39 quality, 6 features), counted from the file.
+
+**Docs:** checklist (Q18a ticked with its result, "Last updated", the command's count, "Counts", "Next in order", the session line), walkthrough (line 5, the rows of `app/main.py` and `tests/test_smoke.py`, section 8's count), this entry.
+
+**Background and promises:** nothing runs; both agents are finished and idle; no routine; no promise open.
+
+**Uncommitted on `228f99e`:** `.env.example` (new, untracked), `app/main.py`, `app/services/automation.py`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend Q18b; frontend Q64d; the main session S19f.
+
+---
+
+## 2026-12-01, session 27, fifth pass: Q18 decided and cut (Q18a ready for the backend agent)
+
+**Asked:** "Okay do your thing."
+
+**How it was read:** the last reply had said that the backend agent has no item ready, and that its next ones each need a decision of the main session, to be cut into a small item on the owner's word. "Your thing" is that piece: the decision and the cut. No agent was started (Q64d was named as the frontend agent's next, which is information, and the owner did not name it), and S19f, the main session's other ready item, was not asked for either. Said to the owner in one line before the work.
+
+**Q18 read against today's code:** `app/main.py`'s lifespan starts and stops the scheduler and does nothing else; four modules log through `logging.getLogger(__name__)`; nothing gives any logger a handler. Tests: the `client` fixture does not run the lifespan (on purpose); one test does, `test_scheduler_can_be_switched_off`. `logging` is among the 23 modules S11o's list allows.
+
+**Decided:** no new module; one handler built once in `app/main.py` with time, level and name; `setup_logging()` and `undo_logging()`; the lifespan calls them first and last; `propagate` untouched, so `caplog` sees what it saw. Reasons are in Q18's note in the checklist.
+
+**Tried on a copy** (the working tree with `README.md`, `.gitignore` and `.env.example`): with the two functions and the two calls all 830 tests pass in both runs; a probe with a full start-up shows the INFO record dropped before, written as `2026-12-01 04:06:32,460 INFO app.services.github: inside: info` inside, one handler after a second call, none after shutdown. The copy was deleted.
+
+**Cut:** Q18a (the handler and the two functions, one test in `tests/test_smoke.py`, six mutations; small; ready) and Q18b (the two calls in the lifespan, one test, three mutations; very small; after Q18a). Left in Q18, each to be decided first: the `apscheduler` logger and the setting `LOG_LEVEL`. S20's remainder (the job's prints as log lines) comes after Q18b.
+
+**Changed:** the checklist only (Q18's note, the two new items, "Last updated", "Counts", "Next in order", the session line), line 5 of the walkthrough, this entry. No file under `app/`, `frontend/` or `tests/`.
+
+**Check:** 830 tests pass; the checklist counted from the file: 214 done, 86 open (29 security, 0 harness, 11 bugs, 40 quality, 6 features); `.venv/tmp` holds pytest's two folders only; no `__pycache__` outside `.venv`.
+
+**Background and promises:** nothing runs; both agents idle; no routine; no promise open.
+
+**Uncommitted on `228f99e`:** as after the fourth pass: `.env.example` (new, untracked), `app/services/automation.py`, `tests/test_security.py`, `tests/test_dashboard.py` and the four docs.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend Q18a; frontend Q64d; the main session S19f.
+
+---
+
+## 2026-12-01, session 27, fourth pass: S20a (the job names an unexpected error by its type)
+
+**Asked:** "Okay let's do just S20A for backend, just one for this turn."
+
+**How it was read:** one agent this round, the backend agent, with S20a. The frontend agent gets nothing, and nothing is looked for in its place; Q64d stays ready for it. Announced to the owner in one line before the item went out.
+
+**Before the round (the main session):** the older test that the item names was opened. The item said it gets "the sixth name, in its list and in its name"; the test holds five import statements, and `ProviderError` joins the third, so the name stays. The correction is written under the item, and the brief said it right.
+
+**S20a (backend):** in `auto_sync_github_gigs`, `except ProviderError` prints the error's text as before, and `except Exception` prints the type's name. One new test, `test_unexpected_error_is_named_by_the_job_by_its_type_only`; the third statement of the job's import list changed on purpose. Three mutations on a copy, that one test: each fails. The four older tests that read the job's line for a `ProviderError` (23 cases) pass unchanged.
+
+**What changed for a user:** when the scheduled fetch stops on an error that is not one of the provider's own, the terminal says `Background Task Failed: RuntimeError` (the error's kind) and no longer the error's own words, which could repeat a piece of a lead or of GitHub's answer. The provider's own refusals read as before.
+
+**Check (the main session):** the diff read (`app/services/automation.py`: the import and the two `except` lines; `tests/test_security.py`: the test, the list's line and half a sentence of comment); 830 pass (650 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; `.venv/tmp` holds pytest's two folders only; no `__pycache__` outside `.venv`.
+
+**After the round:**
+- The sentence the item rests on, "a `ProviderError`'s text is one of our fixed sentences", was tried: on a copy, `{response.reason}` or `{await response.text()}` joined into the refused status's text fails 9 tests. Held; no item. The copy was deleted.
+- No item was cut ready for the backend agent, and this is said rather than hidden: what is left of S20 (the job's prints as log lines) waits for Q18, since an INFO line of the app is dropped until logging is set up; Q18 brings a new setting and perhaps a new module, and S25 moves the database's default place: each holds a decision of the main session and is more than a cut at the end of a round. The cut of Q18's first part is the main session's next piece of its own.
+
+**Counts:** 214 done, 84 open (29 security, 0 harness, 11 bugs, 38 quality, 6 features), counted from the file. One done (S20a); nothing new.
+
+**Docs:** checklist (S20a ticked with its correction and result, a note on S20, "Last updated", the command's count, "Counts", "Next in order", the session line), walkthrough (line 5, the rows of `app/services/automation.py` and `tests/test_security.py`, section 6, section 8's count), this entry.
+
+**Background and promises:** nothing runs; both agents are finished and idle; no routine; no promise open.
+
+**Uncommitted on `228f99e`:** `.env.example` (new, untracked), `app/services/automation.py`, `tests/test_security.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q64d; backend none ready (Q18's first part, after the main session's cut); the main session that cut, and S19f.
+
+---
+
+## 2026-12-01, session 27, third pass: S19e (`.env.example`, the settings as shipped) and Q64c (the page does not say `className`)
+
+**Asked:** "Okay S19E to backend and Q64C to frontend."
+
+**How it was read:** the two items the last reply had named, one per agent, to start now. Announced to the owner in one line before anything went out.
+
+**Before the round:** nothing to cut: both items were sized, decided and tried on a copy in the second pass. Both went out whole, by name to the two agents of the conversation (no new agent). Each brief repeated that the first brief's rules hold, named the other agent's files, and gave the copy list with `README.md` and `.gitignore` in it.
+
+**S19e (backend):** `.env.example` at the root, the 14 lines of the item, and `test_env_example_names_every_setting_once_and_holds_the_defaults` behind S19c's test (four asserts: the names in the class's order, the pattern of a line, the token's empty line, the file read as settings equals the defaults). Six mutations on a copy, that one test: each fails (four on the names, one on the equality, one on the token's line); the agent saw that none reached the pattern and ran a seventh, `DB_ECHO=false # off`, which fails it. Nothing under `app/` changed.
+
+**Q64c (frontend):** `assert "className" not in PAGE` behind Q64b's line, two lines of comment, and Q114's stale half sentence mended. The two `className` mutations passed all 91 before and fail the one test now; `.attributes.class.value = note;` passes still, as expected. `frontend/index.html` unchanged.
+
+**Survivors and what was decided:** the frontend agent's tries left three (`.attributes[0].value`, `.attributes.class.nodeValue`, `.dataset.note`, each `= note`). Each is an assignment to a property, like everything still listed under Q64: they became Q64d, below, not three items.
+
+**Check (the main session):** the diff read (`.env.example` new, 14 lines, one newline at its end; `tests/test_security.py` one test; `tests/test_dashboard.py` one assert and one mended comment); 829 pass (649 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; an empty `.venv/tmp/mut` left by the agents removed; `.venv/tmp` holds pytest's two folders only; no `__pycache__` outside `.venv`.
+
+**After the round, so that neither agent waits:**
+- S20 read against today's code. Most of it is done by later items (the three other modules log and do not print; the token and a network error's text are held out of the job's line). Left and cut off as S20a: the job's `except Exception` prints any error's own text. Probe: `fetch_leads` raising `RuntimeError("lead text S3cr3tMark")` prints the mark. Decided: `ProviderError` keeps its text, anything else is named by its type, as the job's database line already does. Tried on a copy: the probe prints `Background Task Failed: RuntimeError`; one older test fails on purpose, S11o's list of the job's imports, which gets the sixth name; the other 828 pass.
+- Q64's remainder read again and cut as one item, Q64d: the properties the scripts assign to, as a sorted list per script (`config`; `disabled`, `frame`, `innerHTML`, `shown`, `text`, `textContent`, `timer`). Tried on today's page and on single lines; on a copy `$('sync-button').formAction = note;` passes all 91 today, while the five properties of Q64's notes, written through `document`, each fail an older test already. With Q64d, Q64 is closed.
+- Both copies deleted.
+
+**Counts:** 213 done, 85 open (30 security, 0 harness, 11 bugs, 38 quality, 6 features), counted from the file. Two done (S19e, Q64c); two new (S20a, Q64d).
+
+**Docs:** checklist (the two items ticked with their results, S20a and Q64d new, notes on S20 and Q64, "Last updated", the command's count, "Counts", "Next in order", the session line), walkthrough (line 5, a row for `.env.example`, the two test files' rows, section 6, section 8's count), this entry.
+
+**Background and promises:** nothing runs; both agents are finished and idle; no routine; no promise open.
+
+**Uncommitted on `228f99e`:** `.env.example` (new, untracked), `tests/test_security.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S20a; frontend Q64d; the main session S19f (the README's sentence; ready now that S19e is done).
+
+---
+
+## 2026-12-01, session 27, second pass: S19d (the validator's `from None` is held) and Q64b (one name that begins with `on` is assigned to)
+
+**Asked:** "Okay give S19D to backend and Q64B to frontend."
+
+**How it was read:** the two items the last reply had named, one per agent, to start now. Announced to the owner in one line before anything went out.
+
+**Before the round (the main session):** both items read in the checklist; each was cut ready in session 26 and is one line of test. Each rule tried on today's code: Q64b's pattern over the page's two scripts gives `[[], ['once']]`; S19c's test, the validator and the import of `traceback` are as the item says. Both went out whole.
+
+**The agents:** none existed in this conversation. `backend` and `frontend` were started once, in one call, in the foreground, each with its one item and every rule in its brief (the folder, offline, no Git write, no docs, one task, nothing left running, no other agent, the mutation on a copy of its own under `.venv/tmp/mut/<item>/`). They are reused by name from now on.
+
+**S19d (backend):** one assert at the end of `test_database_url_that_cannot_be_read_is_refused_and_no_piece_of_it_is_shown`: the printed traceback of pydantic's inner error does not hold `S3cr3tPw`. Mutation on a copy, that one test, ` from None` taken out: all three cases pass without the line; with it two fail and "no colon after the scheme" passes, as expected. Nothing under `app/` changed.
+
+**Q64b (frontend):** the assert as decided, behind Q114's line, with three lines of comment. The three mutations (`onerror = () => {};`, `onerror = forceSync;`, `$('sync-button').onmouseover = forceSync;`) each passed all 91 before and fail the one test now. `frontend/index.html` unchanged.
+
+**Survivors and what was decided:** the frontend agent's own tries left six lines that pass (a comment or a line's end between name and sign, two destructuring forms, `+=`, the name in brackets). None is a line a person writes by accident: notes on Q64b, no items. `function onerror() { ... }` is a line a person could write; whether a browser takes it as the handler cannot be run inside the folder: a note on Q64b, for the day S11ae's word is given.
+
+**Check (the main session):** the diff read (two files, six lines added, none removed); 828 pass (648 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`; `.venv/tmp` holds pytest's two folders only; no `__pycache__` outside `.venv`.
+
+**After the round, so that neither agent waits (the standing way since session 26):**
+- S19e cut from S19 for the backend agent: `.env.example`, decided as the settings as shipped, written out (14 lines, in the item), with one test. Tried on a copy: read as the settings' file it gives exactly the defaults; the names are the fields in order; with the file at the root all 828 pass. S19f, the README's sentence, is the main session's and waits for S19e. With the two, S19 is closed.
+- Q64c cut from Q64 for the frontend agent: `assert "className" not in PAGE`. Tried on a copy: `$('sync-button').className = note;` passes all 91 today; the page says the word nowhere.
+- A stumble on the way, the main session's own: the copy's first whole run failed two tests, and neither was about `.env.example`. The copy lacked `README.md` and `.gitignore`, which two tests read. Run again with them: 828. The copy was deleted. Lesson in the walkthrough (section 6) and a half sentence in its copy recipe (section 7).
+
+**Counts:** 211 done, 85 open (30 security, 0 harness, 11 bugs, 38 quality, 6 features), counted from the file. Two done (S19d, Q64b); three new (S19e, S19f, Q64c).
+
+**Docs:** checklist (the two items ticked with their results, S19e, S19f and Q64c new, notes on S19 and Q64, "Last updated", "Counts", "Next in order", the session line), walkthrough (line 5, the file map's two rows, section 6, section 7), this entry.
+
+**Background and promises:** nothing runs; both agents are finished and idle; no routine; no promise open.
+
+**Uncommitted on `228f99e`:** `tests/test_security.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S19e; frontend Q64c; the main session S19f after S19e.
+
+---
+
+## 2026-12-01, session 27, first pass: the rules read, setup of checkout `leadsense-v-core`
+
+**Asked:** "Alright let's start with checking out the preferences.markdown file. What I want you to do is go and look at it and you will find some rules or habits written there. We are going to follow all of those and based on those just set up the whole environment."
+
+**How it was read:** "the preferences.markdown file" is `PREFERENCES.md` at the root: there is no other. A setup turn as its section 1 describes it; "we are going to follow all of those" as before: the file is followed in every turn of the conversation without being told again. Replies are one line (section 4). No source file edited, no agent started, no commit.
+
+**Base:** `228f99e` ("Sync LeadSense updates from leadsense-v-base"), which holds all of session 26: the owner committed its seven paths (the checklist counts 209 done and 84 open, `app/core/config.py` holds `repr=False` and `readable_url`, `tests/test_dashboard.py` holds Q110 to Q114 and Q64a). The tree was clean before this entry.
+
+**Rules:** `PREFERENCES.md` read whole, 96 lines, 11 sections. Nothing in it was new and no rule changed; it is followed from this turn on, the one-line replies of section 4 and the folder rule of section 3 included.
+
+**Setup:** `.venv` built in the repo root from Python 3.15.2, `TMPDIR` set to `.venv/tmp`, the dependencies of `requirements-dev.txt` installed with `pip --no-cache-dir` and `PIP_CONFIG_FILE=/dev/null` (pytest 9.2.0); no `uv`, nothing written outside the folder. The install ran as a background task of a few minutes and had ended before the tests were run.
+
+**Check:** 828 tests pass (648 security, 91 dashboard, 14 smoke, 75 sync), and again with `-X dev -W error`: the numbers the docs name. The checklist counted from the file: 209 done, 84 open, as its "Counts" line says (71% by items, 209 of 293). No `__pycache__` outside `.venv`; `.venv/tmp` holds only pytest's own two folders.
+
+**Read and looked at:** the two dependency files (`requirements.txt` is UTF-16, left as it is), `pytest.ini`, `.gitignore`, the journal's entry of session 26's eighth pass, the checklist's head (rules, commands, counts, "Next in order"), the walkthrough's head and section 8, and the list and sizes of the files under `app/`, `frontend/`, `alembic/` and `tests/`.
+
+**Found:** nothing new.
+
+**Changed:** this entry, the "Last updated" lines of the checklist, the walkthrough and `PREFERENCES.md`, and a "Session 27" line under the checklist's standing rules. Counts, "Next in order" and the walkthrough's standing parts stand as session 26 left them.
+
+**Background and promises:** nothing runs, no routine, no agent exists in this conversation yet; no promise open.
+
+**Uncommitted on `228f99e`:** the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** as session 26 left them: backend S19d (sized, whole), then what is left of S19 (`.env.example`), S20 and S25, each to be read against today's code and cut first, and S11p after the main session's lookup; frontend Q64b (sized, whole), then what is left of Q64 (to be read again and cut), Q49, Q53; the main session S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
 ## 2026-11-30, session 26, eighth pass: wrap-up of the session
 
 **Asked:** "All right start wrapping up the chat now and if there are any promises left unfulfilled, then just fulfill them."

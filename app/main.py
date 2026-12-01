@@ -1,3 +1,4 @@
+import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -47,6 +48,22 @@ def docs_urls() -> dict[str, str | None]:
         "redoc_url": "/redoc" if on else None,
         "openapi_url": "/openapi.json" if on else None,
     }
+
+# Nothing else sets logging up: under uvicorn the root logger has no handler, so the app's INFO lines are dropped
+# and its warnings are printed bare, without time, level or name. One handler, built once: `addHandler` of the same
+# handler twice keeps one. `propagate` is left alone, so a handler on the root (pytest's `caplog`) sees every record.
+LOG_HANDLER = logging.StreamHandler()
+LOG_HANDLER.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+
+def setup_logging() -> None:
+    logger = logging.getLogger("app")
+    logger.addHandler(LOG_HANDLER)
+    logger.setLevel(logging.INFO)
+
+def undo_logging() -> None:
+    logger = logging.getLogger("app")
+    logger.removeHandler(LOG_HANDLER)
+    logger.setLevel(logging.NOTSET)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
