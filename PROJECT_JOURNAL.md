@@ -4,6 +4,201 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-12-01, session 28, ninth pass: wrap-up of the session
+
+**Asked:** "All right start wrapping up the chat now and if there are any promises left unfulfilled, then just quickly fulfill them." Before it, as the eighth pass: "run the tests one final time for me and also let me know how much of the project is done right now": 833 pass; 73% by items (223 of 306 done, 83 left); nothing changed.
+
+**Promises:** none open. Each reply said what was being done in that turn, and each of those was done and is in the docs. The "next" at the end of the replies names what comes next and is not a promise (the owner's rule); nothing of it was started: S20c, Q117 and S19f stand ready and untouched.
+
+**Automations:** the hourly routine of the fifth pass, id `b641b5672128926e821cb19f6a5f94c2`, deleted now, as part of closing things; no run of it came into this conversation. The conversation's list of routines, read after, is empty. Only this conversation was looked at, by the folder rule.
+
+**Background, checked one by one, this conversation only:** no background task and no monitor; the two agents, `backend` and `frontend`, both finished and idle; no pytest and no server of this folder; no mutation copy and no scratch file under `.venv/tmp/` (pytest's own two folders only), no `__pycache__` outside `.venv`, no stash.
+
+**Final check:** 833 tests pass (650 security, 91 dashboard, 17 smoke, 75 sync), and again with `-X dev -W error`.
+
+**Docs against the code:** the checklist's counts were counted again from the file and agree (223 done, 83 open: 31 security, 0 harness, 11 bugs, 36 quality, 6 features); the session's items are ticked (Q18b, Q49, Q115, S20b, S20d, Q53), and S20c, Q117, Q116, S19f, S20 and Q18 stand open; the checklist's command line and the walkthrough's section 8 say 833, as the run does; the checklist's paragraph on the routine says it is deleted; the walkthrough's file map names Q18b in `app/main.py`, S20b in `app/services/automation.py` (two failure lines still printed), and the session's items in the rows of `tests/test_smoke.py` and `tests/test_dashboard.py`; its section 6 has the session's two lessons at its end; `PREFERENCES.md` has only its "Last updated" line changed, from the first pass.
+
+**What the session did** (it began with 831 tests, 217 done, 83 open; it ends with 833 tests, 223 done, 83 open; 6 ticked, 6 new, of which 2 were done in the session; by the count of items the project stood at 72% (217 of 300) and stands at 73% (223 of 306)):
+
+| Pass | Asked | Done |
+|---|---|---|
+| 1 | follow `PREFERENCES.md`; setup | `.venv`, 831 pass; all of session 27 found in Git at `4da42b5` |
+| 2 | Q18b to backend, Q49 to frontend | both agents created; both done; 832 tests; Q115 new |
+| 3 | Q115 to frontend; "do your thing for the backend" | Q115 done; S20 cut by the main session: S20b ready, S20c |
+| 4 | S20b to backend; "read Q53" | S20b done; 833 tests; Q53 decided anew and ready; S20d and Q116 new |
+| 5 | an hourly run of the tests, and one now | 833 pass; routine created |
+| 6 | S20d to backend, Q53 to frontend | both done |
+| 7 | "try S20C for backend and Q116 for frontend" | S20c tried on a copy, ready; Q116 half looked at, Q117 new and ready |
+| 8 | the tests once more; how much is done | 833 pass; 73% |
+| 9 | wrap-up | the routine deleted; this entry |
+
+**What changed for a user:** the running app now sets its logging up at start and takes it down at shutdown (Q18b), so its lines carry time, level and name and its INFO lines are no longer dropped; the scheduled fetch writes its three good-news lines there (started; saved N new leads; found no new leads) in place of bare prints (S20b). Its two failure lines are still printed (S20c). The page did not change.
+
+**What changed for whoever works on the code, each until the test is changed on purpose:** the class text of the clamp's two carriers (Q49) and the toast's whole tag (Q53) are held to the letter, and `one-line` and `toast` are counted wherever they stand in a class text (Q115, Q53); the job's log line counts the leads saved, not fetched (S20d).
+
+**Decisions of the main session:** S20's rest in two items, good news first, with the words of the lines (S20b, S20c); Q53 in Q49's way, the tag held whole, in place of a list of forbidden classes; S20c's four tests read the job's records through one helper, `exc_info` included; Q117 from Q116's look; which survivors stayed notes (the order of the logging calls against the scheduler; quote forms of a class attribute; stylesheet rules by role or id; an element around the toast).
+
+**Rules given or changed in the session:** none. One item per agent per round, named by the owner; in passes 3, 4 and 7 the owner had the main session do its own piece for one or both agents.
+
+**Lessons of the session, in short** (walkthrough, section 6): a test that wants a logger's INFO lines sets the level itself; a count in a message is tested with two numbers that differ.
+
+**Uncommitted on `4da42b5`** (8 paths): `app/main.py`, `app/services/automation.py`, `tests/test_smoke.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's: a later conversation in a fresh checkout has this work only if they were committed.
+
+**Waiting for the owner:** the commit of the eight paths; S11ae (the word to run Node, which stands outside the folder); and as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13 (Q29 waits for it), S12 (D2).
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S20c (tried, ready, small), then what is left of Q18 (the `apscheduler` logger, the setting `LOG_LEVEL`), S25 and S11p, each to be decided or cut first; frontend Q117 (ready, very small), then what Q116's look of `score-pill` gives, and Q99, Q92 and Q90 after the main session's decisions; the main session S19f (ready), the rest of Q116's look, S17c, the lookup for S11p.
+
+---
+
+## 2026-12-01, session 28, seventh pass: S20c tried and ready for the backend agent; Q116 looked at, Q117 ready for the frontend agent
+
+**Asked:** "Okay try S20C for backend and Q116 for frontend."
+
+**How it was read:** the two pieces the last reply had named as the main session's own: the try of S20c on a copy and the look of Q116, so that each agent has a ready item. No agent got anything; said to the owner first. No file of the code changed.
+
+**S20c, tried on a copy:** with the two failure prints as `logger.error` lines, 9 cases of three tests fail, the three the item names, and `print` stands nowhere under `app/`. With the tests moved to the job's records the suite passes, 833 in both runs: a helper `job_lines(caplog)` in `tests/test_security.py` gives `(levelname, getMessage(), exc_info)` of the records of `app.services.automation`, and each of the four tests holds that list to be one ERROR line of the fixed sentence (or the type's name) with no traceback, and the printed text to be empty. Mutations on the copy, the security file: each line back to its `print` (11 and 1 failed), `e` in place of the type's name behind `except Exception` (1 failed), `logger.exception` for the provider's line (11 failed: a traceback would carry the cause's text). The exact lines are in the item; READY.
+
+**Q116, looked at:** `sync-tick` has one carrier, `<svg class="sync-tick text-emerald-700" ...>` in the sync button; `block` or `hidden` beside it passes all 91 (tried on a copy). New item Q117 in Q49's way (the class text held, the name counted; the rule holds on today's page), READY. `sync-icon` is already held with its class text whole (`'<svg class="sync-icon"' in button`); it has two carriers in the page. `score-pill` has one carrier, in the row's template, beside `inline-flex`; no test names it; not tried yet: that half stays open in Q116.
+
+**Check:** nothing under `app/`, `tests/` or `frontend/` changed in this pass; the copies are deleted, `.venv/tmp` holds pytest's two folders only.
+
+**Counts:** 223 done, 83 open (31 security, 0 harness, 11 bugs, 36 quality, 6 features); 73% by items (223 of 306).
+
+**Uncommitted on `4da42b5`:** as in the sixth pass. The hourly routine is scheduled; nothing else runs; no promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S20c (ready, small); frontend Q117 (ready, very small); the main session S19f (ready), the rest of Q116's look (`score-pill`).
+
+---
+
+## 2026-12-01, session 28, sixth pass: S20d (the job's line counts the leads saved) and Q53 (the toast's tag held whole)
+
+**Asked:** "Right, S20D for backend and Q53 for frontend."
+
+**Sized:** both went out whole, by name. S20d was tried on a copy by the main session before it went out (its way passes today and fails with `len(fetched_leads)`); Q53 had been tried in the fourth pass.
+
+**Done:**
+- S20d (backend agent): in `test_scheduled_job_logs_its_start_and_what_it_saved_and_prints_nothing` the answer is `fake_github([issue(1), issue(2), issue(2)])`: three fetched, one of them a repeat, two saved; the expected lines stay. Shorter than the main session's way (a second answer of three and a third run), and it holds the same. Mutations on a copy, that one test: `len(fetched_leads)` fails now ("saved 3") and passed before; the "found no new leads" line back to its `print` still fails. Nothing under `app/` changed.
+- Q53 (frontend agent): in `test_toast_is_a_status_region_...` the first assert gave way to the toast's whole tag `in PAGE` and `len(re.findall(r'class="[^"]*\btoast\b', PAGE)) == 1`, under a comment. The six mutations each passed all 91 before and fail now. Survivors, notes only (none written by accident): `[role="status"] { display: none; }` and `#toast { transform: scale(0); }` in the stylesheet, a `<div class="hidden">` around the toast, a second toast with a single-quoted class. The agent corrected the brief's "not seen": `#toast { display: none; }` already fails Q48a's test; the comment says so.
+
+**Check by the main session:** both diffs read; 833 tests pass (650 security, 91 dashboard, 17 smoke, 75 sync), and again with `-X dev -W error`; `.venv/tmp` holds pytest's two folders only, no `__pycache__` outside `.venv`.
+
+**Counts:** 223 done, 82 open (31 security, 0 harness, 11 bugs, 35 quality, 6 features); 73% by items (223 of 305).
+
+**Uncommitted on `4da42b5`:** `app/main.py`, `app/services/automation.py`, `tests/test_smoke.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's. The hourly routine of the fifth pass is scheduled; nothing else runs; no promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** neither agent has a ready item: backend S20c waits for the main session's try on a copy, frontend Q116 for the main session's look; the main session S19f (ready), then those two.
+
+---
+
+## 2026-12-01, session 28, fifth pass: an hourly run of the tests as a routine, and one run now
+
+**Asked:** "Okay set up an automated test for every 1-hour interval and run it once right now."
+
+**Done:** the suite run once now: 833 pass. A routine created in this conversation: id `b641b5672128926e821cb19f6a5f94c2`, at minute 17 of every hour (next 08:17), which runs `.venv/bin/python -B -m pytest -q` in this folder, says nothing when all pass, names the failing tests in one line otherwise, edits nothing and starts nothing. It ends by itself after 7 days and is removed with one call by that id. No code and no item changed; counts as in the fourth pass.
+
+**Background and promises:** the routine is the one scheduled thing, at the owner's request; nothing else runs; no promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** as the fourth pass left them: backend S20d, frontend Q53; the main session S19f, S20c's try, Q116's look.
+
+---
+
+## 2026-12-01, session 28, fourth pass: S20b (the job's good-news lines are log lines), and Q53 read and decided for the frontend agent
+
+**Asked:** "Okay S20B for backend. Also read Q53 if you want to do frontend."
+
+**How it was read:** S20b to the backend agent; Q53 read against today's page by the main session, so that the frontend agent has an item ready. The frontend agent got nothing in this pass: the reading is a piece of its own. Said to the owner first.
+
+**Done:**
+- S20b (backend agent, sent by name): in `app/services/automation.py` the three good-news prints are `logger.info` lines with the words decided in the item. One test, `test_scheduled_job_logs_its_start_and_what_it_saved_and_prints_nothing`, in `tests/test_smoke.py` beside the job's test, no new import. Mutations on a copy, that one test: each line back to its `print` fails it. The agent's own tries that fail: `warning`, `debug`, `%d` given the list, an added `print`, the root logger.
+- Q53 read and decided (the main session; no code changed). The toast's tag is one fixed line of the markup, so, in Q49's way, it is held whole and the name counted: in `test_toast_is_a_status_region_...` the first assert becomes the whole tag `in PAGE` and `len(re.findall(r'class="[^"]*\btoast\b', PAGE)) == 1`. Tried on a copy, the dashboard file: `hidden`, `invisible`, `opacity-100`, `block`, `visible` beside `toast`, and a second element of class `toast`, each pass all 91 with today's line and fail with the new one; `toast-shown` written into the markup fails three older tests already. READY for the frontend agent. The item's other half, the look at `sync-tick` and `score-pill`, is its own item now: Q116, for the main session first.
+
+**Check by the main session:** the diff read; 833 tests pass (650 security, 91 dashboard, 17 smoke, 75 sync), and again with `-X dev -W error`; the copies are deleted, `.venv/tmp` holds pytest's two folders only, no `__pycache__` outside `.venv`.
+
+**Found (S20b's survivors):** `len(fetched_leads)` in place of `len(saved_leads)` passes, because the test fetches two and saves two: a slip a person makes, so new item S20d (very small, ready). Notes only: `%s` or an f-string gives the same text; the start line moved behind the fetch.
+
+**Counts:** 221 done, 84 open (32 security, 0 harness, 11 bugs, 36 quality, 6 features); 72% by items (221 of 305).
+
+**Uncommitted on `4da42b5`:** `app/main.py`, `app/services/automation.py`, `tests/test_smoke.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's. Nothing runs; no routine; no promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S20d (ready, very small), then S20c after the main session's try; frontend Q53 (ready, very small); the main session S19f (ready), S20c's try, Q116's look.
+
+---
+
+## 2026-12-01, session 28, third pass: Q115 (the clamp's carriers counted wherever the name stands), and what is left of S20 cut for the backend agent
+
+**Asked:** "Okay Q115 for frontend. Also do your thing for the backend too."
+
+**How it was read:** Q115 to the frontend agent; "your thing for the backend" as in session 27's fifth pass: the main session's own piece that the last reply had named, the cut of what is left of S20, so that the backend agent has an item ready. No backend agent was started. The reading was said to the owner first.
+
+**Done:**
+- Q115 (frontend agent, sent by name): Q49's third assert is now `len(re.findall(r'class="[^"]*\bone-line\b', PAGE)) == 2`, with half a sentence in Q49's comment. Mutations on a copy: the name in the middle and the name last passed all 91 before and fail now; the name first fails with both lines. Survivors, notes only (the page writes every attribute with double quotes and no spaces): `class='...'`, `class=one-line`, `class = "..."`. If one of them is ever wanted held: `PAGE.count("one-line") == 3` says what is there (the rule and the two carriers; 3 today).
+- S20 cut (the main session; no code changed). Counted first: no test and no doc reads the job's three good-news lines; the two failure lines are read as printed text by three tests (`test_unexpected_error_is_named_by_the_job_by_its_type_only`, `test_refused_answer_gets_the_fixed_502_and_nothing_is_stored` with its seven cases, `test_refused_token_is_named_in_the_log_and_the_job_line_only`), and `test_network_error_text_reaches_the_log_only` reads that the printed text holds no outside text. So two items: S20b, the three good-news lines as `logger.info` lines and one test (tried on a copy with a probe test: 833 pass in both runs; READY), and S20c, the two failure lines as `logger.error` lines with those four tests moved from the printed text to the job's records (after S20b; to be tried by the main session before it goes out). The words are decided in the items.
+
+**Check by the main session:** the diff read; 832 tests pass (650 security, 91 dashboard, 16 smoke, 75 sync), and again with `-X dev -W error`; the copy of the try is deleted, `.venv/tmp` holds pytest's two folders only, no `__pycache__` outside `.venv`.
+
+**Found:** a test of the job that wants its INFO lines needs `caplog.set_level(logging.INFO, logger="app.services.automation")`: outside the running app the logger `app` has no level of its own, so INFO is dropped.
+
+**Counts:** 220 done, 83 open (31 security, 0 harness, 11 bugs, 35 quality, 6 features); 73% by items (220 of 303).
+
+**Uncommitted on `4da42b5`:** `app/main.py`, `tests/test_smoke.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's. Nothing runs; no routine; no promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend S20b (ready, very small), then S20c; frontend has no ready item: Q53 is to be read against the page first, Q99, Q92 and Q90 wait for the main session's decisions; the main session S19f (ready), then Q53's reading.
+
+---
+
+## 2026-12-01, session 28, second pass: Q18b (the lifespan sets logging up and takes it down) and Q49 (the clamp's two carriers held whole)
+
+**Asked:** "Alright give Q18B for backend and Q49 for frontend."
+
+**Announced and sized:** both items stood ready from session 27 and went out whole, each with the main session's decision already in it; Q49's three lines were tried on today's page first and hold. The two agents were started in this pass (they did not exist in this conversation), each with its one item, and are reused by name: `backend`, `frontend`.
+
+**Done:**
+- Q18b (backend agent): in `app/main.py` the lifespan calls `setup_logging()` first and `undo_logging()` last, after `scheduler.shutdown()`. One test, `test_running_app_sets_its_logging_up_at_the_start_and_undoes_it_at_the_end`, in `tests/test_smoke.py` behind Q18a's (the file needed one import line more, `tests/test_security.py` two). Mutations on a copy, that one test: the first call out, the second call out, the first call behind the `yield`: each fails it, and each passed the 831 before.
+- Q49 (frontend agent): in `test_the_stylesheet_gives_no_rule_to_a_name_that_is_tailwinds` Q44d's line gave way to three asserts: each carrier's class text whole, and `PAGE.count('class="one-line ') == 2`. `frontend/index.html` is unchanged. The seven mutations (six Tailwind classes on the carriers, a third carrier): each passed all 91 before and fails now.
+
+**Check by the main session:** the diff read (two lines in `app/main.py`, one test and two import changes in `tests/test_smoke.py`, one line for a comment and three asserts in `tests/test_dashboard.py`); 832 tests pass (650 security, 91 dashboard, 16 smoke, 75 sync), and again with `-X dev -W error`; `.venv/tmp` holds pytest's two folders only, no `__pycache__` outside `.venv`.
+
+**Found (survivors the agents reported):**
+- Q49: a third carrier whose `one-line` is not its first class (`<span class="text-sm one-line flex">`) passes the count. A person can write that: new item Q115, very small, ready (the rule tried on today's page: two).
+- Q49, notes only: an ancestor's Tailwind variant (`[&_a]:flex` on the cell) and a rule of the page's stylesheet by the carrier's id; not written by accident.
+- Q18b, note only: the order against the scheduler is not held (`setup_logging()` behind `scheduler.start()`, or `undo_logging()` before `scheduler.shutdown()`, passes every test).
+
+**Counts:** 219 done, 82 open (29 security, 0 harness, 11 bugs, 36 quality, 6 features); 73% by items (219 of 301).
+
+**Uncommitted on `4da42b5`:** `app/main.py`, `tests/test_smoke.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's. Nothing runs; no routine; no promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q115 (ready, very small); backend has no ready item: what is left of S20 (the job's prints as log lines) is free since Q18b and is to be cut by the main session first, as are the rest of Q18, S25 and S11p; the main session S19f (ready), then that cut.
+
+---
+
+## 2026-12-01, session 28, first pass: the rules read, setup of checkout `leadsense-v-try`
+
+**Asked:** "All right let's start with checking out the preferences.md file and you'll find some rules written there that we are going to follow as kind of a habit for this chat. Based on everything just set up the whole environment."
+
+**How it was read:** a setup turn as section 1 of `PREFERENCES.md` describes it; "as kind of a habit" as before: the file is followed in every turn of the conversation without being told again. Replies are one line (section 4). No source file edited, no agent started, no commit.
+
+**Base:** `4da42b5` ("Sync LeadSense updates from leadsense-v-core"), which holds all of session 27: the owner committed its ten paths, the new `.env.example` included (the checklist counts 217 done and 83 open, `app/main.py` holds `LOG_HANDLER`, `app/services/automation.py` names `ProviderError`). The tree was clean before this entry.
+
+**Rules:** `PREFERENCES.md` read whole, 96 lines, 11 sections. Nothing in it was new and no rule changed; it is followed from this turn on, the one-line replies of section 4 and the folder rule of section 3 included.
+
+**Setup:** `.venv` built in the repo root from Python 3.15.2, `TMPDIR` set to `.venv/tmp`, the dependencies of `requirements-dev.txt` installed with `pip --no-cache-dir` and `PIP_CONFIG_FILE=/dev/null` (pytest 9.2.0); no `uv`, nothing written outside the folder. The install ran as a background task of a few minutes and had ended before the tests were run.
+
+**Check:** 831 tests pass (650 security, 91 dashboard, 15 smoke, 75 sync), and again with `-X dev -W error`: the numbers the docs name. The checklist counted from the file: 217 done, 83 open, as its "Counts" line says (72% by items, 217 of 300). No `__pycache__` outside `.venv`; `.venv/tmp` holds only pytest's own two folders.
+
+**Read and looked at:** the two dependency files (`requirements.txt` is UTF-16, left as it is), `pytest.ini`, `.gitignore`, the journal's entry of session 27's eighth pass, the checklist's head (rules, commands, counts, "Next in order"), the walkthrough's head and the count in its section 8, and the list and sizes of the files under `app/`, `frontend/`, `alembic/` and `tests/`.
+
+**Found:** nothing new.
+
+**Changed:** this entry, the "Last updated" lines of the checklist, the walkthrough and `PREFERENCES.md`, and a "Session 28" line under the checklist's standing rules. Counts, "Next in order" and the walkthrough's standing parts stand as session 27 left them.
+
+**Background and promises:** nothing runs, no routine, no agent exists in this conversation yet; no promise open.
+
+**Uncommitted on `4da42b5`:** the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** as session 27 left them: backend Q18b (sized, whole, very small), then what is left of Q18 and of S20, S25 and S11p, each to be decided or cut first; frontend Q49 (decided, whole, very small), then Q53 (to be read against the page first), and Q99, Q92 and Q90 each after the main session's decision; the main session S19f (ready), S17c, the lookup for S11p, the decisions for Q99, Q92 and Q90. S11ae waits for the owner's word.
+
+---
+
 ## 2026-12-01, session 27, eighth pass: wrap-up of the session
 
 **Asked:** "Okay wrap up the chat now. If there are any promises left unfulfilled, then just fulfill them real quick. If we made any scheduled task or automation by any chance, then just close them or delete them. Wrap up the chat."

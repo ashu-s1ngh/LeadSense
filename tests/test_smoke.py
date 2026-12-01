@@ -11,10 +11,11 @@ from pathlib import Path
 
 import anyio
 import pytest
+from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.db.session import SESSION_OPTIONS, AsyncSessionLocal, engine_options
-from app.main import LOG_HANDLER, setup_logging, undo_logging
+from app.main import LOG_HANDLER, app, setup_logging, undo_logging
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import GitHubProvider, ProviderError
 
@@ -70,6 +71,20 @@ def test_scheduled_job_saves_new_leads_once(client, fake_github, issue):
     leads = client.get("/leads/").json()
     assert len(leads) == 2
     assert {lead["comfort_score"] for lead in leads} == {4}
+
+
+# S20b: a run of the job that goes well tells it in the log, at INFO, under the job's own name: that it started, then
+# how many leads it saved or that it found none new. The count is of the leads saved, not fetched: three are
+# fetched, one of them a repeat. Nothing of it is printed, where it would stand bare.
+def test_scheduled_job_logs_its_start_and_what_it_saved_and_prints_nothing(client, fake_github, issue, caplog, capsys):
+    caplog.set_level(logging.INFO, logger="app.services.automation")  # outside the running app INFO is dropped
+    fake_github([issue(1), issue(2), issue(2)])
+    asyncio.run(auto_sync_github_gigs())
+    asyncio.run(auto_sync_github_gigs())
+    lines = [(r.levelname, r.getMessage()) for r in caplog.records if r.name == "app.services.automation"]
+    assert lines == [("INFO", "Background sync started"), ("INFO", "Background sync saved 2 new leads"),
+                     ("INFO", "Background sync started"), ("INFO", "Background sync found no new leads")]
+    assert "".join(capsys.readouterr()) == ""
 
 
 def test_network_is_blocked():
@@ -182,3 +197,19 @@ def test_app_log_line_carries_time_level_and_name_and_the_setup_is_undone(monkey
     finally:
         undo_logging()  # also when an assert fails: nothing is left on the logger for the other tests
     assert (logger.handlers, logger.level) == ([], logging.NOTSET)
+
+
+# Q18b: the running app does both itself: the setup at its start, so a line written while it runs is printed, and the
+# undo at its end. The scheduler is switched off, so the full start-up and shutdown has no job to fire.
+def test_running_app_sets_its_logging_up_at_the_start_and_undoes_it_at_the_end(monkeypatch):
+    stream, logger = io.StringIO(), logging.getLogger("app")
+    monkeypatch.setattr(settings, "SCHEDULER_ENABLED", False)
+    monkeypatch.setattr(LOG_HANDLER, "stream", stream)
+    try:
+        with TestClient(app, base_url="http://127.0.0.1:8000"):
+            assert logger.handlers == [LOG_HANDLER]
+            logging.getLogger("app.services.github").info("a made-up line")
+            assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} INFO app\.services\.github: a made-up line\n", stream.getvalue())
+        assert (logger.handlers, logger.level) == ([], logging.NOTSET)
+    finally:
+        undo_logging()  # also when the app's own undo is missing: nothing is left on the logger for the other tests

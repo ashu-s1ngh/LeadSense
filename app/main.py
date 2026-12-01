@@ -67,10 +67,12 @@ def undo_logging() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    setup_logging()
     scheduler = build_scheduler()
     scheduler.start()
     yield
     scheduler.shutdown()
+    undo_logging()
 
 app = FastAPI(
     title="LeadSense API",

@@ -9,7 +9,7 @@ from app.db.session import AsyncSessionLocal as session
 logger = logging.getLogger(__name__)
 
 async def auto_sync_github_gigs():
-    print("Background Task: Waking up to fetch gigs...")
+    logger.info("Background sync started")
     provider = GitHubProvider()
 
     try:
@@ -31,6 +31,6 @@ async def auto_sync_github_gigs():
         return
 
     if saved_leads:
-        print(f"Background Task: Successfully auto-synced {len(saved_leads)} new gigs!")
+        logger.info("Background sync saved %d new leads", len(saved_leads))
     else:
-        print("Background Task: No new gigs found.")
+        logger.info("Background sync found no new leads")

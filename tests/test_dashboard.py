@@ -300,7 +300,13 @@ def test_count_up_ends_on_the_real_value_without_waiting_for_a_frame_and_runs_on
 # Q26: sync button feedback, and the toast
 
 def test_toast_is_a_status_region_that_enters_on_the_enter_curve_and_leaves_faster_on_the_exit_curve():
-    assert re.search(r'<div id="toast" class="toast [^"]*" role="status">', PAGE)
+    # Q53: the toast's tag is held whole, and the name has one carrier: `toast` stands in one class text of the page, and `toast-shown` in none, so the
+    # toast starts unseen. A Tailwind class beside `toast` that hides it for good or shows it always (`hidden`, `invisible`, `opacity-100`, `block`,
+    # `visible`) fails here, and so does a second element of the class. The cost: an honest change of the toast's classes changes this line on purpose.
+    # Not seen here: a rule of the page's stylesheet that names the toast by its id (Q48a sees its opacity, visibility and display, nothing else)
+    # or by its role, an element around the toast that hides it, and a class attribute not written with double quotes.
+    assert '<div id="toast" class="toast fixed bottom-5 right-5 z-50 rounded-2xl bg-ink px-4 py-3 text-sm font-semibold text-white shadow-2xl" role="status"></div>' in PAGE
+    assert len(re.findall(r'class="[^"]*\btoast\b', PAGE)) == 1
     still = {(selector, name): value for media, selector, name, value in declarations("transition") if not media}
     assert still[".toast", "transition"] == "opacity var(--motion-fast) var(--motion-ease-exit)"
     assert (still[".toast.toast-shown", "transition-duration"], still[".toast.toast-shown", "transition-timing-function"]) == ("var(--motion-base)", "var(--motion-ease-enter)")
@@ -688,7 +694,14 @@ def test_the_stylesheet_gives_no_rule_to_a_name_that_is_tailwinds():
     # The row's own name, on the row and in both of its rules; that the row and the rules agree is held by the test above, in both directions.
     assert '<tr class="lead-row group${' in SCRIPT and {".lead-row", ".lead-row:hover"} <= {selector for _, selector, _ in RULES}
     # Q44d: the clamp's own name, on its two carriers and in its rule, which is all the page has for it now: the four declarations a one-line clamp takes.
-    assert '<p id="top-stack" class="one-line ' in PAGE and re.search(r'<a [^<>]*class="one-line [^<>]*>\$\{title\}</a>', row_template())
+    # Q49: each carrier's class text is held whole, and that there are two of them, counted wherever the name stands in a class text (Q115).
+    # A Tailwind class beside `one-line` that undoes the clamp
+    # (`truncate`, `flex`, `block`, `overflow-visible`) fails here, with no list of such names to keep. The cost: an honest change of a carrier's
+    # classes changes this line on purpose. Not seen here: a class the script gives a carrier (Q114 and Q64c hold those), and a rule of the page's
+    # own stylesheet that names a carrier another way (by its id or its tag).
+    assert '<p id="top-stack" class="one-line font-display text-2xl font-bold">' in PAGE
+    assert 'class="one-line text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</a>' in row_template()
+    assert len(re.findall(r'class="[^"]*\bone-line\b', PAGE)) == 2
     assert [" ".join(body.split()) for _, selector, body in RULES if "one-line" in selector] == ["display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;"]
     # The old names are gone from the whole page, so nothing asks Tailwind for its `table-row` or its `line-clamp-1` either.
     assert "table-row" not in PAGE and "line-clamp-1" not in PAGE
