@@ -18,6 +18,7 @@ import aiohttp
 import pytest
 from multidict import CIMultiDict, CIMultiDictProxy
 from pydantic import SecretStr, ValidationError
+from sqlalchemy.engine import URL as DatabaseURL, make_url
 from sqlalchemy.exc import IntegrityError
 from uvicorn.main import main as uvicorn_command
 from yarl import URL
@@ -43,7 +44,7 @@ from app.core.security_headers import SECURITY_HEADERS, SecurityHeadersMiddlewar
 from app.api.leads import SYNC_RATE_LIMITED, SYNC_TOO_SOON, sync_cooldown
 from app.core.uncaught_errors import UncaughtErrorMiddleware
 from app.db.models import Lead
-from app.db.session import engine, engine_options, get_db
+from app.db.session import anchored_url, engine, engine_options, get_db
 from app.main import DASHBOARD_DIR, app, build_scheduler, dashboard_files, docs_urls, hide_input_in_validation_errors, reject_foreign_origin_writes
 from app.schemas.lead import TEXT_MAX_LENGTH, LeadCreate, LeadResponse
 from app.services.automation import auto_sync_github_gigs
@@ -190,7 +191,7 @@ def test_sync_accepts_plain_keywords(client, fake_github, keyword):
 
 
 # S4a: GitHub gets ten seconds, not aiohttp's five minutes, and a network error leaves the client as a fixed sentence.
-# Its own text names the URL and the host; the job prints whatever text reaches it.
+# Its own text names the URL and the host; the job logs whatever text reaches it.
 OUTSIDE = "secret-host.example"
 REQUEST_FAILED = "GitHub request failed"
 
@@ -220,24 +221,28 @@ def test_network_error_becomes_a_fixed_provider_error(broken_github):
     assert len(github.calls) == 1
 
 
+def job_lines(caplog):
+    return [(record.levelname, record.getMessage(), record.exc_info) for record in caplog.records if record.name == "app.services.automation"]
+
+
 def test_network_error_text_reaches_the_log_only(client, broken_github, caplog, capsys):
     response = client.post("/leads/sync")
     assert (response.status_code, response.json()) == (502, {"detail": "Could not fetch leads from GitHub."})
     assert OUTSIDE in caplog.text  # the cause is logged with the fixed sentence
     assert asyncio.run(auto_sync_github_gigs()) is None
-    assert OUTSIDE not in "".join(capsys.readouterr())
+    assert job_lines(caplog) == [("ERROR", f"Background sync failed: {REQUEST_FAILED}", None)] and "".join(capsys.readouterr()) == ""
     assert len(broken_github[0].calls) == 2 and client.get("/leads/").json() == []
 
 
 # S20a: an error nobody raised on purpose, a mistake in the code or a library's, can repeat in its text what it choked
 # on: a lead's field, a piece of GitHub's answer. The job names such a one by its type only.
-def test_unexpected_error_is_named_by_the_job_by_its_type_only(client, monkeypatch, capsys):
+def test_unexpected_error_is_named_by_the_job_by_its_type_only(client, monkeypatch, caplog, capsys):
     async def broken(self, keyword):
         raise RuntimeError(f"could not read the lead from {OUTSIDE}")
     monkeypatch.setattr(GitHubProvider, "fetch_leads", broken)
     assert asyncio.run(auto_sync_github_gigs()) is None
-    printed = "".join(capsys.readouterr())
-    assert "Background Task Failed: RuntimeError\n" in printed and OUTSIDE not in printed
+    assert job_lines(caplog) == [("ERROR", "Background sync failed: RuntimeError", None)]
+    assert OUTSIDE not in caplog.text and "".join(capsys.readouterr()) == ""
     assert client.get("/leads/").json() == []
 
 
@@ -366,7 +371,7 @@ def test_refused_answer_gets_the_fixed_502_and_nothing_is_stored(client, fake_gi
     assert sentence in caplog.text
     assert asyncio.run(auto_sync_github_gigs()) is None
     printed = "".join(capsys.readouterr())
-    assert f"Background Task Failed: {sentence}\n" in printed
+    assert job_lines(caplog) == [("ERROR", f"Background sync failed: {sentence}", None)] and printed == ""
     assert MARKER not in response.text + caplog.text + printed
     assert client.get("/leads/").json() == []
 
@@ -439,6 +444,35 @@ def test_database_url_that_cannot_be_read_is_refused_and_no_piece_of_it_is_shown
         assert "Database_URL" in shown and "S3cr3tPw" not in shown
     # S19d: holds `from None`; without it SQLAlchemy's error is chained behind ours and printed with the inner error
     assert "S3cr3tPw" not in "".join(traceback.format_exception(raised.value.errors()[0]["ctx"]["error"]))
+
+
+# S25a: a relative SQLite path means "from the folder the server was started in": started in another folder, the same
+# code opens another database without a word. `anchored_url` reads such a path from the repo's folder, whatever the
+# working folder, and hands every other address back as read, an absolute path to the letter. Always the URL object:
+# its text has `***` for the password. Addresses as text only: no engine is built and no file is opened.
+def test_relative_sqlite_path_is_read_from_the_repo_folder_and_every_other_address_comes_back_as_read(monkeypatch):
+    for folder in (ROOT, ROOT / "tests"):
+        monkeypatch.chdir(folder)
+        for name in ["./leadsense.db", "leadsense.db", "data/x.db"]:
+            result = anchored_url(f"sqlite+aiosqlite:///{name}")
+            assert (type(result), result.drivername, result.database) == (DatabaseURL, "sqlite+aiosqlite", str(ROOT / name))
+        for value in [
+            f"sqlite+aiosqlite:///{ROOT / 'x.db'}", f"sqlite+aiosqlite:///{ROOT}/./x.db", "sqlite+aiosqlite://", "sqlite+aiosqlite:///:memory:",
+            "sqlite+aiosqlite:///file:x.db?uri=true", "postgresql+asyncpg://lead:S3cr3tPw@db.example:5432/leads",
+        ]:
+            result = anchored_url(value)
+            assert type(result) is DatabaseURL and result == make_url(value)
+        assert result.password == "S3cr3tPw"
+
+
+# S25b: the app's engine is built from `anchored_url`, so the server opens the same file from whatever folder it is
+# started in. The source holds that line once, as written, and builds no second engine beside it; the tests' own
+# address has no file, so the engine's address is compared too and no connection is made.
+def test_engine_is_built_from_the_anchored_address_and_no_second_engine_stands_beside_it():
+    source = (ROOT / "app" / "db" / "session.py").read_text(encoding="utf-8")
+    line = "engine = create_async_engine(anchored_url(settings.Database_URL), **engine_options(settings.DB_ECHO))"
+    assert source.split("\n").count(line) == 1 and source.count("create_async_engine(") == 1
+    assert engine.url == anchored_url(settings.Database_URL)
 
 
 # S19e: `.env.example` is the settings as shipped, written out: every name once, in the class's order, each value
@@ -547,7 +581,7 @@ def test_refused_token_is_named_in_the_log_and_the_job_line_only(client, fake_gi
     ]
     assert asyncio.run(auto_sync_github_gigs()) is None
     printed = "".join(capsys.readouterr())
-    assert f"Background Task Failed: {TOKEN_REFUSED}\n" in printed
+    assert job_lines(caplog) == [("ERROR", f"Background sync failed: {TOKEN_REFUSED}", None)] and printed == ""
     shown = f"{raised.value} {raised.value!r} {response.text} {caplog.text} {printed}"
     assert TOKEN not in shown and MARKER not in shown and github.content.handed_out == 0
     assert len(github.calls) == 3 and client.get("/leads/").json() == []  # one request for each try, none repeated without the token
@@ -2528,3 +2562,16 @@ def test_app_read_anew_with_the_docs_setting_on_answers_200_on_each_docs_path(mo
     fresh = TestClient(again["app"], base_url=f"http://{HOST}")
     assert [fresh.get(path).status_code for path in DOCS_PATHS] == [200] * 4
     assert {name: getattr(again["app"], name) for name in DOCS_ON} == DOCS_ON
+
+
+# Q18d: the lowest level of the app's own log lines is a setting, INFO as shipped and in the tests. The four names in
+# capitals are taken and nothing else: any other value stops the start, named by its setting and not repeated.
+def test_log_level_is_one_of_four_names_and_any_other_value_is_refused_and_not_repeated(defaults):
+    assert defaults.LOG_LEVEL == settings.LOG_LEVEL == "INFO"
+    for name in ["DEBUG", "INFO", "WARNING", "ERROR"]:
+        assert Settings(_env_file=None, LOG_LEVEL=name).LOG_LEVEL == name
+    for value in ["info", "CRITICAL", "10", "", f"loud-{MARKER}"]:
+        with pytest.raises(ValidationError) as raised:
+            Settings(_env_file=None, LOG_LEVEL=value)
+        shown = f"{raised.value} {raised.value!r}"
+        assert "LOG_LEVEL" in shown and MARKER not in shown

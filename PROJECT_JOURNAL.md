@@ -4,6 +4,247 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-12-01, session 29, tenth pass: wrap-up of the session
+
+**Asked:** "Okay start on the other chat now. No promises left unfulfilled." Read as the usual wrap-up of this conversation before the owner goes on in the next one, with no promise to be left open; said so in the turn's first line. No other conversation was opened, read or written to (the folder rule).
+
+**Promises:** none open. The one promise of the session, made in the ninth pass when the machine went offline (send S25b and Q92's first part, bring the docs up to date), was kept in that pass. The "next" at the end of the replies names what comes next and is not a promise; nothing of it was started: Q92b, S25d and S19f stand untouched.
+
+**Automations and background, this conversation only:** no routine was made in the session and the conversation's list is empty; no background task and no monitor; the two agents, `backend` and `frontend`, both finished and idle; no pytest and no server of this folder; no copy and no scratch file under `.venv/tmp/` (pytest's own two folders only), no `__pycache__` outside `.venv`, no `.db` file in the tree, no stash.
+
+**Final check:** 837 tests pass (653 security, 91 dashboard, 18 smoke, 75 sync), and again with `-X dev -W error`. `print(` stands nowhere under `app/`.
+
+**Docs against the code:** the checklist counted again from the file, by each item's letter, and it agrees with its "Counts" line (237 done, 81 open: 31 security, 0 harness, 11 bugs, 33 quality, 6 features); the session's 14 items are ticked (S20c, Q117, Q116, Q118, Q119, Q120, Q18c, Q18d, Q18e, Q18, S25a, S25b, Q99, Q92a), and S25, S25c, S25d, Q92, Q92b, Q90, S19f and S20 stand open; the checklist's command line and the walkthrough's section 8 say 837, as the run does; the walkthrough's file map names the session's items in the rows of `app/main.py`, `app/core/config.py`, `app/db/`, `app/services/automation.py`, `.env.example`, `tests/conftest.py`, `tests/test_security.py`, `tests/test_smoke.py` and `tests/test_dashboard.py`; the README has its row for `LOG_LEVEL` and its words on `Database_URL`; `PREFERENCES.md` has the folder rule's two new lines in section 3 and its "Last updated" line.
+
+**What the session did** (it began with 833 tests, 223 done, 83 open, 73% of 306; it ends with 837 tests, 237 done, 81 open, 75% of 318; 14 ticked, 12 new, of which 9 were done in the session):
+
+| Pass | Asked | Done |
+|---|---|---|
+| 1 | the folder rule into `PREFERENCES.md`; the file as the rule book; setup | the rule's line; `.venv`, 833 pass; all of session 28 found in Git at `f316aac` |
+| 2 | S20c to backend, Q117 to frontend | both agents created; both done |
+| 3 | "okay go on" | the main session's two cuts: Q116 closed, Q118 ready, Q119 and Q120 new; Q18c ready |
+| 4 | Q18c to backend, Q118 to frontend | both done |
+| 5 | Q119 to frontend; decide for backend; the folder rule once more, "really strict" | Q119 done; Q18d ready, Q18e new; the rule's second line |
+| 6 | Q18d to backend; decide for frontend | Q18d done, 834 tests; Q120 ready |
+| 7 | Q120 to frontend, Q18e to backend | both done, 835 tests; Q18 done; the README's row for `LOG_LEVEL` |
+| 8 | "assign whatever you mentioned"; the words not understood | two plain lines; S25 cut, S25a done; Q99 decided and done; 836 tests; the split of the counts mended |
+| 9 | S25b to backend; choose between Q92 and Q90 | S25b done, 837 tests; Q92 chosen and cut, Q92a done; an outage at the hand-over, told and made good |
+| 10 | wrap-up | this entry |
+
+**What changed for a user:** the scheduled fetch prints nothing any more: its failure lines are log lines with time, level and name (S20c), and so are the scheduler's own warnings about a missed run (Q18c). `LOG_LEVEL` in `.env` sets how much of the app's own lines is written, one of four names; a mistyped value stops the start (Q18d, Q18e). The server opens the repo's `leadsense.db` from whatever folder it is started in (S25a, S25b); `alembic` does not yet, so it is run in the repo's folder (README). The page did not change for a visitor (8 comments of its scripts were reworded).
+
+**What changed for whoever works on the code, each until the test is changed on purpose:** the tick's and the score pill's tags are held whole, the pill's one rule and the three class texts of `scoreTone` too (Q117 to Q120); Tailwind's settings script is held whole as `SETTINGS` (Q99); no comment of the page's scripts holds a backtick, and one line will hold that (Q92a done, Q92b next).
+
+**Decisions of the main session:** Q18's rest as a handler on `apscheduler` at WARNING and a setting of four names that the scheduler's logger does not follow; S25's place first, the file not moved, a relative path read from the repo's folder, the URL handed on as an object; the `scoreTone` bands left to B5; Q99's script held whole; Q92 over Q90, the comments reworded before the rule; Q90 left held with what was found.
+
+**Rules given or changed in the session:** the folder rule, said twice more (passes 1 and 5), the second time as "a really strict rule": written into `PREFERENCES.md` section 3 as two dated lines; it is said in its own words in every brief. A lesson for the replies (pass 8): "not ready" is said in plain words, with what is missing, not as "cut" and "decide".
+
+**Uncommitted on `f316aac`** (15 paths): `README.md`, `.env.example`, `frontend/index.html`, `app/core/config.py`, `app/db/session.py`, `app/main.py`, `app/services/automation.py`, `tests/conftest.py`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_dashboard.py`, `PREFERENCES.md`, `TODO_CHECKLIST.md`, `PROJECT_JOURNAL.md`, `PROJECT_WALKTHROUGH_AND_LESSONS.md`. Commits are the owner's: a later conversation in a fresh checkout has this work only if they were committed.
+
+**Waiting for the owner:** the commit of the 15 paths; S11ae (the word to run Node, which stands outside the folder); S25c (the database file's permissions, deferred by the recommendation of session 3); and as before: S39 (D7), S7f (D8), S7c, S13 (D3), Q13 (Q29 waits for it), S12 (D2).
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q92b (ready, very small: the one line that no comment of the scripts holds a backtick), then Q90, which is held until a rule is found; backend S25d (Alembic opens the anchored file: the way is decided and tried on a copy by the main session first), then S11p, to be split first; the main session S19f (ready), S17c, the lookup for S11p.
+
+---
+
+## 2026-12-01, session 29, ninth pass: S25b (the engine opens the anchored file) and Q92a (no comment of the scripts holds a backtick); a machine outage at the hand-over
+
+**Asked:** "Okay S25B for backend and Q92 for frontend. Also Q90. Choose between Q92 and Q90, whatever you want, and make the choices." Read as: S25b to the backend agent after the main session's try; for the frontend agent one of the two, the main session's pick, with its open choice settled first; one item each.
+
+**S25b, tried and cut once more:** the engine's line was tried on a copy (836 pass with no test touched; started from a subfolder, the engine's file is the one in the root). Alembic's side is a question of its own (it takes the address as text, and a URL's text hides the password), so it is S25d and S25b is the engine alone.
+
+**Q92 chosen over Q90:** its way was already looked at and could be tried; Q90 needs a rule that knows where a pattern begins, and a first try found none in one line (noted in Q90, which stays held). Decided for Q92: the scripts' comments are reworded first, then one line holds that no comment holds a backtick. Tried on a copy: 18 signs in 8 comments changed, all 91 pass, the rule is true after and catches Q92's mutation. Cut in two: Q92a the comments, Q92b the line.
+
+**The outage:** when the two items were being handed over, the machine `pine` went offline: neither message was delivered and nothing ran. The decisions were already in the checklist; the owner was told in plain lines what was done and what was missing, with the hand-over named as an open promise. When the machine was back, the state was checked (the tree as left, 836 pass, no stray file) and both items were sent; the promise is kept.
+
+**S25b, backend:** the one line in `app/db/session.py`; one new test in `tests/test_security.py`; two mutations on a copy, both caught. The README's row of `Database_URL` written by the main session, saying also that `alembic` does not do it yet. For a user: the server started from another folder opens the repo's `leadsense.db`.
+
+**Q92a, frontend:** 8 comment lines of `frontend/index.html`, backticks to double quotes, nothing else; no test changed.
+
+**Checked by the main session:** both diffs read (the page's by its numbers and line by line with the signs taken out); 837 pass (653 security, 91 dashboard, 18 smoke, 75 sync), and again with `-X dev -W error`; all copies deleted, `.venv/tmp` holds only pytest's two folders, no `__pycache__` outside `.venv`, no `.db` file in the tree; both agents finished and idle, nothing runs. Security: S25b changes which file a relative address opens only for a server started outside the repo's folder; no address is written anywhere as text.
+
+**Found:** nothing new in the code. In the middle state the server and `alembic` can disagree when both are started outside the repo's folder; the README says to run `alembic` in the repo's folder until S25d.
+
+**Docs:** S25b's and Q92's notes, the new items S25d, Q92a and Q92b, Q90's note; S25b and Q92a ticked with their done lines; counts 237 done, 81 open (75%, 237 of 318); the commands say 837 in the checklist and in the walkthrough's section 8; "Next in order" rewritten; the walkthrough's rows of `app/db/` and `tests/test_security.py`; the README's row.
+
+**Uncommitted on `f316aac`** (15 paths): `README.md`, `.env.example`, `frontend/index.html`, `app/core/config.py`, `app/db/session.py`, `app/main.py`, `app/services/automation.py`, `tests/conftest.py`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's. No promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q92b (ready, very small); backend has no ready item until the main session decides how Alembic gets the address (S25d); the main session S19f (ready).
+
+---
+
+## 2026-12-01, session 29, eighth pass: S25 cut and S25a done (a relative database path is read from the repo's folder), Q99 decided and done (the settings script held whole)
+
+**Asked:** "Okay yeah, assign whatever you mentioned to backend and frontend. I do not understand that.", after a reply that said neither agent has a ready item "until I cut S25 for backend and decide Q99 for frontend". Read as: do both pieces and send each agent its item in the same turn; and the words were not clear, so the reply began with two plain lines on what "cut" (an item too big for one go, split into small parts first) and "decide" (an open choice in the item, settled first) mean. A lesson for the replies: say "not ready yet" and why in plain words, not the docs' own words.
+
+**S25, cut by the main session:** two things, a place and permissions; the recommendation of session 3 stands, the place first. Decided: the file is not moved or renamed (a move to `data/` would start whoever has a database today with an empty one, without a word); a relative SQLite path is read from the repo's folder in place of the folder the server was started in. S25a the function, S25b its use by the engine and Alembic (to be tried first), S25c the permissions (waits).
+
+**S25a, backend:** `anchored_url` in `app/db/session.py`, one new test in `tests/test_security.py`; nothing uses it yet. Four mutations on a copy, all caught; the agent found that one of them passed with the address the brief named and added the address that fails it. It hands back the URL object, because the text of a URL has `***` for the password.
+
+**Q99, decided by the main session:** the script held whole (way 1 of the item's three). **Frontend:** the constant `SETTINGS` and one assert in `tests/test_dashboard.py`; five mutations on a copy, three of them passed all 91 before and fail now, two were caught before by other lines and still are. The page untouched.
+
+**Checked by the main session:** both diffs read; 836 pass (652 security, 91 dashboard, 18 smoke, 75 sync), and again with `-X dev -W error`; all copies deleted, `.venv/tmp` holds only pytest's two folders, no `__pycache__` outside `.venv`, no `.db` file in the tree; both agents finished and idle, nothing runs. Security: S25a opens no file and changes no behaviour; S25b will, and is tried first. The folder rule was said in both briefs in its own words; S25a's brief added that no test may name a path outside the repo.
+
+**Found:** the checklist's split of the open items by kind was one security item too high, since before this session (the parts added up to one more than "open"). Counted from the file by each item's letter and mended in the "Counts" line: 31 security, 0 harness, 11 bugs, 32 quality, 6 features. Done and open were right.
+
+**Docs:** S25's note and its three new items; S25a and Q99 ticked with their done lines; counts 235 done, 80 open (75%, 235 of 315); the commands say 836 in the checklist and in the walkthrough's section 8; "Next in order" rewritten; the walkthrough's rows of `app/db/`, `tests/test_security.py` and `tests/test_dashboard.py`.
+
+**Uncommitted on `f316aac`** (14 paths): `README.md`, `.env.example`, `app/core/config.py`, `app/db/session.py`, `app/main.py`, `app/services/automation.py`, `tests/conftest.py`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's. No promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** neither agent has a ready item: backend's S25b needs the main session's try on a copy first, frontend's Q92 and Q90 its decision; the main session S19f (ready).
+
+---
+
+## 2026-12-01, session 29, seventh pass: Q120 (the texts of `scoreTone` held) and Q18e (the app's log level is the setting); Q18 done
+
+**Asked:** "Okay Q120 for frontend and Q18E for backend." Q120 went out at once; Q18e stood as "to be tried by the main session first", so the try came first, in the same turn (one line on a copy, the suite, a probe), and then the item went out; said so in the turn's first line.
+
+**Q120, frontend:** `tests/test_dashboard.py`: the function is there once, has three `return`s, and its three texts are held to the letter, after Q119's lines; the bands are left to B5 and the comment says so. Five mutations on a copy, each passed all 91 before and fails now; a changed band passes on purpose. The page untouched.
+
+**Q18e, backend:** `app/main.py`: `setup_logging()` sets the logger `app` to `settings.LOG_LEVEL`; the scheduler's logger stays at WARNING. `tests/test_smoke.py`: one new test. Three mutations on a copy, all caught. The README's row for `LOG_LEVEL` written by the main session. With it Q18 is done, all five parts. For a user: `LOG_LEVEL=WARNING` in `.env` leaves the job's good-news lines out; a mistyped value stops the start.
+
+**Checked by the main session:** both diffs read; 835 pass (651 security, 91 dashboard, 18 smoke, 75 sync), and again with `-X dev -W error`; all copies deleted, `.venv/tmp` holds only pytest's two folders, no `__pycache__` outside `.venv`; both agents finished and idle, nothing runs. Security: a setting can now quiet the app's own warnings (`LOG_LEVEL=ERROR`), by the choice of whoever runs it; the scheduler's line about a missed run cannot be switched off by it; no line carries new text.
+
+**Found:** nothing new. The two agents worked at the same time in different files; each saw the other's copy under `.venv/tmp/` or the other's count, named it and left it alone.
+
+**Docs:** Q120, Q18e and Q18 ticked with their done lines; counts 233 done, 79 open (75%, 233 of 312); the commands say 835 in the checklist and in the walkthrough's section 8; "Next in order" rewritten; the walkthrough's rows of `app/main.py`, `app/core/config.py`, `tests/test_smoke.py` and `tests/test_dashboard.py`; the README's table.
+
+**Uncommitted on `f316aac`** (13 paths): `README.md`, `.env.example`, `app/core/config.py`, `app/main.py`, `app/services/automation.py`, `tests/conftest.py`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's. No promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** neither agent has a ready item: backend waits for the main session's cut of S25 or S11p, frontend for its decision of Q99, Q92 or Q90; the main session S19f (ready).
+
+---
+
+## 2026-12-01, session 29, sixth pass: Q18d (the setting `LOG_LEVEL` as a field), and Q120 decided for the frontend agent
+
+**Asked:** "All right, Q18D for backend and decide whatever you wanted to decide for frontend." Read as: Q18d to the backend agent; the main session's own decision of Q120, with no frontend agent started; said so in the turn's first line.
+
+**Q18d, backend:** `LOG_LEVEL` is the last field of `Settings`, one of four names in capitals, `INFO` as shipped; `.env.example` and `tests/conftest.py` have their line; one new test in `tests/test_security.py`. Four mutations on a copy, all caught. Nothing reads the field yet, so nothing changes for a user until Q18e. The brief allowed the one line in `.env.example`, which is outside the agent's usual files, because the settings' test wants it in the same change.
+
+**Frontend's piece, Q120:** decided: the three class texts `scoreTone` hands back are held, its two bands (7 and 4) are not, because they fit a 0 to 10 score and change with B5 (the owner's D1). Three lines, tried on today's page: they hold, five changes are caught (`hidden` or `min-w-0` in a text, a fourth `return`, a text built with `+`, a second function of the name), and a changed band passes on purpose. Written into the item: ready, very small.
+
+**Checked by the main session:** Q18d's diff read; 834 pass (651 security, 91 dashboard, 17 smoke, 75 sync), and again with `-X dev -W error`; the copy deleted, `.venv/tmp` holds only pytest's two folders, no `__pycache__` outside `.venv`; both agents finished and idle, nothing runs. Security: a refused value of the new setting is not repeated in the error (held by the new test and by the mutation of `hide_input_in_errors`).
+
+**Found:** nothing new.
+
+**Docs:** Q18d ticked with its done line; Q120's decision; counts 230 done, 82 open (74%, 230 of 312); the commands say 834 in the checklist and in the walkthrough's section 8; "Next in order" rewritten; the walkthrough's rows of `app/core/config.py`, `.env.example`, `tests/conftest.py` and `tests/test_security.py`.
+
+**Uncommitted on `f316aac`** (12 paths): `.env.example`, `app/core/config.py`, `app/main.py`, `app/services/automation.py`, `tests/conftest.py`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's. No promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q120 (ready, very small); backend Q18e after the main session's try on a copy; the main session S19f (ready).
+
+---
+
+## 2026-12-01, session 29, fifth pass: Q119 (the pill's rule held), Q18's rest decided and cut for the backend agent, the folder rule said a third time
+
+**Asked:** "Okay Q119 for frontend and decide whatever you wanted to decide for backend so that it can start working on the next one. Also I want you to add one rule to the preferences.markdown file: no matter what happens never get out of the current project folder and that is a really strict rule." Read as three things: Q119 to the frontend agent; the main session's own decision of Q18's `LOG_LEVEL`, so that the backend agent has a ready item, with no backend agent started; and the rule written into `PREFERENCES.md` (the file meant by "preferences.markdown").
+
+**The rule:** it stood in section 3 twice (session 19, and this session's first pass). Because the owner asked for it to be added, it is there a third time as a dated line of its own, read as the strictest rule of the file: where it and anything else pull apart, it wins. New in the reading: it is said in its own words in every brief an agent gets, not only the first; Q119's brief already had it.
+
+**Q119, frontend:** the main session decided first where and how (by selector and value, after Q118's lines). `tests/test_dashboard.py`: two asserts and a comment; the agent widened the first by one step, so a second rule for the pill is caught too. Four mutations on a copy, each passed all 91 before and fails now. The page untouched.
+
+**Backend's piece, Q18's rest:** decided as a setting of four names in capitals (`DEBUG`, `INFO`, `WARNING`, `ERROR`, default `INFO`), refused at the start when mistyped, the value left out of the error; the scheduler's logger stays at WARNING whatever it says. Two things, so two items: Q18d, the field with its line in `.env.example`, its value for the tests and one test (tried on a copy: 833 pass in both runs; ready, small), and Q18e, its use in `setup_logging()` with the README's row (decided; to be tried first).
+
+**Checked by the main session:** Q119's diff read; 833 pass (650 security, 91 dashboard, 17 smoke, 75 sync), and again with `-X dev -W error`; all copies deleted, `.venv/tmp` holds only pytest's two folders, no `__pycache__` outside `.venv`; both agents finished and idle, nothing runs. Security: no code of the app changed in this pass; Q18d's refusal was tried with a made-up secret as the value, which does not show.
+
+**Found:** nothing new.
+
+**Docs:** Q119 ticked with its done line; Q18d and Q18e written; counts 229 done, 83 open (73%, 229 of 312); "Next in order" rewritten; the walkthrough's row of `tests/test_dashboard.py`; `PREFERENCES.md` section 3 and its "Last updated" line.
+
+**Uncommitted on `f316aac`** (9 paths), as before. Commits are the owner's. No promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend Q18d (ready, small); frontend has no ready item until the main session decides Q120; the main session S19f (ready).
+
+---
+
+## 2026-12-01, session 29, fourth pass: Q18c (the scheduler's warnings through the app's handler) and Q118 (the score pill's tag held whole)
+
+**Asked:** "Okay, then Q18C for backend and Q118 for frontend." The two ready items of the third pass, one each; announced in one line, then sent to the same two agents.
+
+**Q18c, backend:** `app/main.py`: `setup_logging()` puts `LOG_HANDLER` on the logger `apscheduler` too, at WARNING, and `undo_logging()` takes it off and sets the level back; `tests/test_smoke.py`: the two logging tests hold it (handler, level, the formatted WARNING, no INFO, the undo). Four mutations on a copy, each caught by both tests. For a user: a missed run or a job that raised is now a line with time, level and name.
+
+**Q118, frontend:** `tests/test_dashboard.py`: the pill's tag counted once in the row and its name once in the page, at the end of the test that has the row's text; the page untouched. Three mutations on a copy, each passed all 91 before and fails now.
+
+**Checked by the main session:** both diffs read; 833 pass (650 security, 91 dashboard, 17 smoke, 75 sync), and again with `-X dev -W error`; `.venv/tmp` holds only pytest's two folders, no `__pycache__` outside `.venv`; both agents finished and idle, nothing runs. Security: Q18c writes no text that was not printed before, only its form; Q118 is a test.
+
+**Found:** nothing new. Two notes: the backend agent's, that under pytest only the assert on the level catches a level that is not set; the frontend agent's, that Q118's "Why" was wrong in one clause (no test held `${score}` in a `<span>` before), written beside it in the item.
+
+**Docs:** both items ticked with their done lines; counts 228 done, 82 open (74%, 228 of 310); "Next in order" rewritten; the walkthrough's rows of `app/main.py`, `tests/test_smoke.py` and `tests/test_dashboard.py`.
+
+**Uncommitted on `f316aac`** (9 paths): `app/main.py`, `app/services/automation.py`, `tests/test_security.py`, `tests/test_smoke.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's. No promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** frontend Q119 (very small); backend has no ready item until the main session decides Q18's `LOG_LEVEL` or cuts S25 or S11p; the main session S19f (ready).
+
+---
+
+## 2026-12-01, session 29, third pass: the main session's two cuts: Q116's look finished (Q118 ready), Q18c decided and tried
+
+**Asked:** "okay go on", after a reply that said neither agent has a ready item until the main session cuts one (backend: Q18's rest; frontend: Q116's look). Read as: those two pieces of the main session, nothing else; no agent started; said so in the turn's first line.
+
+**Frontend's piece, Q116's second half (`score-pill`):** seven changes on a copy, each alone, against the 91 dashboard tests: six pass (`min-w-0` beside the name, `hidden` beside it, a second carrier, `hidden` in a text of `scoreTone`, the rule taken away, the rule with `min-width: 0`), one fails (the name off the tag). Q116 closed. New: Q118 (the tag held whole and one carrier, in Q117's way; ready, very small), Q119 (the rule itself; to be read first), Q120 (`scoreTone`'s texts; a decision first).
+
+**Backend's piece, Q18's rest:** of its two things the first is decided and cut as Q18c: `LOG_HANDLER` also on the logger `apscheduler`, at WARNING, put on and taken off by the two functions that are there. Why WARNING: the library's INFO lines repeat the job's own. Tried on a copy: 833 pass in both runs with the six lines and no test touched; a probe shows the formatted WARNING and ERROR, no INFO, and a clean undo. The asserts and four mutations are written into the item. `LOG_LEVEL` stays in Q18, undecided.
+
+**Security:** nothing changed in the code. Q18c writes no text that is not printed today (the last-resort handler prints the same records).
+
+**Checked:** the tree's code is as the second pass left it; both copies deleted, `.venv/tmp` holds only pytest's two folders; nothing runs; the checklist counted from the file: 226 done, 84 open (73%, 226 of 310).
+
+**Docs:** the checklist only (the items, counts, "Next in order", "Last updated") and this entry; the walkthrough has nothing to change: no code changed.
+
+**Uncommitted on `f316aac`** (7 paths), as before. No promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** backend Q18c (ready, small); frontend Q118 (ready, very small); the main session S19f (ready).
+
+---
+
+## 2026-12-01, session 29, second pass: S20c (the job's two failure lines are log lines) and Q117 (the tick's class text held whole)
+
+**Asked:** "Okay, backend S20C and frontend Q117." Read as: the two ready items of the "next" line, one each; announced in one line, then the two agents started, once, with the roles of session 9 and every rule in their briefs.
+
+**S20c, backend:** `app/services/automation.py`: the two `print` lines are `logger.error("Background sync failed: %s", ...)`, with the error's text for a `ProviderError` (a fixed sentence) and the type's name for anything else; no traceback. `tests/test_security.py`: the helper `job_lines` and the four tests moved to the job's records, as tried in session 28; each also holds that nothing is printed. Four mutations on a copy, all caught (11, 1, 1, 11 failures). `print(` stands nowhere under `app/`: the job prints nothing any more.
+
+**Q117, frontend:** `tests/test_dashboard.py`: the tick's class text held whole and one carrier counted, in the test that was there; the page untouched. Three mutations on a copy, each passed all 91 before and fails now.
+
+**Checked by the main session:** both diffs read; 833 pass (650 security, 91 dashboard, 17 smoke, 75 sync), and again with `-X dev -W error`; the grep; `.venv/tmp` holds only pytest's two folders, no `__pycache__` outside `.venv`; both agents finished and idle, nothing runs. Security: the change takes text out of standard output and puts no new text anywhere; the job's line still carries no outside text.
+
+**Found:** nothing new. A note from the backend agent: a copy that holds only `app/`, `tests/` and `pytest.ini` fails `test_files_the_outside_paths_reach_for_are_there` by itself, so mutation counts on such a copy are read beyond that one.
+
+**Docs:** both items ticked with their done lines; counts 225 done, 81 open (74%, 225 of 306); "Next in order" rewritten; the walkthrough's rows of `app/services/automation.py`, `tests/test_security.py` and `tests/test_dashboard.py`.
+
+**Uncommitted on `f316aac`** (7 paths): `app/services/automation.py`, `tests/test_security.py`, `tests/test_dashboard.py` and the four docs. Commits are the owner's. No promise open.
+
+**Next tasks (info, not a promise; they start on the owner's word):** neither agent has a ready item: backend waits for the main session's decision or cut of Q18's rest, S25 or S11p; frontend for the rest of Q116's look (`score-pill`) or the decisions of Q99, Q92 and Q90; the main session S19f (ready).
+
+---
+
+## 2026-12-01, session 29, first pass: the folder rule said again and written down, the rules read, setup of checkout `leadsense-v3`
+
+**Asked:** "Okay add this into the preferences.md file: no matter what happens never go out of the project folder. All right. Go through the preferences.md file and we are going to treat it as kind of a rule book for this chat. We are going to follow it. Based on that set up the whole environment. That is all."
+
+**How it was read:** two things. The rule is section 3's folder rule of session 19, said again; because the owner asked for it to be added, it is written there as a dated line of its own, as the file does with a rule said again. The rest is a setup turn as section 1 of `PREFERENCES.md` describes it; "a rule book for this chat" as before: the file is followed in every turn of the conversation without being told again. Replies are one line (section 4). No source file edited, no agent started, no commit.
+
+**Rule written:** `PREFERENCES.md`, section 3, a new last line: "no matter what happens never go out of the project folder", read as: the rule of session 19 stands as written, and no event is a reason to leave (a failed install, a missing tool, a blocked item, an agent that asks, a folder a task seems to need); the work then stops inside the folder and the owner is told. The file's "Last updated" line names it. No other rule changed; the file was read whole (97 lines now, 11 sections).
+
+**Base:** `f316aac` ("Sync LeadSense updates from leadsense-v-try"), which holds all of session 28: the owner committed its eight paths (the checklist counts 223 done and 83 open, the suite has 833 tests). The tree was clean before this turn.
+
+**Setup:** `.venv` built in the repo root from Python 3.15.2, `TMPDIR` set to `.venv/tmp`, the dependencies of `requirements-dev.txt` installed with `pip --no-cache-dir` and `PIP_CONFIG_FILE=/dev/null` (pytest 9.2.0); no `uv`, nothing written outside the folder (four wheels were built by pip, in its own folder under `.venv/tmp`, gone after). The install ran as a background task of about two minutes and had ended before the tests were run; its log under `.venv/tmp` is deleted.
+
+**Check:** 833 tests pass (650 security, 91 dashboard, 17 smoke, 75 sync), and again with `-X dev -W error`: the numbers the docs name. The checklist counted from the file: 223 done, 83 open, as its "Counts" line says (73% by items, 223 of 306). No `__pycache__` outside `.venv`; `.venv/tmp` holds only pytest's own two folders.
+
+**Read and looked at:** the two dependency files (`requirements.txt` is UTF-16, left as it is), `pytest.ini`, `.gitignore`, `.env.example`, the journal's entries of session 28's first and ninth pass, the checklist's head (rules, commands, counts, "Next in order"), the walkthrough's head and its section 8, and the list and sizes of the files under `app/`, `frontend/`, `alembic/` and `tests/`.
+
+**Found:** nothing new.
+
+**Changed:** `PREFERENCES.md` (the line in section 3 and "Last updated"), this entry, the "Last updated" lines of the checklist and the walkthrough, and a "Session 29" line under the checklist's standing rules. Counts, "Next in order" and the walkthrough's standing parts stand as session 28 left them.
+
+**Background and promises:** nothing runs, no routine, no agent exists in this conversation yet; no promise open.
+
+**Uncommitted on `f316aac`:** the four docs. Commits are the owner's.
+
+**Next tasks (info, not a promise; they start on the owner's word):** as session 28 left them: backend S20c (tried, ready, small), then what is left of Q18, S25 and S11p, each to be decided or cut first; frontend Q117 (ready, very small), then what Q116's look of `score-pill` gives, and Q99, Q92 and Q90 after the main session's decisions; the main session S19f (ready), the rest of Q116's look, S17c, the lookup for S11p. S11ae waits for the owner's word.
+
+---
+
 ## 2026-12-01, session 28, ninth pass: wrap-up of the session
 
 **Asked:** "All right start wrapping up the chat now and if there are any promises left unfulfilled, then just quickly fulfill them." Before it, as the eighth pass: "run the tests one final time for me and also let me know how much of the project is done right now": 833 pass; 73% by items (223 of 306 done, 83 left); nothing changed.

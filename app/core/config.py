@@ -1,5 +1,5 @@
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, BeforeValidator, Field, SecretStr, field_validator
@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     # from a CDN on the API's own origin, and the schema describes every endpoint to whoever can reach the API.
     # Read once, when the app is built (`docs_urls` in `app/main.py`): a changed value needs a new start.
     API_DOCS_ENABLED: bool = False
+    # The lowest level of the app's own log lines that is written. Four names in capitals and nothing else, so a
+    # mistyped value stops the start. No `CRITICAL`: the app has no such line, and nothing would be written at all.
+    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     # pydantic repeats a refused value in the text of its error, and that text is what the terminal or a log shows
     # when the app does not start: a secret under a misspelt name (`GITHUB_TOKN`) would be printed there. With

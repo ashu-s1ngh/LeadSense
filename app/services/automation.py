@@ -15,11 +15,11 @@ async def auto_sync_github_gigs():
     try:
         fetched_leads = await provider.fetch_leads("fastapi")
     except ProviderError as e:
-        print(f"Background Task Failed: {e}")
+        logger.error("Background sync failed: %s", e)
         return
     except Exception as e:
         # Type only: an error nobody raised on purpose can carry in its text what it choked on, a lead's field for one.
-        print(f"Background Task Failed: {type(e).__name__}")
+        logger.error("Background sync failed: %s", type(e).__name__)
         return
 
     try:

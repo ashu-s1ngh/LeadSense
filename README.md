@@ -79,7 +79,7 @@ Settings are read from the environment or from a `.env` file in the folder the s
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `Database_URL` | `sqlite+aiosqlite:///./leadsense.db` | Database location |
+| `Database_URL` | `sqlite+aiosqlite:///./leadsense.db` | Database location. The server reads a relative SQLite path from the repo's folder, wherever it is started; `alembic` still reads it from the folder it is run in, so run `alembic` in the repo's folder |
 | `CORS_ORIGINS` | ports 5500 and 8000 on `127.0.0.1` and `localhost` | Comma-separated pages allowed to call the API |
 | `ALLOWED_HOSTS` | `127.0.0.1,localhost` | Comma-separated host names the API answers to; a request under any other name gets 400. Plain names only, no `*` and no port; an IPv6 address in brackets, `[::1]` |
 | `SYNC_INTERVAL_MINUTES` | `60` | Minutes between background fetches (minimum 5) |
@@ -89,6 +89,7 @@ Settings are read from the environment or from a `.env` file in the folder the s
 | `BODY_TIMEOUT_SECONDS` | `30` | Seconds a request body may take to arrive in full; a slower one gets 408 (minimum 5) |
 | `SCHEDULER_ENABLED` | `true` | Set to `false` to run the API without the background fetch |
 | `DB_ECHO` | `false` | Set to `true` to print every SQL statement while debugging |
+| `LOG_LEVEL` | `INFO` | Lowest level of the app's own log lines that is written: `DEBUG`, `INFO`, `WARNING` or `ERROR`, in capitals; any other value stops the start. The scheduler's warnings (a missed run) are written whatever it says |
 
 ### 4. Launch the Dashboard
 

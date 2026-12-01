@@ -331,7 +331,11 @@ def test_toast_is_shown_by_one_class_that_its_own_timer_takes_away_again():
 
 def test_sync_button_shows_work_then_a_tick_that_only_moves_when_motion_is_allowed():
     button = re.search(r'<button id="sync-button".*?</button>', PAGE, re.S).group(0)
-    assert '<svg class="sync-icon"' in button and re.search(r'<svg class="sync-tick[^"]*"[^>]* aria-hidden="true">', button)
+    # Q117: the tick's class text is held whole, and one element carries the name. The page loads Tailwind too, so a `block` or a `hidden` beside `sync-tick`
+    # competes with the two display rules below, and a second carrier (`<svg class="text-sm sync-tick">`) is a tick this test never read; each passed every test.
+    # The cost: a wanted change of the tick's classes means changing this line on purpose.
+    assert '<svg class="sync-icon"' in button and re.search(r'<svg class="sync-tick text-emerald-700"[^>]* aria-hidden="true">', button)
+    assert len(re.findall(r'class="[^"]*\bsync-tick\b', PAGE)) == 1
     working = [media for media, selector, _, _ in declarations("animation") if selector == ".loading .sync-icon"]
     assert len(working) == 2 and not working[0] and OPT_IN in working[1]
     shown = {selector: value for media, selector, _, value in declarations("display") if not media and "sync-" in selector}
@@ -947,6 +951,23 @@ def test_every_other_piece_of_outside_text_is_the_whole_content_of_a_box_of_its_
     # The two inline elements are boxes: the title by the page's own rule, a tag as an item of its flex row.
     assert re.search(r'<a [^<>]*class="one-line [^<>]*>\$\{title\}</a>', row) and "display: -webkit-box" in dict((selector, body) for _, selector, body in RULES)[".one-line"]
     assert '<div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span ' in row
+    # Q118: the score's pill is this tag, whole, and one element of the page carries the name. The page's rule gives `.score-pill` its one width, and the page loads Tailwind too:
+    # `min-w-0` beside the name competes with that rule, `hidden` takes the score out of the row, and the name on the box's `<td>` hands it the width unasked; each passed every test.
+    # The rule itself is Q119's and the class texts `scoreTone` hands back are Q120's, both below. The cost: a wanted change of the pill's classes means changing this line on purpose.
+    assert row.count('<span class="score-pill inline-flex justify-center rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone(score)}">${score}</span>') == 1
+    assert len(re.findall(r'class="[^"]*\bscore-pill\b', PAGE)) == 1
+    # Q119: and the name means one width: one rule of the stylesheet gives a pill its `min-width`, outside any media block, `34px`, and the stylesheet sets nothing else on
+    # the pill, so the pills of `7` and `10` are as wide and the column's numbers line up. The rule taken away, `min-width: 0` in it, `display: none;` beside it and a second rule
+    # `.lead-row .score-pill { min-width: 0; }` each passed every test. The cost: a wanted new width, or a second property on the pill, changes this line on purpose.
+    assert [(media, selector, value) for media, selector, _, value in declarations("min-width") if "score-pill" in selector] == [("", ".score-pill", "34px")]
+    assert own_properties({"score-pill"}) == {"min-width"}
+    # Q120: and the pill's class text ends in what `scoreTone` hands back, so its texts are the pill's classes too: the function is there once, it has three `return`s, each a
+    # text between quotes, and the three texts are these, in their order. `hidden` in the last text, `min-w-0` in the first, a fourth `return` that hands back a name, a text with
+    # `+ ' hidden'` behind it and a second `function scoreTone(score) { return 'hidden'; }` each passed every test. Not seen, on purpose: the bands (`7` and `4` fit a score of
+    # 0 to 10 and change with B5, which tests them itself); the name given another meaning, as Q104's. The cost: a wanted new colour changes the list on purpose.
+    tone = SCRIPT[SCRIPT.index("function scoreTone(score) {"):].partition("\n        }\n")[0]
+    assert SCRIPT.count("function scoreTone(") == 1 and tone.count("return") == 3
+    assert re.findall(r"return '([^']*)';", tone) == ["bg-emerald-50 text-emerald-700", "bg-amber-50 text-amber-700", "bg-slate-100 text-slate-500"]
 
 
 # Q43: the source badge never cuts a character in half
@@ -1135,6 +1156,28 @@ ASKS = re.compile(  # the other ways to ask the network or to load something; wh
     r"""|\bset(?:Timeout|Interval)\(\s*['"`]""")  # a timer given text to run
 TAGS = {"a", "bdi", "defs", "div", "linearGradient", "p", "polyline", "span", "stop", "td", "tr"}  # none of them loads anything by itself
 PATTERNS = [r"/^https?:\/\//i", r"/^([\d.]+)(m?)s$/", r"/^cubic-bezier\(([^)]+)\)$/"]  # the main script's only backslashes (Q69b)
+SETTINGS = """\
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['DM Sans', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif']
+                    },
+                    colors: {
+                        ink: '#17191c',
+                        canvas: '#eaf3fa',
+                        mist: '#e5f2fb',
+                        lavender: '#ebe5f3',
+                        sage: '#e1f0e5',
+                        butter: '#f7f1dc'
+                    }
+                }
+            }
+        };
+    </script>
+"""  # Tailwind's settings script as the page writes it, its 20 lines with their indentation, from its `<script>` to its `</script>` (Q99)
 
 
 def test_scripts_name_no_way_to_ask_the_network_besides_fetch_and_none_to_run_text_as_code():
@@ -1197,6 +1240,10 @@ def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_a
     # `String.prototype.replace = String.prototype.toString;` its `escapeHtml` hands a lead's text on as it came, after `RegExp.prototype.test = value => true;` its `safeUrl` lets every
     # address through (both read, not run in a browser). An arrow and a comparison need the sign too. The cost: a comment or a text of the settings that holds `=` stops the test.
     assert INLINE[0].count("=") == 1
+    # Q99: and the settings script is `SETTINGS`, whole, as it is written, once, and the page says its name once: the three lines above say what the script must not hold, and each
+    # left a way. `document.documentElement.hidden++;` and `class String {}` behind the `};`, the first of them before `tailwind.config` too, and a colour's value changed each
+    # passed every test. The lines above stay: they say why. The cost: a wanted change of the settings is made twice, in the page and in `SETTINGS`.
+    assert PAGE.count(SETTINGS) == 1 and PAGE.count("tailwind.config") == 1
     # Q69b: nor the page's own script outside its three patterns, each held as it is written: `x['\x73tyle']` and `x.\u0073tyle` spell `style` unread there too. A list of the letters
     # behind the backslash would not do: before a sign with no meaning of its own it stands for that sign, so `'st\yle'` is `style` and `'url\(//h/p.gif)'` is `url(`, with a
     # backslash the patterns use. Read in `INLINE`, comments too. The cost: a new pattern with a backslash, or a change to one of the three, stops the test until `PATTERNS` says so.

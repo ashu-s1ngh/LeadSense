@@ -185,31 +185,63 @@ def test_test_sessions_are_built_like_real_ones(session_factory):
 
 # Q18a: a log line of the app carries time, level and name, and INFO is let through. The one handler is on the `app`
 # logger once, however often it is put there, and the undo leaves the logger as it was found.
+# Q18c: the same handler is on the `apscheduler` logger from WARNING up, so the scheduler's line about a missed run
+# has the same form; its INFO lines stay out. The undo leaves that logger as it was found too.
 def test_app_log_line_carries_time_level_and_name_and_the_setup_is_undone(monkeypatch):
-    stream, logger = io.StringIO(), logging.getLogger("app")
+    stream, logger, scheduler_logger = io.StringIO(), logging.getLogger("app"), logging.getLogger("apscheduler")
     monkeypatch.setattr(LOG_HANDLER, "stream", stream)
     try:
         setup_logging()
         setup_logging()
         assert logger.handlers == [LOG_HANDLER]
+        assert (scheduler_logger.handlers, scheduler_logger.level) == ([LOG_HANDLER], logging.WARNING)
         logging.getLogger("app.services.github").info("a made-up line")
-        assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} INFO app\.services\.github: a made-up line\n", stream.getvalue())
+        logging.getLogger("apscheduler.scheduler").info("a made-up line that is not shown")
+        logging.getLogger("apscheduler.scheduler").warning("a made-up warning")
+        assert re.fullmatch(
+            r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} INFO app\.services\.github: a made-up line\n"
+            r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} WARNING apscheduler\.scheduler: a made-up warning\n", stream.getvalue())
     finally:
         undo_logging()  # also when an assert fails: nothing is left on the logger for the other tests
     assert (logger.handlers, logger.level) == ([], logging.NOTSET)
+    assert (scheduler_logger.handlers, scheduler_logger.level) == ([], logging.NOTSET)
+
+
+# Q18e: the level of the app's own lines is the setting `LOG_LEVEL`, read each time the logging is set up: with WARNING
+# an INFO line of the app is not written and a warning is. The scheduler's logger stays at WARNING whatever the
+# setting says: lower, its lines would repeat the job's own; higher, a missed run would be lost.
+def test_app_log_level_is_the_setting_and_the_schedulers_level_is_not(monkeypatch):
+    stream, logger, scheduler_logger = io.StringIO(), logging.getLogger("app"), logging.getLogger("apscheduler")
+    monkeypatch.setattr(LOG_HANDLER, "stream", stream)
+    try:
+        monkeypatch.setattr(settings, "LOG_LEVEL", "WARNING")
+        setup_logging()
+        logging.getLogger("app.services.github").info("a made-up line that is not shown")
+        logging.getLogger("app.services.github").warning("a made-up warning")
+        assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} WARNING app\.services\.github: a made-up warning\n", stream.getvalue())
+        monkeypatch.setattr(settings, "LOG_LEVEL", "DEBUG")
+        setup_logging()
+        assert (logger.level, scheduler_logger.level) == (logging.DEBUG, logging.WARNING)
+    finally:
+        undo_logging()  # also when an assert fails: nothing is left on the loggers for the other tests
+    assert (logger.handlers, logger.level) == ([], logging.NOTSET)
+    assert (scheduler_logger.handlers, scheduler_logger.level) == ([], logging.NOTSET)
 
 
 # Q18b: the running app does both itself: the setup at its start, so a line written while it runs is printed, and the
 # undo at its end. The scheduler is switched off, so the full start-up and shutdown has no job to fire.
+# Q18c: the `apscheduler` logger gets its handler and level from the running app and loses them with it, the same way.
 def test_running_app_sets_its_logging_up_at_the_start_and_undoes_it_at_the_end(monkeypatch):
-    stream, logger = io.StringIO(), logging.getLogger("app")
+    stream, logger, scheduler_logger = io.StringIO(), logging.getLogger("app"), logging.getLogger("apscheduler")
     monkeypatch.setattr(settings, "SCHEDULER_ENABLED", False)
     monkeypatch.setattr(LOG_HANDLER, "stream", stream)
     try:
         with TestClient(app, base_url="http://127.0.0.1:8000"):
             assert logger.handlers == [LOG_HANDLER]
+            assert (scheduler_logger.handlers, scheduler_logger.level) == ([LOG_HANDLER], logging.WARNING)
             logging.getLogger("app.services.github").info("a made-up line")
             assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} INFO app\.services\.github: a made-up line\n", stream.getvalue())
         assert (logger.handlers, logger.level) == ([], logging.NOTSET)
+        assert (scheduler_logger.handlers, scheduler_logger.level) == ([], logging.NOTSET)
     finally:
         undo_logging()  # also when the app's own undo is missing: nothing is left on the logger for the other tests

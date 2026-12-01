@@ -287,9 +287,9 @@
     <div id="toast" class="toast fixed bottom-5 right-5 z-50 rounded-2xl bg-ink px-4 py-3 text-sm font-semibold text-white shadow-2xl" role="status"></div>
 
     <script>
-        // S10f: the API's address follows the page. An address set by hand comes first. A page that the API itself serves, below `/dashboard/`, asks the
+        // S10f: the API's address follows the page. An address set by hand comes first. A page that the API itself serves, below "/dashboard/", asks the
         // address it came from: it needs no second origin, whatever host and port the API runs on. The scheme is asked for because a page opened
-        // from a file can lie below a folder of that name too, and its origin is the word `null`. Every other page gets the default.
+        // from a file can lie below a folder of that name too, and its origin is the word "null". Every other page gets the default.
         const API_BASE = window.LEADSENSE_API_URL || (['http:', 'https:'].includes(location.protocol) && location.pathname.startsWith('/dashboard/') ? location.origin : 'http://127.0.0.1:8000');
         const ROWS_PER_PAGE = 8;
         // Q37: how long a request may take as a whole, in ms.
@@ -352,7 +352,7 @@
         // Q39: the title and the author as the table prints them. The row and the search text both read them here, and each stand-in text exists here only, so a lead is found by what its row says.
         function shownTitle(lead) { return lead.title || 'Untitled opportunity'; }
         function shownAuthor(lead) { return lead.author || 'Unknown'; }
-        // Q43: the row's badge: the first two characters of the source in capitals, `L` for a lead without one. Characters are code points, so none is cut in half; capitals come before the cut, so a letter whose capital is two ("ß") cannot make the badge wider than two. An emoji built from several characters may still lose its later parts: two whole ones would not fit the box.
+        // Q43: the row's badge: the first two characters of the source in capitals, "L" for a lead without one. Characters are code points, so none is cut in half; capitals come before the cut, so a letter whose capital is two ("ß") cannot make the badge wider than two. An emoji built from several characters may still lose its later parts: two whole ones would not fit the box.
         function sourceBadge(lead) { return Array.from((lead.source || 'L').toUpperCase()).slice(0, 2).join(''); }
 
         function formatDate(value) {
@@ -410,7 +410,7 @@
         // The one opt-in test for motion made in script (the count-up above, the cross-fade of Q28a): it stays off unless the tab is visible and the browser reports no reduced-motion preference.
         function motionOff() { return document.visibilityState !== 'visible' || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches; }
 
-        // `format` turns a number into the card's text and is used for every frame and for the end, so the digits never change style mid-count.
+        // "format" turns a number into the card's text and is used for every frame and for the end, so the digits never change style mid-count.
         function countTo(id, value, format) {
             const element = $(id);
             const counter = counters[id] ||= { shown: 0, text: null, frame: 0, timer: 0 };
@@ -485,7 +485,7 @@
 
         // Q28a: a change of the score filter or of the sort is one deliberate action that replaces the whole table, so the browser cross-fades it where
         // it can (a view transition; its look is the browser's default until Q28b). Typed search, page turns and the render a load does itself never
-        // come here. `render` runs exactly once and with no argument: directly and at once when the browser has no such function, when motion is off,
+        // come here. "render" runs exactly once and with no argument: directly and at once when the browser has no such function, when motion is off,
         // or when the fade cannot be started; otherwise inside the fade, a moment later, which is fine for a render that reads the controls and the
         // leads when it runs.
         function crossFade(render) {
@@ -496,7 +496,7 @@
                 if (typeof document.startViewTransition === 'function' && !motionOff()) fade = document.startViewTransition(once);
             } catch (error) { console.error('LeadSense cross-fade error:', error); }
             if (!fade) return once();
-            // An error thrown by the render inside the fade arrives on updateCallbackDone and is written once. `finished` repeats it, and `ready` also
+            // An error thrown by the render inside the fade arrives on updateCallbackDone and is written once. "finished" repeats it, and "ready" also
             // rejects when a newer change cuts this fade short, which is no error: both are heard and say nothing, so no rejection is left unhandled.
             Promise.resolve(fade.updateCallbackDone).catch((error) => console.error('LeadSense table render error:', error));
             [fade.ready, fade.finished].forEach((promise) => Promise.resolve(promise).catch(() => {}));
@@ -544,7 +544,7 @@
             $('next-page').disabled = currentPage >= totalPages || totalPages === 0;
         }
 
-        // Q37: gives a piece of work a time limit. `work` gets a signal for its fetch; when the time is up, the fetch or the body read that is
+        // Q37: gives a piece of work a time limit. "work" gets a signal for its fetch; when the time is up, the fetch or the body read that is
         // still out rejects, and the caller's own failure path runs. Built from AbortController and a timer, not from AbortSignal.timeout:
         // one path in every browser that has fetch, and the timer is gone as soon as the work ends.
         async function withTimeLimit(ms, work) {
@@ -554,7 +554,7 @@
         }
 
         // S9b: every page of the leads, for one load. Asks for the next page until one comes back short, and gives up after the last page a load may
-        // read, which it reports as `capped`. Each page is checked before anything of it is kept: a list (anything else would make every later filter
+        // read, which it reports as "capped". Each page is checked before anything of it is kept: a list (anything else would make every later filter
         // change throw), not longer than asked for (then it is not this API's answer), every element a lead. Whatever fails throws, so the caller gets
         // the whole list or nothing. A sync that lands between two requests moves the later leads down by one, so a lead can come twice: leads with
         // the same id are one lead and the first seen stays; a lead without an id is always kept.

@@ -25,6 +25,8 @@ os.environ["BODY_TIMEOUT_SECONDS"] = "30"
 os.environ["SYNC_COOLDOWN_SECONDS"] = "0"
 # Off, as shipped: a value in the developer's shell or `.env` must not switch the docs pages on for the tests.
 os.environ["API_DOCS_ENABLED"] = "false"
+# As shipped: a value in the developer's shell or `.env` must not change the level the tests run with.
+os.environ["LOG_LEVEL"] = "INFO"
 # Empty beats a token in the developer's shell or `.env`: no test may send a real one.
 os.environ["GITHUB_TOKEN"] = ""
 

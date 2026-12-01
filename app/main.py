@@ -52,18 +52,28 @@ def docs_urls() -> dict[str, str | None]:
 # Nothing else sets logging up: under uvicorn the root logger has no handler, so the app's INFO lines are dropped
 # and its warnings are printed bare, without time, level or name. One handler, built once: `addHandler` of the same
 # handler twice keeps one. `propagate` is left alone, so a handler on the root (pytest's `caplog`) sees every record.
+# The scheduler's own lines go the same way from WARNING up (a missed run, a job that raised), so they can be placed
+# in time; its INFO lines (job added, job executed) repeat the job's own and stay out.
+# The level of the app's lines is the setting `LOG_LEVEL`, read at each setup. The scheduler's is not: lower, its lines
+# would repeat the job's own; at ERROR a missed run would be lost, its one line that says a sync did not happen.
 LOG_HANDLER = logging.StreamHandler()
 LOG_HANDLER.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
 
 def setup_logging() -> None:
     logger = logging.getLogger("app")
     logger.addHandler(LOG_HANDLER)
-    logger.setLevel(logging.INFO)
+    logger.setLevel(settings.LOG_LEVEL)
+    scheduler_logger = logging.getLogger("apscheduler")
+    scheduler_logger.addHandler(LOG_HANDLER)
+    scheduler_logger.setLevel(logging.WARNING)
 
 def undo_logging() -> None:
     logger = logging.getLogger("app")
     logger.removeHandler(LOG_HANDLER)
     logger.setLevel(logging.NOTSET)
+    scheduler_logger = logging.getLogger("apscheduler")
+    scheduler_logger.removeHandler(LOG_HANDLER)
+    scheduler_logger.setLevel(logging.NOTSET)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
