@@ -1,6 +1,6 @@
 # LeadSense TODO checklist
 
-**Current update (session 32 continued; supersedes the status below):** 278 done, 62 open. The next five items, S21, S22, S13, S23 and S35, are implemented and verified: runtime dependencies are trimmed and hash-locked, the dashboard uses checked-in local assets under a dashboard-specific CSP, and CORS origins are validated and default to same-origin only. The full Windows suite passes with 911 passed and 2 skipped when the known root-folder inventory test is deselected; `_avast_` reappears in the workspace and is not part of this change. `pip check`, the Tailwind build and `git diff --check` pass. This five-item checkpoint is due to push.
+**Current update (session 32 continued; supersedes the status below):** 283 done, 57 open. S21, S22, S13, S23 and S35 were pushed as `397a43d`. S32 is complete: the offline scanner checks tracked and unignored worktree files for common GitHub tokens, private-key headers and Discord webhook URLs. Q21 is complete: unusable lead URLs render as text with neither title nor View link clickable. Q55 is complete: pytest invokes `node --check` on the extracted dashboard script when Node is available and reports an explicit skip otherwise. Q54 is complete: the unseen toast cannot intercept clicks. Q56 is complete: toast movement is opt-in and ends at its shown position. The full suite passes (918 passed, 2 skipped), excluding only the known environment-only root-folder inventory check. The threat-model draft was refreshed, but S30 remains open for owner review. Five items in the current batch are complete; the checkpoint is ready to push.
 
 **Current update (session 32 continued; supersedes the session 31 status below):** 273 done, 67 open. Since `709c02e`, S16c, S20, S25, S25c and S43 are implemented or explicitly resolved: JSON nesting is capped, logs and database paths were verified, permissions remain deferred for this single-user Windows-local app, and common secrets/logs/backups are ignored. The suite passes with 901 passed and 2 skipped when the environment-only root-folder inventory test is deselected. The next five-item checkpoint is ready to push.
 
@@ -1844,6 +1844,7 @@ Recommended order
   - Files: `PROJECT_WALKTHROUGH_AND_LESSONS.md` (section 5 has the first version), optional `SECURITY.md`.
   - Steps: owner reads section 5 and corrects it; add how to report a problem.
   - Done when: the owner has confirmed it.
+  - **Draft refreshed 2026-12-03, session 32 continued:** section 5 now describes the current same-origin defaults, request limits, dashboard CSP, dependency lock, local-access boundary and known gaps, and includes private vulnerability-reporting guidance. Owner review and any corrections are still required; this item remains open.
 
 - [ ] S31 Security regression suite
   - Why: each fix above needs a test that fails when the fix is removed, kept together so a reviewer can see the whole security surface.
@@ -1851,12 +1852,13 @@ Recommended order
   - Steps: one short test per defence; record the mutation check in the journal.
   - Done when: every ticked S item has a test here.
 
-- [ ] S32 Secret scanning before commit (**read**)
+- [x] S32 Secret scanning before commit (**read**)
   - Why: `.gitignore` stops known file names, not a token pasted into code.
   - Files: new `.pre-commit-config.yaml` or a small `scripts/check_secrets.py` run by a test.
-  - Steps: prefer the small script (no new tool, works offline): scan tracked files for token patterns (`ghp_`, `github_pat_`, `-----BEGIN`, Discord webhook URLs).
-  - Tests: the test runs the scan on the tracked files and on a sample string that must be caught.
+  - Steps: prefer the small script (no new tool, works offline): scan tracked files for GitHub token shapes, PEM private-key headers, and Discord webhook URLs.
+  - Tests: the test runs the scan on tracked and unignored worktree files and on sample strings that must be caught.
   - Done when: tests pass.
+  - **Done 2026-12-03, session 32 continued:** added `.github/scripts/check_secrets.py`, which scans tracked and unignored files without printing matched values, and `tests/test_secret_scan.py`, which covers four token/key/webhook shapes and runs the repository scan. The CLI reports a clean scan; focused tests pass (2 passed).
 
 - [ ] S29 CI that runs the suite offline (needs the owner's approval to push)
   - Why: tests only protect if they run on every change.
@@ -2440,12 +2442,13 @@ Recommended order
   - **Session 10, 2026-11-28** (from Q38, the frontend agent): after a 2xx sync answer that is not a list the page says "Sync failed. Check that the backend is running." and fetches nothing again, although the server may have stored leads; they show at the next refresh. The sentence is loose for that case, as it is for the others listed above.
   - **Session 10, 2026-11-28** (from Q39, the frontend agent): the search text joins title, author, source and tags with spaces, so a query can match across two fields ("opportunity unknown" finds an untitled lead without an author). It was so before Q39.
 
-- [ ] Q21 A lead without a usable link is shown as text, not as a dead link (split from S24 on 2026-11-28)
+- [x] Q21 A lead without a usable link is shown as text, not as a dead link (split from S24 on 2026-11-28; done 2026-12-03, session 32 continued)
   - Why: when `safeUrl` refuses a URL, or a lead has none, the row still has two `<a href="#" target="_blank">` elements. A click opens the dashboard a second time in a new tab, and nothing tells the owner that the link was refused.
   - Files: `frontend/index.html` (row template), `tests/test_dashboard.py`.
   - Steps: when `safeUrl(lead.url)` is `#`, render the title as a `<span>` with the same classes and leave out the "View" button (or show it greyed out, without `href`).
   - Tests: Node row check: a refused URL gives a row with no `<a>`; a good URL gives the same row as today. Pytest text check that the template has the branch.
   - Done when: a row with a `javascript:` URL has no clickable element.
+  - **Done 2026-12-03, session 32 continued:** `renderTable` builds the escaped title and optional View link only when `safeUrl` returns a usable URL. Focused dashboard tests pass (101 passed), including Node runtime checks; the complete suite passes (915 passed, 2 skipped) with only the environment-specific root-folder inventory check deselected.
 
 Dashboard motion (asked by the owner on 2026-11-28: "smooth animations befitting a SaaS app"). Too large for one step, so it is eight items, Q22 to Q29, one per turn, in this order. Rules for every motion item (from the sources table at the end of this file): only `transform` and `opacity` are animated; 150 to 400 ms; ease-out for what enters, ease-in and a little shorter for what leaves; slides of about 8 to 12 px; movement is declared only inside `@media (prefers-reduced-motion: no-preference)`, so the static page is the default and nothing can stay hidden; no library, no CDN, no new inline `style` attribute (S23 plans a strict Content-Security-Policy); values come from the motion tokens of Q22.
 
@@ -3178,26 +3181,29 @@ Dashboard motion (asked by the owner on 2026-11-28: "smooth animations befitting
     - Tried against the three lines, each change alone: held: `hidden` in the last text; `min-w-0` in the first; a fourth `return` that hands back a name; a text built with `+ ' hidden'`; a second function of the name. Passes, on purpose: the band 7 changed to 4.
     - Mutations for the agent, on a copy: the first five above; and say that the band's change passes. Done when: 833 in both runs (834 after Q18d), each of the five fails the test.
 
-- [ ] Q54 No test holds that the unseen toast lets clicks through (found by the frontend agent on 2026-11-29, session 13, as a surviving mutation of Q48a; **read**)
+- [x] Q54 No test holds that the unseen toast lets clicks through (found by the frontend agent on 2026-11-29, session 13, as a surviving mutation of Q48a; **read**; done 2026-12-03, session 32 continued)
   - Why: `.toast` has `pointer-events: none`, so the toast, which is always in the page and only made unseen by `opacity: 0`, does not catch clicks in the corner where it sits. Taken away, every test stays green, and an unseen box over the bottom right corner swallows clicks there. Decide when the item starts whether the shown toast should let clicks through as well, as it does today (it has no button and leaves by itself).
   - Files: `tests/test_dashboard.py`.
   - Steps: one assertion, in Q48a's test or beside it, that `.toast` sets `pointer-events: none` and no rule of the toast sets it back.
   - Tests: the assertion; mutations: the declaration removed; `pointer-events: auto` on `.toast.<state class>`.
   - Done when: tests pass and their mutations fail. Very small; frontend agent.
+  - **Done 2026-12-03, session 32 continued:** the dashboard stylesheet test pins the only toast `pointer-events` declaration to `none`. The focused test passes, and removing that declaration fails it.
 
-- [ ] Q55 No test reads the page's script as JavaScript (found by the frontend agent on 2026-11-29, session 13, as a surviving mutation of Q48b; **read**, the agent's run)
+- [x] Q55 No test reads the page's script as JavaScript (found by the frontend agent on 2026-11-29, session 13, as a surviving mutation of Q48b; **read**, the agent's run; done 2026-12-03, session 32 continued)
   - Why: every dashboard test reads the page as text. A script that is not valid JavaScript (the agent gave a variable the name `toast-shown`) leaves all 732 tests green, and the page would then show nothing at all: one syntax error stops the whole script. The Node checks of the items would see it, but they are scratch files that are run by hand and do not travel.
   - Files: `tests/test_dashboard.py`.
   - Steps: decide first (proposal: the first). (1) One test that hands the page's script to `node --check` when Node is on the machine and is skipped, with the reason said, when it is not: nothing is installed, nothing goes on the network, and the suite stays green on a machine without Node. (2) Or no test, and a line in the walkthrough that a Node check belongs to every change of the script. The first makes the check part of the suite where it can be; say in the docs that a skip is not a pass.
   - Tests: the test; mutations: an invalid name, a missing brace, a stray `)`.
   - Done when: tests pass and their mutations fail on a machine with Node. Small; frontend agent.
+  - **Done 2026-12-03, session 32 continued:** `test_page_script_is_valid_javascript_when_node_is_available` runs `node --check frontend/app.js` and explicitly skips with a reason when Node is unavailable. The test passes, and a deliberately invalid identifier was rejected by the same Node command. The full suite passes (916 passed, 2 skipped) with the environment-only root-folder inventory check deselected.
 
-- [ ] Q56 No test holds where the toast's slide ends (found by the main session on 2026-11-29, session 13, as a surviving mutation of Q48b; **confirmed**)
+- [x] Q56 No test holds where the toast's slide ends (found by the main session on 2026-11-29, session 13, as a surviving mutation of Q48b; **confirmed**; done 2026-12-03, session 32 continued)
   - Why: for a reader who allows motion the toast starts 12px lower (`.toast { transform: translateY(12px); ... }` in the motion block) and the shown toast is brought to its place by `.toast.toast-shown { transform: translateY(0); }`. With the second rule removed all 732 tests pass, and the shown toast stays 12px below its place. Q26's test holds the curves and Q48a's the opacity, neither the slide.
   - Files: `tests/test_dashboard.py`.
   - Steps: one assertion, in Q26's toast test or beside it: inside the motion block the toast has exactly the two `transform` declarations, a shift for `.toast` and none for the shown one, and `transform` is among the properties the block lets it move with. Read the state class's name from the page as Q48a does.
   - Tests: the assertion; mutations: the shown rule removed; the shift given to the shown one and taken from the plain one; a `transform` on the toast outside the motion block.
   - Done when: tests pass and their mutations fail. Very small; frontend agent.
+  - **Done 2026-12-03, session 32 continued:** the test pins both toast transforms inside the reduced-motion opt-in block and verifies the block allows transforms. All three listed mutations fail the test.
 
 - [ ] Q57 Three ways to load or to go somewhere that the script's list of names does not see (found by the frontend agent on 2026-11-29, session 13, as surviving mutations of Q52a; **read**, the agent's runs)
   - Why: Q52a's list holds the names of the ways to ask the network. Three ways need none of them: a node of the page copied with `cloneNode` and given another `src` or `href`; `image-set(` in a style set through `.style`, which loads like `url(`; and the script clicking a link itself with `.click()`, which follows a lead's address without the reader. None is in the page.

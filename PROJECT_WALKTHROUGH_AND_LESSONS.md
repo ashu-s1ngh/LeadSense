@@ -224,29 +224,32 @@ A second fresh agent, again without the docs, reported 12 findings. All 12 were 
 
 **What is worth protecting**
 - The lead list (integrity: no junk or hostile rows; availability: the table stays usable).
-- The GitHub quota and, later, the GitHub token and the Discord webhook URL.
-- The owner's machine and browser session, since the API runs on `127.0.0.1` next to everything else.
+- The GitHub quota and the optional GitHub token; future outbound integrations would add credentials and share lead data.
+- The owner's machine and browser session, since the API runs on loopback next to everything else.
 
 **Who can attack, and how**
 
-| Attacker | Way in | Today | Checklist |
+| Attacker | Way in | Current controls and remaining exposure | Checklist |
 |---|---|---|---|
-| A web page open in the owner's browser | Calls `http://127.0.0.1:8000` from script | Closed by S1 and S14 (2026-11-27): cannot read answers, writes get 403. Before: could read all leads, add leads, trigger sync | S1, S14 done; S10 open |
-| A hostile site using DNS rebinding | Makes its own name point to `127.0.0.1` | Refused since S10a (2026-11-29): a `Host` that is not in `ALLOWED_HOSTS` gets 400 before any other layer runs. Before that it worked, any `Host` was accepted | S10a, S10b (done) |
-| A stranger writing a GitHub issue | Title, login and URL are stored and shown | Escaped on the dashboard; no length or shape checks; one odd item blocks the whole sync (an over-long URL is now skipped, other odd items still block it); would reach Discord later | S15, S24, S26 (S34 done) |
-| A page that frames the API or the dashboard, or a browser that guesses a content type | An answer shown in a frame, or read as a script | Closed by S10c (2026-11-29): every answer of the app says `X-Frame-Options: DENY`, `frame-ancestors 'none'` and `nosniff`; also `no-referrer` and `no-store`. Since S44b also on the 500 for an error nobody caught. Not on uvicorn's own answers, nor on Starlette's plain 500 for an error raised inside one of our own layers | S10c (done), S44b (done), S44c, S23 |
-| Anyone on the network, if the server is started with `--host 0.0.0.0` | Direct HTTP | Full read and write, no login | S17, S12 |
-| A compromised package or CDN | Code runs in the app or in the dashboard | 70 pinned packages, most unused; Tailwind loaded from a CDN | S21, S22, S13, S23 |
-| Another user on the same machine | Reads the database file or the console log | Default file permissions. SQL is no longer echoed (S6 done) | S25 |
-| The owner's own mistakes | Token pasted into code, leftover test values | `.gitignore` helps; no scan. The 30-second interval is fixed and a floor of 5 minutes now stops a repeat (S5 done) | S19, S32 |
+| A web page open in the owner's browser | Calls the loopback API from script | Cross-origin reads are not allowed by default, writes from a foreign `Origin` are refused, and separately served development pages must be configured explicitly. The API has no login: same-origin script or a local process can still use the endpoints. | S1, S14, S39 done; S12 on hold |
+| A hostile site using DNS rebinding | Makes its own name point to loopback | The host check refuses names outside `ALLOWED_HOSTS` before the application handles the request. | S10a, S10b done |
+| A stranger writing a GitHub issue | Title, login, body and URL enter the sync flow | GitHub answers are bounded and validated; unsafe links are refused, displayed text is escaped, and malformed items are skipped. The browser also has a same-origin CSP and makes no CDN/font requests. Future chat alerts would need to suppress mentions and bound every field. | S15, S24, S13, S23 done; S26 is gated with the alert feature |
+| A caller flooding the local API | Repeated writes, large bodies or repeated sync requests | Body size and read time are bounded, sync requests have a cooldown, and manual lead creation is rate-limited per client. These are process-local limits, not authentication or a durable multi-process quota. | S7, S9, S11, S16, S46 done; S12 on hold |
+| A page that frames the API or dashboard, or guesses content types | Frames a response or interprets a response as a script | App responses carry frame, MIME, referrer and cache headers. The dashboard adds a self-only CSP and also forbids base changes, objects and non-self form targets. Uvicorn's own responses and Starlette's plain 500 from an error inside a middleware layer are outside the app's header layer. | S10c, S23, S44b, S44c, S46 |
+| Anyone on the network | The server is started with `--host 0.0.0.0` | There is no login; a reachable caller can read and write. The documented safe default is loopback, and the README warns against exposing the unauthenticated service. | S17 done; S12 on hold |
+| A compromised package or build dependency | Code runs with the app's or developer's rights | Runtime dependencies are direct and hash-locked; the Tailwind compiler is a pinned development dependency and its generated output is checked in. A compromised package source or lockfile remains a supply-chain risk. | S21, S22, S13 done |
+| Another user on the same machine | Reads the database file, environment or console | Secrets and database-file access depend on local OS permissions. SQL echo is off by default; the app does not encrypt the database or defend against another local account with access. Owner-only database permissions were explicitly deferred for this single-user Windows-local app; revisit before shared deployment. | S6, S25c |
+| The owner's own mistakes | A token is pasted into code or a real value is committed | `.gitignore` excludes common secret and data-file names. A content scanner is still open; a filename rule cannot catch a secret pasted into source. | S43 done; S32 open |
 
 **Why the order in the checklist**
 1. First close what a web page can do today without the owner noticing (S1, S14), and what leaks (S2, S6).
 2. Then limit what any caller can send or cause (S3, S7, S16, S9, S11) and make the GitHub client safe (S4, S15).
 3. Then reduce the amount of third-party code (S21, S22, S13, S23).
-4. Login (S12) is the strongest single defence but is on hold by the owner's choice, so the server must stay on `127.0.0.1` until then.
+4. Login (S12) is the strongest single defence but remains on hold; keep the server on `127.0.0.1` and do not expose it to another machine.
 
 **Out of scope for now:** multi-user accounts, encryption of the database file, attacks needing local admin rights.
+
+**Reporting a security problem:** Do not publish an unpatched vulnerability or include real lead data, tokens or webhook URLs in a public issue. If private vulnerability reporting is enabled for the GitHub repository, use it; otherwise contact the maintainer through a private channel. Include the affected version, impact and a minimal reproduction, and coordinate before public disclosure.
 
 ## 6. Lessons so far
 

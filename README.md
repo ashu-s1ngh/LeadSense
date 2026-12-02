@@ -51,6 +51,7 @@ The tests are offline: GitHub is faked and any real network call fails the test.
 
 ```bash
 pip install -r requirements-dev.txt
+python -B .github/scripts/check_secrets.py
 python -m pytest
 ```
 

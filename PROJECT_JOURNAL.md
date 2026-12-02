@@ -4,6 +4,20 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-12-03, session 32 continued: threat-model refresh and secret scanning
+
+**Q21:** Refactored the dashboard row renderer so an unusable or missing lead URL produces a title `<span>` and no View link; valid links retain both links. Added/updated the Node rendering and strict template checks.
+
+**Q55:** Added a pytest syntax check for the extracted dashboard script. It runs `node --check` when Node is installed and marks an explicit skip when it is not; an invalid-identifier mutation was rejected.
+
+**Q54 and Q56:** Added focused stylesheet regressions: the toast's only pointer-events value is `none`, and its two vertical transforms stay within the opt-in motion block, with the shown state at zero. Removing pointer-events, removing/reversing the shown transform, or moving the initial transform outside the motion block fails the corresponding test.
+
+**S30 draft:** Updated section 5 of the walkthrough to match the current same-origin policy, host check, request limits, dashboard CSP, dependency lock and local-access boundary. Added private vulnerability-reporting guidance. The checklist remains open because the owner must review and correct the draft.
+
+**S32:** Added an offline scanner under `.github/scripts/` for GitHub token shapes, PEM private-key headers and complete Discord webhook URLs. It enumerates tracked and unignored worktree files, reports only file paths and pattern names, and returns a failing exit code on a match. The test checks four sample shapes and scans the repository tree.
+
+**Verification:** Dashboard tests pass (104 passed); full suite passes (918 passed, 2 skipped) with the known environment-only root-folder inventory check deselected. The scanner reports no matches across 61 files, and its focused tests pass (2 passed). `git diff --check` passes. Five items in the current batch are complete; the checkpoint is ready to push.
+
 ## 2026-12-03, session 32 continued: dependency lock, local dashboard assets and CORS validation
 
 **Asked:** Continue the TODO checklist and push after every five completed items. This completes the five open items after Q122: S21, S22, S13, S23 and S35.
@@ -14,7 +28,7 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 **S35:** CORS origin parsing now checks host characters and port range, normalizes default ports, and accepts valid IPv4/IPv6 forms. With the API serving the dashboard from the same origin, the shipped cross-origin allow-list is empty; separately served development pages must be configured explicitly.
 
-**Verification:** `npm run build:css` and `pip check` pass. The full Windows suite passes (911 passed, 2 skipped) with only `test_repo_root_holds_these_four_folders_and_no_other` deselected because the unrelated `_avast_` folder is present; the focused dashboard/security run also has no failures besides that check (799 passed, 2 skipped). `git diff --check` passes. Five items are now complete and this checkpoint is due to push.
+**Verification:** `npm run build:css` and `pip check` pass. The full Windows suite passes (911 passed, 2 skipped) with only `test_repo_root_holds_these_four_folders_and_no_other` deselected because the unrelated `_avast_` folder is present; the focused dashboard/security run also has no failures besides that check (799 passed, 2 skipped). `git diff --check` passes. Five items were complete and the checkpoint was pushed as `397a43d`.
 
 ## 2026-12-03, session 31: Windows portability and Alembic URL anchoring
 

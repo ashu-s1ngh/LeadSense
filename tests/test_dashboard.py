@@ -1,6 +1,7 @@
 """Dashboard source checks plus focused JavaScript runtime checks in Node; no browser is launched.
 
-S24: only http(s) links (behaviour was checked in Node). Q22: motion rules of the page's local stylesheet.
+S24: only http(s) links (behaviour was checked in Node). Q21: refused and missing links render as text.
+Q22: motion rules of the page's local stylesheet.
 Q23: lead rows get their entrance class only on renders that bring fresh rows.
 Q24: placeholder rows during the first load only (behaviour was checked in Node).
 Q25: stat numbers count up in script, opt-in, with the duration and curve read from the CSS tokens (behaviour was checked in Node).
@@ -47,6 +48,7 @@ Q48a: the toast is seen through one class: `showToast` alone gives it and its ow
 Q48b: that class is the page's own name `toast-shown`; `visible`, which is Tailwind's name, is on the list of names the stylesheet gives no rule to.
 Q52a: the page's two scripts name no way to ask the network besides `fetch`, which is only ever called, and none to run text as code; the text
       they write into the page holds only the eleven tags of today and no `url(` that leaves the page.
+Q55: Node checks the extracted page script's syntax when available; absence of Node is an explicit skip.
 Q76: nor a newer way to ask or to leave the page: `fetchLater`, `WebSocketStream`, `RTCPeerConnection`, `WebTransport`, `customElements`, `navigation`.
 Q79: nor do the scripts, read with their comments, say Q61's other words for an address: `image-set(`, `@import`, `@font-face`.
 Q52b: the page's markup asks by address for the four tags of the head (Tailwind's script, two `preconnect` links, the fonts' stylesheet) and for
@@ -101,6 +103,14 @@ MOVES = re.compile(r"\b(transform|translate|rotate|scale)\b")
 TOKENS = {"--motion-fast", "--motion-base", "--motion-slow", "--motion-ease-enter", "--motion-ease-exit", "--motion-ease-standard"}
 
 
+def test_page_script_is_valid_javascript_when_node_is_available():
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is unavailable; the dashboard script syntax was not checked.")
+    result = subprocess.run([node, "--check", str(FRONTEND / "app.js")], capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+
+
 def css_rules(css, media=""):
     """Yield (enclosing @media, selector, body) per rule. A brace walker: enough for this page, not a CSS parser."""
     position = 0
@@ -152,6 +162,76 @@ def test_every_dynamic_href_goes_through_safe_url():
 def test_lead_url_is_never_used_raw():
     uses = re.findall(r"(\w+\()?\w+\.url\b", SCRIPT)
     assert uses == ["", "", "safeUrl("]  # isLead checks the optional URL's type; the row still sanitizes it
+
+
+def test_refused_or_missing_lead_urls_render_as_text_without_a_view_link():
+    row = row_template()
+    table = re.search(r"function renderTable\(enter = false\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    assert "const titleLink = url === '#'" in table
+    assert '<span class="one-line text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</span>' in table
+    assert "const viewLink = url === '#' ? ''" in table and "${viewLink}" in row
+
+
+def test_lead_row_only_links_when_the_url_is_usable():
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is required for the dashboard runtime check")
+    harness = r"""
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync(0, 'utf8');
+const escape = source.match(/function escapeHtml\(value\) \{[\s\S]*?\n        \}/)[0];
+const safe = source.match(/function safeUrl\(value\) \{[\s\S]*?\n        \}/)[0];
+const start = source.indexOf('function renderTable(');
+const end = source.indexOf('\n        // Q37:', start);
+assert(start >= 0 && end > start);
+const renderTable = source.slice(start, end);
+
+function render(lead) {
+    let rows = '';
+    const elements = {
+        'pagination-info': { textContent: '' },
+        'prev-page': { disabled: false },
+        'next-page': { disabled: false }
+    };
+    const context = {
+        skeletonShown: false,
+        everLoaded: true,
+        currentPage: 1,
+        filteredLeads: [lead],
+        leadsCapped: false,
+        ROWS_PER_PAGE: 8,
+        techStack: () => [],
+        scoreOf: () => 4,
+        escapeHtml: (value) => String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char])),
+        safeUrl: (value) => typeof value === 'string' && /^https?:\/\//i.test(value) ? value : '#',
+        shownTitle: (value) => value.title || 'Untitled opportunity',
+        shownAuthor: () => 'Unknown',
+        sourceBadge: () => 'GH',
+        formatDate: () => 'Today',
+        scoreTone: () => 'score-high',
+        setRows: (value) => { rows = value; },
+        $: (id) => elements[id]
+    };
+    vm.runInNewContext(`${escape}; ${safe}; ${renderTable}; renderTable();`, context);
+    return rows;
+}
+
+const valid = render({ title: 'Good & safe', url: 'https://example.com/issue' });
+assert.equal((valid.match(/<a\b/g) || []).length, 2);
+assert.match(valid, /href="https:\/\/example\.com\/issue"/);
+assert.match(valid, /Good &amp; safe/);
+
+for (const url of ['javascript:alert(1)', null, undefined]) {
+    const refused = render({ title: 'Text only', url });
+    assert.equal((refused.match(/<a\b/g) || []).length, 0);
+    assert.match(refused, /<span class="one-line [^"]*">Text only<\/span>/);
+    assert.doesNotMatch(refused, />View<\/a>/);
+}
+"""
+    result = subprocess.run([node, "-e", harness], input=SCRIPT.encode("utf-8"), capture_output=True, check=False)
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
 
 
 # Q22: motion foundation
@@ -337,6 +417,24 @@ def test_toast_is_shown_by_one_class_that_its_own_timer_takes_away_again():
     assert name not in re.search(r'<div id="toast" class="([^"]*)"', PAGE).group(1).split()
     seen = [(media, selector, set_, value) for hides in ("opacity", "visibility", "display") for media, selector, set_, value in declarations(hides) if "toast" in selector]
     assert seen == [("", ".toast", "opacity", "0"), ("", f".toast.{name}", "opacity", "1")]
+
+
+def test_toast_slide_ends_at_its_shown_position_only_when_motion_is_allowed():
+    shifts = [(media, selector, value) for media, selector, _, value in declarations("transform") if "toast" in selector]
+    assert shifts == [
+        (f"@media ({OPT_IN})", ".toast", "translateY(12px)"),
+        (f"@media ({OPT_IN})", ".toast.toast-shown", "translateY(0)"),
+    ]
+    moved = [
+        value for media, selector, _, value in declarations("transition-property")
+        if media == f"@media ({OPT_IN})" and selector == ".toast"
+    ]
+    assert moved == ["opacity, transform"]
+
+
+def test_unseen_toast_does_not_intercept_clicks():
+    pointer_rules = [value for _, selector, _, value in declarations("pointer-events") if "toast" in selector]
+    assert pointer_rules == ["none"]
 
 
 def test_sync_button_shows_work_then_a_tick_that_only_moves_when_motion_is_allowed():
@@ -769,8 +867,8 @@ def test_the_stylesheet_gives_no_rule_to_a_name_that_is_tailwinds():
     # classes changes this line on purpose. Not seen here: a class the script gives a carrier (Q114 and Q64c hold those), and a rule of the page's
     # own stylesheet that names a carrier another way (by its id or its tag).
     assert '<p id="top-stack" class="one-line font-display text-2xl font-bold">' in PAGE
-    assert 'class="one-line text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</a>' in row_template()
-    assert len(re.findall(r'class="[^"]*\bone-line\b', PAGE + SCRIPT)) == 2
+    assert 'class="one-line text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</a>' in SCRIPT
+    assert len(re.findall(r'class="[^"]*\bone-line\b', PAGE + SCRIPT)) == 3
     assert [" ".join(body.split()) for _, selector, body in RULES if "one-line" in selector] == ["display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;"]
     # The old names are gone from the whole page, so nothing asks Tailwind for its `table-row` or its `line-clamp-1` either.
     assert "table-row" not in PAGE and "line-clamp-1" not in PAGE
@@ -967,19 +1065,22 @@ def test_author_is_isolated_from_the_words_of_its_line_and_still_escaped():
 
 def test_every_other_piece_of_outside_text_is_the_whole_content_of_a_box_of_its_own():
     row = row_template()
-    alone = {"${escapeHtml(sourceBadge(lead))}": "div", "${title}": "a", "${escapeHtml(lead.source || '—')}": "td", "${escapeHtml(item)}": "span"}
+    alone = {"${escapeHtml(sourceBadge(lead))}": "div", "${escapeHtml(lead.source || '—')}": "td", "${escapeHtml(item)}": "span"}
     for piece, tag in alone.items():
         assert row.count(piece) == 1 and re.search(rf"<{tag} [^<>]*>{re.escape(piece)}</{tag}>", row), piece
+    assert "${titleLink}" in row and "${viewLink}" in row
+    assert 'url === \'#\' ? `<span class="one-line text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</span>`' in SCRIPT
+    assert 'const viewLink = url === \'#\' ? \'\'' in SCRIPT
     assert row.count("escapeHtml(") == 4, "a new piece of outside text is printed: decide whether it shares a line with the page's words"
-    # Q103: and the row prints in these twelve places and in no other: `<td>${lead.source}</td>` as a sixth box, its `escapeHtml` forgotten, passed every line above, which hold each
-    # piece where it stands and not that there is no other; what GitHub or a manual lead sends would then be markup in the page. Read: what stands behind each `${` up to the first `}`
-    # or backtick, so the tags' place, which holds a backtick text of its own, gives two entries. Of the names, `title` is made as Q39's test says and `url` as the test of the `href`
-    # says, which reads its beginning only. Not seen: what a name or a function of the list is made of where no test holds it (`const score = lead.score;`,
-    # `+ lead.source` behind `url`'s `escapeHtml(...)`; `escapeHtml` and `formatDate` themselves are Q104's and Q105's below), and what stands behind the tags' inner text up to its `}` (`|| lead.source`).
+    # Q103: the row interpolates in these eleven places and in no other: `<td>${lead.source}</td>` as a sixth box, its `escapeHtml` forgotten, passed every line above, which hold each
+    # piece where it stands and not that there is no other; what GitHub or a manual lead sends would then be markup in the page. The title and its optional links are prepared above
+    # the row; Q21 and the dynamic-href test pin those branches. Read: what stands behind each `${` up to the first `}` or backtick, so the tags' place, which holds a backtick text
+    # of its own, gives two entries. Not seen: what a name or a function of the list is made of where no test holds it (`const score = lead.score;`, `+ lead.source` behind `url`'s
+    # `escapeHtml(...)`; `escapeHtml` and `formatDate` themselves are Q104's and Q105's below), and what stands behind the tags' inner text up to its `}` (`|| lead.source`).
     # The cost: an honest new column changes the list on purpose, and whoever changes it sees `escapeHtml` in its neighbours.
     assert re.findall(r"\$\{([^`}]*)", row) == [
-        "enter ? ' row-enter' : ''", "escapeHtml(sourceBadge(lead))", "url", "title", "escapeHtml(shownAuthor(lead))", "formatDate(lead.created_at)",
-        "escapeHtml(lead.source || '—')", "stack.slice(0, 3).map((item) => ", "escapeHtml(item)", "scoreTone(score)", "score", "url",
+        "enter ? ' row-enter' : ''", "escapeHtml(sourceBadge(lead))", "titleLink", "escapeHtml(shownAuthor(lead))", "formatDate(lead.created_at)",
+        "escapeHtml(lead.source || '—')", "stack.slice(0, 3).map((item) => ", "escapeHtml(item)", "scoreTone(score)", "score", "viewLink",
     ]
     # Q104: and `escapeHtml` is these three lines, once: every piece of outside text of the page goes through it, and the lines above hold that it is called, not what it does. With
     # the pattern as `/[&<>]/g` every test passed, and a lead's link, which stands inside `href="..."`, could close the attribute and open another. The script is never run here, so the
@@ -1013,10 +1114,13 @@ def test_every_other_piece_of_outside_text_is_the_whole_content_of_a_box_of_its_
     # it is in `table`): the list reads whole. Not seen: what `techStack`, `scoreOf`, `shownTitle` and `safeUrl` do, held or not by their own tests (`scoreOf` is Q107's).
     # The cost: an honest new line there changes the list on purpose.
     head = table[table.find("setRows(visible.map((lead) => {"):].partition("return `<tr")[0].split("\n                    ")
-    assert [piece[:9] if piece.startswith("//") and piece.splitlines() == [piece] else piece for piece in head] == [
+    assert head[:5] == [
         "setRows(visible.map((lead) => {", "const stack = techStack(lead);", "const score = scoreOf(lead);", "const title = escapeHtml(shownTitle(lead));",
-        "const url = escapeHtml(safeUrl(lead.url));", "// S40c: ", "",
+        "const url = escapeHtml(safeUrl(lead.url));",
     ]
+    assert head[5] == """const titleLink = url === '#' ? `<span class="one-line text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</span>` : `<a href="${url}" target="_blank" rel="noopener noreferrer" class="one-line text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</a>`;"""
+    assert head[6] == """const viewLink = url === '#' ? '' : `<a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-slate-900 hover:bg-slate-900 hover:text-white">View</a>`;"""
+    assert [piece[:9] if piece.startswith("//") and piece.splitlines() == [piece] else piece for piece in head[7:]] == ["// S40c: ", ""]
     # Q107: and `scoreOf` is this one line, once: `${score}` is the other place of a row that prints without `escapeHtml`, which is right as long as the function hands back a number,
     # and what `Number(...)` gives prints as digits, a point, a sign, an `e`, `NaN` or `Infinity`, none of them markup. With `Number(` and its `)` taken off every test passed (Q106
     # holds `const score = scoreOf(lead);`, not what it gives), and a text sent as a lead's score is printed as it came; so with `|| lead.score` behind the `Number(...)`.
@@ -1024,7 +1128,9 @@ def test_every_other_piece_of_outside_text_is_the_whole_content_of_a_box_of_its_
     # The cost: an honest change to the function, a score rounded, stops the test until the text here says so.
     assert SCRIPT.count("\n        function scoreOf(lead) { return Number(lead.comfort_score ?? lead.score ?? 0); }\n") == 1 == SCRIPT.count("function scoreOf(")
     # The two inline elements are boxes: the title by the page's own rule, a tag as an item of its flex row.
-    assert re.search(r'<a [^<>]*class="one-line [^<>]*>\$\{title\}</a>', row) and "display: -webkit-box" in dict((selector, body) for _, selector, body in RULES)[".one-line"]
+    assert re.search(r'<a [^<>]*class="one-line [^<>]*>\$\{title\}</a>', SCRIPT)
+    assert re.search(r'<span [^<>]*class="one-line [^<>]*>\$\{title\}</span>', SCRIPT)
+    assert "display: -webkit-box" in dict((selector, body) for _, selector, body in RULES)[".one-line"]
     assert '<div class="flex flex-wrap gap-1.5">${stack.slice(0, 3).map((item) => `<span ' in row
     # Q118: the score's pill is this tag, whole, and one element of the page carries the name. The page's rule gives `.score-pill` its one width, and the page loads Tailwind too:
     # `min-w-0` beside the name competes with that rule, `hidden` takes the score out of the row, and the name on the box's `<td>` hands it the width unasked; each passed every test.
