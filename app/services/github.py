@@ -20,12 +20,11 @@ TIMEOUT_SECONDS = 10
 # How many issues one sync asks for, newest first, and the most it takes from the answer.
 PER_PAGE = 10
 
-# What GitHub asks of every client. The version is the one a request without the header gets, so naming it changes
-# no answer. GitHub supports it until 2028-03-10 and answers 410 after that: it must move to a newer one before then.
+# GitHub's currently supported API version; requests using it stay stable until GitHub retires it.
 HEADERS = {
     "Accept": "application/vnd.github+json",
     "User-Agent": "LeadSense",
-    "X-GitHub-Api-Version": "2022-11-28",
+    "X-GitHub-Api-Version": "2026-03-10",
 }
 
 # An aiohttp error's text holds the URL and what the other side said, so it is kept as the cause only.

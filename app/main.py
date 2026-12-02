@@ -1,6 +1,7 @@
 import logging
 import os
 from errno import EINVAL
+from urllib.parse import urlsplit
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -136,10 +137,31 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 async def reject_foreign_origin_writes(request: Request, call_next):
     # CORS only hides the answer from other sites; the browser still sends the request.
     origin = request.headers.get("origin")
-    if request.method not in SAFE_METHODS and origin is not None and origin.lower() not in settings.CORS_ORIGINS:
-        # This answer never reaches the body-limit layer, and that site's page may still be sending a body:
-        # left open, the server would take in the rest of it, however long.
-        return JSONResponse(status_code=403, content={"detail": "Origin not allowed"}, headers={"Connection": "close"})
+    if request.method not in SAFE_METHODS and origin is not None:
+        try:
+            origin_parts = urlsplit(origin)
+            request_parts = urlsplit(str(request.url))
+            origin_port = origin_parts.port
+            request_port = request_parts.port
+            if origin_port is None:
+                origin_port = 443 if origin_parts.scheme == "https" else 80
+            if request_port is None:
+                request_port = 443 if request_parts.scheme == "https" else 80
+            same_origin = (
+                origin_parts.scheme == request_parts.scheme
+                and origin_parts.hostname is not None
+                and origin_parts.hostname.lower() == (request_parts.hostname or "").lower()
+                and origin_port == request_port
+                and not (origin_parts.path or origin_parts.query or origin_parts.fragment)
+                and origin_parts.username is None
+                and origin_parts.password is None
+            )
+        except ValueError:
+            same_origin = False
+        if not same_origin and origin.lower() not in settings.CORS_ORIGINS:
+            # This answer never reaches the body-limit layer, and that site's page may still be sending a body:
+            # left open, the server would take in the rest of it, however long.
+            return JSONResponse(status_code=403, content={"detail": "Origin not allowed"}, headers={"Connection": "close"})
     return await call_next(request)
 
 # Added after every layer that judges or reads a request, so it runs before them and none of them sees a request
@@ -157,8 +179,9 @@ app.add_middleware(SecurityHeadersMiddleware)
 PLAIN_ERROR_TYPES = frozenset({
     "missing", "extra_forbidden", "model_attributes_type", "json_invalid",
     "string_type", "string_too_short", "string_too_long", "list_type", "too_long",
-    "url_type", "url_parsing", "url_scheme", "url_too_long", "url_not_https", "url_has_credentials",
-    "text_has_control_characters", "greater_than_equal", "less_than_equal",
+    "url_type", "url_parsing", "url_scheme", "url_too_long", "url_not_https", "url_has_credentials", "url_not_public",
+    "literal_error",
+    "text_has_control_characters", "source_not_manual", "greater_than_equal", "less_than_equal",
 })
 
 # The longest name in `loc` that is given back whole. A lead's longest field name has 13 characters, so every

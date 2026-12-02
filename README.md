@@ -81,7 +81,7 @@ Settings are read from the environment or from a `.env` file in the folder the s
 | Setting | Default | Meaning |
 |---|---|---|
 | `DATABASE_URL` | `sqlite+aiosqlite:///./leadsense.db` | Database location. The legacy `Database_URL` name is also accepted. The server and Alembic resolve relative SQLite paths from the repo's folder. Run `alembic` from the repo root, or pass its `alembic.ini` with `-c` when starting elsewhere |
-| `CORS_ORIGINS` | ports 5500 and 8000 on `127.0.0.1` and `localhost` | Comma-separated pages allowed to call the API |
+| `CORS_ORIGINS` | empty (same-origin only) | Comma-separated cross-origin pages allowed to call the API; the API-served dashboard works without an entry. Add a development origin explicitly when using the separate server |
 | `ALLOWED_HOSTS` | `127.0.0.1,localhost` | Comma-separated host names the API answers to; a request under any other name gets 400. Plain names only, no `*` and no port; an IPv6 address in brackets, `[::1]` |
 | `SYNC_INTERVAL_MINUTES` | `60` | Minutes between background fetches (range 5–10,080) |
 | `SYNC_COOLDOWN_SECONDS` | `10` | Seconds that must pass after a sync was started through the API before the next one is let through; one asked for sooner gets 429 with `Retry-After`. `0` switches it off; maximum 3600. The background fetch is not held back by it |
@@ -92,6 +92,7 @@ Settings are read from the environment or from a `.env` file in the folder the s
 | `SCHEDULER_ENABLED` | `true` | Set to `false` to run the API without the background fetch |
 | `DB_ECHO` | `false` | Set to `true` to log SQL statements with their values; database errors may also include parameter values. Keep it off outside local debugging |
 | `LOG_LEVEL` | `INFO` | Lowest level of the app's own log lines that is written: `DEBUG`, `INFO`, `WARNING` or `ERROR`, in capitals; any other value stops the start. The scheduler's warnings (a missed run) are written whatever it says |
+| `API_DOCS_ENABLED` | `false` | Set to `true` to expose `/docs`, `/redoc` and `/openapi.json`; keep disabled when the API is reachable by others |
 
 ### 4. Launch the Dashboard
 
@@ -103,7 +104,7 @@ For frontend development, serve the `frontend` directory on port 5500, either wi
    python -m http.server 5500 --bind 127.0.0.1 --directory frontend
    ```
 
-Then open `http://127.0.0.1:5500`. The dashboard fetches leads from the API at `http://127.0.0.1:8000`; the default `CORS_ORIGINS` includes this development origin.
+Then open `http://127.0.0.1:5500`. The dashboard fetches leads from the API at `http://127.0.0.1:8000`; because the development server is a separate origin, add it explicitly to `.env`, for example `CORS_ORIGINS=http://127.0.0.1:5500`.
 
 Opening `index.html` straight from disk does not work because a browser page loaded with the `file:` scheme has an origin that is not in `CORS_ORIGINS`. To serve the dashboard from a different address, set a comma-separated list in `.env`, for example `CORS_ORIGINS=http://127.0.0.1:3000,http://localhost:3000`. Wildcards are rejected at start-up. If the API itself is reached under another name than `127.0.0.1` or `localhost`, add that name to `ALLOWED_HOSTS`.
 

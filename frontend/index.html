@@ -125,43 +125,39 @@
             article.soft-card { transition: transform var(--motion-fast) var(--motion-ease-standard); }
             article.soft-card:hover { transform: translateY(-2px); }
         }
-        /* Q41: only what no Tailwind class on the same element says. A size that changes with the screen is a class with its md: counterpart on the element
-           (the sidebar's width, the logo, the main panel's corners; md starts at 768px): a rule here with the weight of one class
-           would compete with the class, and which of the two stylesheets comes later would decide.
-           Q44b: the block ends right below md, at 767.98px. A width between two whole pixels, which a zoomed browser can have, must not get the small
-           sidebar without these rules; max-width and not the range form (width < 768px), which a browser that does not know it would drop whole.
-           The marker's place is the wide one's (-34px) plus half of the 32px the sidebar loses, since the link is centred in it at both widths. */
+        /* Q41: only what no Tailwind class on the same element says. The mobile bar is horizontal; desktop keeps the vertical rail.
+           Q44b: the block ends right below md, at 767.98px, so a zoomed width cannot fall between the mobile and desktop layouts. */
         @media (max-width: 767.98px) {
-            .nav-item.active::before { left: -18px; }
+            .nav-item.active::before { left: 50%; top: auto; bottom: -8px; width: 20px; height: 3px; border-radius: 999px; transform: translateX(-50%); }
             .leads-table { min-width: 700px; }
         }
     </style>
 </head>
 <body class="h-screen overflow-hidden font-sans text-ink">
-    <div class="app-shell flex h-full min-h-full w-full">
-        <aside class="sidebar flex w-[62px] md:w-[94px] shrink-0 flex-col items-center bg-ink py-7 text-white">
+    <div class="app-shell flex h-full min-h-full w-full flex-col md:flex-row">
+        <aside class="sidebar flex w-full md:w-[94px] shrink-0 flex-row md:flex-col items-center justify-between md:justify-start bg-ink px-5 md:px-0 py-3 md:py-7 text-white">
             <div class="sidebar-logo flex h-[38px] w-[38px] md:h-12 md:w-12 items-center justify-center rounded-2xl bg-butter text-ink shadow-lg shadow-black/10" aria-label="LeadSense logo">
                 <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-7 4.5 14 2.5-7H21"/></svg>
             </div>
 
-            <nav class="mt-16 flex flex-1 flex-col items-center gap-8" aria-label="Primary navigation">
-                <a href="#overview" class="nav-item active relative" aria-label="Overview" title="Overview">
+            <nav class="flex flex-row items-center justify-end gap-5 md:mt-16 md:flex-1 md:flex-col md:justify-start md:gap-8" aria-label="Primary navigation">
+                <a id="overview-nav" href="#overview" class="nav-item active relative" aria-label="Overview" title="Overview">
                     <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
                 </a>
-                <a href="#opportunities" class="nav-item relative" aria-label="Opportunities" title="Opportunities">
+                <a id="opportunities-nav" href="#opportunities" class="nav-item relative" aria-label="Opportunities" title="Opportunities">
                     <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2Z"/></svg>
                 </a>
-                <a href="#analytics" class="nav-item relative" aria-label="Analytics" title="Analytics">
+                <a id="analytics-nav" href="#analytics" class="nav-item relative" aria-label="Analytics" title="Analytics">
                     <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V4M16 19v-7M22 19H2"/></svg>
                 </a>
-                <a href="#stack" class="nav-item relative" aria-label="Tech stack" title="Tech stack">
+                <a id="stack-nav" href="#stack" class="nav-item relative" aria-label="Tech stack" title="Tech stack">
                     <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></svg>
                 </a>
             </nav>
 
         </aside>
 
-        <main class="main-panel custom-scrollbar flex min-w-0 flex-1 flex-col overflow-y-auto rounded-l-[28px] md:rounded-l-[38px] bg-white" id="overview">
+        <main class="main-panel custom-scrollbar flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto rounded-t-[22px] md:rounded-l-[38px] md:rounded-tr-none bg-white" id="overview">
             <div class="mx-auto w-full max-w-[1440px] flex-1 px-5 py-6 sm:px-8 sm:py-8 lg:px-10">
                 <!-- Q32: below sm the header wraps and its controls take a second row at full width, where the search box fills what the refresh button leaves. Each class that does this has its sm: counterpart on the same element, so from sm up the header is as it always was. -->
                 <header class="rise-in mb-8 flex flex-wrap items-center justify-between gap-4 sm:flex-nowrap">
@@ -309,6 +305,13 @@
         const counters = {};
 
         const $ = (id) => document.getElementById(id);
+        const NAV_LINK_IDS = ['overview-nav', 'opportunities-nav', 'analytics-nav', 'stack-nav'];
+
+        function setActiveNav(activeId) {
+            for (const id of NAV_LINK_IDS) $(id).classList.toggle('active', id === activeId);
+        }
+
+        for (const id of NAV_LINK_IDS) $(id).addEventListener('click', () => setActiveNav(id));
 
         function escapeHtml(value) {
             return String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));

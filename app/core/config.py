@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # pydantic repeats a refused value in its error the way the failing check received it. `hide_token` is the
     # outer of the two and runs first, so `plain_token` receives it hidden; in the other order the error shows it.
     GITHUB_TOKEN: Annotated[SecretStr, AfterValidator(plain_token), BeforeValidator(hide_token)] = SecretStr("")
+    GREENHOUSE_BOARDS: Annotated[list[str], NoDecode] = Field(default_factory=list, max_length=50)
+    RSS_FEED_URLS: Annotated[list[str], NoDecode] = Field(default_factory=list, max_length=50)
+    YOUTUBE_CHANNEL_IDS: Annotated[list[str], NoDecode] = Field(default_factory=list, max_length=50)
     # Largest request body the API accepts, in bytes. The floor keeps every valid lead accepted
     # when the value is mistyped: the fullest one is about 22 KB in its longest JSON spelling.
     MAX_BODY_BYTES: int = Field(default=65_536, ge=32_768, le=10_485_760)
@@ -52,14 +55,9 @@ class Settings(BaseSettings):
     # Manual lead creations allowed per client address in one minute.
     MANUAL_LEADS_PER_MINUTE: int = Field(default=30, ge=1, le=300)
     # Browser origins that may call the API; comma-separated in the environment.
-    # Port 5500 is the page from a second server. Port 8000 is the page the API serves itself, at `/dashboard/`:
-    # a browser puts `Origin` on every `POST`, a same-origin one too, so that page's writes carry the API's own origin.
-    CORS_ORIGINS: Annotated[list[str], NoDecode] = [
-        "http://127.0.0.1:5500",
-        "http://localhost:5500",
-        "http://127.0.0.1:8000",
-        "http://localhost:8000",
-    ]
+    # No cross-origin pages are trusted by default; the dashboard is served by this API. Add a development origin
+    # explicitly when needed. Same-origin writes are handled separately by the origin middleware.
+    CORS_ORIGINS: Annotated[list[str], NoDecode] = []
     # Names the API answers to; comma-separated in the environment. A request with any other `Host` gets 400:
     # a hostile site can point a name of its own at this machine, and its page would then count as same-origin.
     # The default names what the default serves, uvicorn on 127.0.0.1; who binds `::1` adds `[::1]`.
@@ -100,6 +98,12 @@ class Settings(BaseSettings):
             if not exact or "*" in origin or "@" in origin:
                 raise ValueError(f"CORS_ORIGINS needs exact origins like http://127.0.0.1:5500, got {origin!r}")
         return origins
+
+    @field_validator("GREENHOUSE_BOARDS", "RSS_FEED_URLS", "YOUTUBE_CHANNEL_IDS", mode="before")
+    @classmethod
+    def parse_source_lists(cls, value):
+        items = value.split(",") if isinstance(value, str) else list(value or [])
+        return [str(item).strip() for item in items if str(item).strip()]
 
     @field_validator("ALLOWED_HOSTS", mode="before")
     @classmethod

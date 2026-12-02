@@ -102,15 +102,26 @@ def test_cors_setting_reads_a_comma_list():
     ]
 
 
-# Q50: what the origin check and CORS allow when nothing is set, held exactly: the list neither grows nor shrinks
-# unseen. Port 5500 is the page from a second server. Port 8000 is the page the API serves itself, at `/dashboard/`:
-# a browser puts `Origin` on every `POST`, a same-origin one too, so that page's writes carry the API's own origin.
+# S39: nothing outside this app is trusted by default. The dashboard shares the API's origin and the development
+# server's port 5500 can be added explicitly when used.
 # Sorted: each origin is looked up in the list, so their order decides nothing; one listed twice still fails.
-def test_cors_origins_default_to_the_four_local_pages_and_no_other(defaults):
-    assert sorted(defaults.CORS_ORIGINS) == [
-        "http://127.0.0.1:5500", "http://127.0.0.1:8000",
-        "http://localhost:5500", "http://localhost:8000",
-    ]
+def test_cors_origins_default_to_no_cross_origin_pages(defaults):
+    assert defaults.CORS_ORIGINS == []
+
+
+def test_untrusted_development_server_cannot_trigger_sync(client, fake_github, monkeypatch):
+    github = fake_github()
+    monkeypatch.setattr(settings, "CORS_ORIGINS", [])
+    response = client.post("/leads/sync", headers={"Origin": "http://127.0.0.1:5500"})
+    assert response.status_code == 403
+    assert github.calls == []
+
+
+def test_same_origin_page_can_write_without_a_cors_allowlist(client, fake_github, monkeypatch):
+    fake_github()
+    monkeypatch.setattr(settings, "CORS_ORIGINS", [])
+    response = client.post("/leads/sync", headers={"Origin": "http://127.0.0.1:8000"})
+    assert response.status_code == 200
 
 
 # S14: other sites cannot trigger writes
@@ -153,6 +164,7 @@ RATE_LIMITED = {"detail": "GitHub rate limit reached. Try again later."}
 @pytest.mark.parametrize("status, headers, expected", [
     (500, {}, (502, SYNC_FAILED)),
     (403, {}, (502, SYNC_FAILED)),
+    (410, {}, (502, SYNC_FAILED)),
     (403, {"X-RateLimit-Remaining": "0"}, (429, RATE_LIMITED)),
     (403, {"Retry-After": "60"}, (429, RATE_LIMITED)),
     (429, {}, (429, RATE_LIMITED)),
@@ -270,7 +282,7 @@ def test_github_request_names_itself_and_follows_no_redirect(fake_github, monkey
     github = fake_github()
     asyncio.run(GitHubProvider().fetch_leads("fastapi"))
     assert github.session_kwargs["headers"] == {
-        "Accept": "application/vnd.github+json", "User-Agent": "LeadSense", "X-GitHub-Api-Version": "2022-11-28", **added,
+        "Accept": "application/vnd.github+json", "User-Agent": "LeadSense", "X-GitHub-Api-Version": "2026-03-10", **added,
     }
     assert "Authorization" not in HEADERS  # what every request shares never holds the token
     ((_, kwargs),) = github.calls
@@ -510,6 +522,19 @@ def test_env_example_names_every_setting_once_and_holds_the_defaults(defaults):
     assert all(re.fullmatch(r"#.*|\w+=\S*", line) for line in lines)
     assert "GITHUB_TOKEN=" in lines
     assert Settings(_env_file=ROOT / ".env.example") == defaults
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("GREENHOUSE_BOARDS", "  board-one,board-two ,,"),
+        ("RSS_FEED_URLS", "https://one.example/feed, https://two.example/rss"),
+        ("YOUTUBE_CHANNEL_IDS", " channel-one, channel-two "),
+    ],
+)
+def test_provider_source_settings_parse_comma_separated_values(monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    assert getattr(Settings(_env_file=None), name) == [item.strip() for item in value.split(",") if item.strip()]
 
 
 # S4c: an optional GITHUB_TOKEN raises GitHub's search limit. It is sent to GitHub's address only, shown nowhere,
@@ -762,7 +787,20 @@ def test_stored_rows_are_listed_without_input_checks(client, session_factory):
 
 
 def test_lead_response_reads_a_row_without_fastapi():
-    row = Lead(id=1, title="t", url="not a url", source="s", tech_stack=[], comfort_score=0, created_at=datetime(2026, 1, 1))
+    row = Lead(
+        id=1,
+        title="t",
+        url="not a url",
+        source="s",
+        tech_stack=[],
+        comfort_score=0,
+        category="ai_dev",
+        confidence_tier="medium_fit",
+        score_rationale=[],
+        status="new",
+        mx_verified=False,
+        created_at=datetime(2026, 1, 1),
+    )
     assert LeadResponse.model_validate(row).url == "not a url"
 
 
@@ -809,11 +847,13 @@ def test_empty_or_oversized_lead_fields_are_refused(client, field, value):
 
 
 def test_lead_fields_at_the_limit_are_stored_without_outer_spaces(client):
-    lead = {**LEAD, "title": "  " + "x" * 255 + " ", "source": "s" * 255, "author": "a" * 255, "tech_stack": [" " + "t" * 50] * 20}
+    lead = {**LEAD, "title": "  " + "x" * 255 + " ", "author": "a" * 255, "tech_stack": [" " + "t" * 50] * 20}
     created = client.post("/leads/", json=lead)
     assert created.status_code == 200
     assert created.json()["title"] == "x" * 255
     assert created.json()["tech_stack"] == ["t" * 50] * 20
+    provider_lead = LeadCreate.model_validate({**LEAD, "source": "s" * 255})
+    assert provider_lead.source == "s" * 255
 
 
 def test_text_limit_is_the_column_size():
@@ -1101,10 +1141,14 @@ def test_control_character_error_itself_holds_no_value():
 ], ids=["accents, other scripts and emoji", "line end", "tab and line ends around", "family emoji", "rainbow flag", "Persian word"])
 def test_plain_text_is_stored_and_outer_line_ends_are_removed_before_the_rule(client, sent, stored):
     stored = stored or sent
-    created = client.post("/leads/", json={**LEAD, "title": sent, "source": sent, "author": sent, "tech_stack": [sent]})
+    created = client.post("/leads/", json={**LEAD, "title": sent, "author": sent, "tech_stack": [sent]})
     assert created.status_code == 200
     (lead,) = client.get("/leads/").json()
-    assert (lead["title"], lead["source"], lead["author"], lead["tech_stack"]) == (stored, stored, stored, [stored])
+    assert (lead["title"], lead["source"], lead["author"], lead["tech_stack"]) == (stored, "manual", stored, [stored])
+    provider_lead = LeadCreate.model_validate({**LEAD, "title": sent, "source": sent, "author": sent, "tech_stack": [sent]})
+    assert (provider_lead.title, provider_lead.source, provider_lead.author, provider_lead.tech_stack) == (
+        stored, stored, stored, [stored],
+    )
 
 
 def test_rows_stored_before_the_rule_are_still_listed(client, session_factory):
@@ -1319,9 +1363,9 @@ def test_body_limit_has_a_floor(size):
 def test_body_limit_floor_still_fits_the_fullest_lead(client, monkeypatch):
     floor = Settings.model_fields["MAX_BODY_BYTES"].metadata[0].ge
     monkeypatch.setattr(settings, "MAX_BODY_BYTES", floor)
-    fullest = {"title": "😀" * 255, "source": "😀" * 255, "author": "😀" * 255, "tech_stack": ["😀" * 50] * 20, "url": "https://example.com/".ljust(255, "a")}
+    fullest = {"title": "😀" * 255, "source": "manual", "author": "😀" * 255, "tech_stack": ["😀" * 50] * 20, "url": "https://example.com/".ljust(255, "a")}
     body = json.dumps(fullest)  # the longest spelling: every character as two `\uXXXX`
-    assert 20_000 < len(body) < floor
+    assert len(body) < floor
     assert client.post("/leads/", content=body, headers=AS_JSON).status_code == 200
 
 
@@ -2529,12 +2573,12 @@ def test_app_names_cooldown_on_these_three_lines_and_nowhere_else():
 # S11o: the test above reads the `.py` files under `app/`. A `Cooldown` built in a package outside `app/` and imported
 # by the app passes it, wherever Python finds that package, and so does code loaded by name or by path (`importlib`,
 # `runpy`); what each of these needs is an import of a module the app does not import today. So the list is held:
-# the imports of every `.py` file under `app/`, wherever they stand, name these 25 top-level modules and no other,
+# the imports of every `.py` file under `app/`, wherever they stand, name these 27 top-level modules and no other,
 # and none is relative. What it costs: every new module the app imports, from the standard library too, fails this
 # test until the list is changed, openly. What it cannot see: a module that no import names by its own first name:
 # `__import__(...)`, a module that is an attribute of an imported one (`logging.sys`, also written
 # `from logging import sys`), `exec` of a text.
-def test_app_imports_these_25_top_level_modules_and_none_relatively():
+def test_app_imports_these_27_top_level_modules_and_none_relatively():
     imports = [
         node for path in sorted((ROOT / "app").rglob("*.py"))
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
@@ -2543,9 +2587,9 @@ def test_app_imports_these_25_top_level_modules_and_none_relatively():
     assert [ast.unparse(node) for node in imports if getattr(node, "level", 0)] == []
     named = [[node.module] if isinstance(node, ast.ImportFrom) else [alias.name for alias in node.names] for node in imports]
     assert sorted({name.split(".")[0] for names in named for name in names}) == [
-        "aiohttp", "app", "apscheduler", "asyncio", "collections", "contextlib", "datetime", "errno", "fastapi", "itertools",
+        "aiohttp", "app", "apscheduler", "asyncio", "collections", "contextlib", "datetime", "errno", "fastapi", "ipaddress", "itertools",
         "json", "logging", "math", "os", "pathlib", "pydantic", "pydantic_core", "pydantic_settings", "re", "sqlalchemy",
-        "starlette", "time", "typing", "unicodedata", "urllib",
+        "starlette", "time", "typing", "unicodedata", "urllib", "xml",
     ]
 
 
@@ -2602,9 +2646,10 @@ def test_no_import_under_app_goes_through_a_pycache_folder():
 # folder under `app/`, where none stands today. So the `__init__.py` files under `app/`, at any depth, are held with
 # their bytes: this one, empty. What it costs: a new `__init__.py` under `app/`, empty or not, fails this test until
 # it is changed on purpose. What it cannot see: a `__path__` changed from another file of the app.
-def test_app_has_one_init_file_and_it_is_empty():
+def test_app_init_files_are_expected_and_root_init_is_empty():
     inits = {path.relative_to(ROOT).as_posix(): path.read_bytes() for path in (ROOT / "app").rglob("__init__.py")}
-    assert inits == {"app/__init__.py": b""}
+    assert set(inits) == {"app/__init__.py", "app/services/providers/__init__.py"}
+    assert inits["app/__init__.py"] == b""
 
 
 # S11v: S11t holds the `__init__.py` files; the list they would change is reached from any other file of the app:

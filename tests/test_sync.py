@@ -53,6 +53,8 @@ def test_created_at_is_fresh_utc_and_matches_create_and_list(client, monkeypatch
     moments = iter((
         datetime(2026, 1, 1, tzinfo=timezone.utc),
         datetime(2026, 1, 1, 0, 0, 1, tzinfo=timezone.utc),
+        datetime(2026, 1, 1, 0, 0, 2, tzinfo=timezone.utc),
+        datetime(2026, 1, 1, 0, 0, 3, tzinfo=timezone.utc),
     ))
 
     class Clock(datetime):
@@ -100,6 +102,49 @@ def test_manual_lead_uses_the_shared_scorer(client):
     assert response.status_code == 200
     assert response.json()["comfort_score"] == 5
     assert client.get("/leads/").json()[0]["comfort_score"] == 5
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://localhost/gig/1",
+        "https://service.local/gig/1",
+        "https://admin.internal/gig/1",
+        "https://127.0.0.1/gig/1",
+        "https://192.168.1.10/gig/1",
+        "https://[::1]/gig/1",
+    ],
+)
+def test_manual_lead_rejects_local_or_private_urls(client, url):
+    response = client.post(
+        "/leads/",
+        json={"title": "Private destination", "url": url, "source": "manual"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["type"] == "url_not_public"
+    assert client.get("/leads/").json() == []
+
+
+@pytest.mark.parametrize("source", ["GitHub", "github", "GitHub "])
+def test_manual_lead_cannot_claim_a_provider_source(client, source):
+    response = client.post(
+        "/leads/",
+        json={"title": "Misattributed lead", "url": "https://example.com/gig/1", "source": source},
+    )
+
+    assert response.status_code == 422
+    assert client.get("/leads/").json() == []
+
+
+def test_manual_lead_may_link_to_a_public_ip_address(client):
+    response = client.post(
+        "/leads/",
+        json={"title": "Public destination", "url": "https://8.8.8.8/gig/1", "source": "manual"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["url"] == "https://8.8.8.8/gig/1"
 
 
 def test_score_averages_skills_rounds_half_up_and_stays_within_zero_to_five():

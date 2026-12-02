@@ -56,6 +56,8 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 **Checkpoint:** The five-item batch after `91e7765` (B16, Q13, Q121, Q14, and Q10) was tested and pushed as `961f1ae`.
 
+**Q122:** Sidebar links now move the active highlight when clicked. Below `md`, the sidebar becomes a horizontal top bar with an underline marker; desktop retains its vertical rail. Updated the dashboard structural checks and added a Node runtime test confirming exactly one link remains active after clicks. `tests/test_dashboard.py` passes (97 passed). Browser checks at 390x844 and 1280x800 confirm the mobile/desktop orientations, active highlight, main-panel scrolling, and no document-level horizontal overflow. This is the first completed checklist item after `961f1ae`; four more remain before the next five-item push.
+
 ---
 
 ## 2026-12-02, session 30: codebase audit, Windows test-harness blocker, new bug/security findings, and Agency Lead Gen Engine roadmap

@@ -4,7 +4,9 @@ from itertools import pairwise
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 from datetime import datetime
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
+
+from app.core.url_security import is_public_https_url
 
 # Sizes of the `leads.url` column and of the `title`, `source` and `author` columns.
 URL_MAX_LENGTH = 255
@@ -77,6 +79,13 @@ class LeadCreate(BaseModel):
 
     @field_validator("url")
     @classmethod
+    def url_is_public(cls, url: HttpUrl) -> HttpUrl:
+        if not is_public_https_url(str(url)):
+            raise PydanticCustomError("url_not_public", "URL should point to a public HTTPS host")
+        return url
+
+    @field_validator("url")
+    @classmethod
     def url_fits_the_column(cls, url: HttpUrl) -> HttpUrl:
         # Measured after percent-encoding, because that is the text that gets stored.
         if len(str(url)) > URL_MAX_LENGTH:
@@ -86,6 +95,26 @@ class LeadCreate(BaseModel):
                 {"max_length": URL_MAX_LENGTH},
             )
         return url
+
+
+class ManualLeadCreate(LeadCreate):
+    source: Text
+
+    @field_validator("source")
+    @classmethod
+    def source_is_manual(cls, source: str) -> str:
+        if source != "manual":
+            raise PydanticCustomError("source_not_manual", "Source should be manual")
+        return source
+
+
+LEAD_STATUSES = Literal[
+    "new", "qualified", "contacted", "replied", "booked", "proposal", "won", "lost", "archived"
+]
+OUTREACH_STATUSES = Literal["draft", "sent", "replied", "positive_reply", "bounced"]
+OUTREACH_CHANNELS = Literal["email", "linkedin", "x_dm"]
+NOTES_MAX_LENGTH = 2000
+
 
 class LeadResponse(BaseModel):
     """A stored lead. Not derived from `LeadCreate`: reading a row must never fail on an input rule."""
@@ -99,4 +128,91 @@ class LeadResponse(BaseModel):
     author: Optional[str] = None
     tech_stack: list[str] = []
     comfort_score: int
+    category: str = "ai_dev"
+    confidence_tier: str = "medium_fit"
+    score_rationale: list[str] = []
+    status: str = "new"
+    assigned_to_id: Optional[int] = None
+    estimated_value: Optional[int] = None
+    notes: Optional[str] = None
+    contact_email: Optional[str] = None
+    email_source: Optional[str] = None
+    mx_verified: bool = False
+    mx_checked_at: Optional[datetime] = None
     created_at: datetime
+    updated_at: Optional[datetime] = None
+
+
+class LeadUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    status: Optional[LEAD_STATUSES] = None
+    assigned_to_id: Optional[int] = Field(default=None, ge=1)
+    estimated_value: Optional[int] = Field(default=None, ge=0, le=10_000_000)
+    notes: Optional[Annotated[str, StringConstraints(max_length=NOTES_MAX_LENGTH), PLAIN]] = None
+
+
+class TeamMemberResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    role: str
+    specialty: str
+    initials: str
+    avatar_color: str
+    is_active: bool = True
+    assigned_count: int = 0
+    contacted_count: int = 0
+    proposal_count: int = 0
+    won_count: int = 0
+    pipeline_value: int = 0
+
+
+class OutreachCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    member_id: Optional[int] = Field(default=None, ge=1)
+    step_number: int = Field(default=1, ge=1, le=4)
+    channel: OUTREACH_CHANNELS = "email"
+    subject: Optional[Text] = None
+    body: Optional[Annotated[str, StringConstraints(min_length=1, max_length=NOTES_MAX_LENGTH), PLAIN]] = None
+
+
+class OutreachUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    status: Optional[OUTREACH_STATUSES] = None
+    subject: Optional[Text] = None
+    body: Optional[Annotated[str, StringConstraints(min_length=1, max_length=NOTES_MAX_LENGTH), PLAIN]] = None
+
+
+class OutreachResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    lead_id: int
+    member_id: Optional[int] = None
+    step_number: int
+    channel: str
+    subject: str
+    body: str
+    status: str
+    sent_at: Optional[datetime] = None
+    replied_at: Optional[datetime] = None
+    created_at: datetime
+
+
+class ScanRunResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    source: str
+    keyword: str
+    status: str
+    fetched_count: int
+    saved_count: int
+    skipped_count: int
+    error_type: Optional[str] = None
+    started_at: datetime
+    finished_at: Optional[datetime] = None

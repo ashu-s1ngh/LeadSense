@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
 from app.db.session import get_db
 from app.db.models import Lead
-from app.schemas.lead import LeadCreate, LeadResponse
+from app.schemas.lead import LeadResponse, ManualLeadCreate
 from app.services.github import KEYWORD_PATTERN, GitHubProvider, RateLimitError, TokenRefusedError
 from app.services.leads import build_lead, save_new_leads
 from app.services.limits import Cooldown, RateLimiter
@@ -38,7 +38,7 @@ MIN_OFFSET = 0
 MAX_OFFSET = 1_000_000
 
 @router.post("/", response_model=LeadResponse)
-async def create_lead(lead_in: LeadCreate, request: Request, db: AsyncSession = Depends(get_db)):
+async def create_lead(lead_in: ManualLeadCreate, request: Request, db: AsyncSession = Depends(get_db)):
     client_key = request.client.host if request.client else "unknown"
     retry_after = manual_lead_rate_limiter.claim(client_key)
     if retry_after:

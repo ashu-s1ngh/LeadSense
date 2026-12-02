@@ -596,15 +596,15 @@ def test_statistics_and_filters_reflow_for_narrow_viewports():
 SMALL = "@media (max-width: 767.98px)"  # ends right below Tailwind's `md` (Q44b)
 MD = 768  # px, where Tailwind's `md` starts by default (`min-width: 768px`); the page's config names no screens, which the block test holds
 FRAME = {  # the page's own class of an element -> its tag and its whole class list
-    "sidebar": ("aside", "sidebar flex w-[62px] md:w-[94px] shrink-0 flex-col items-center bg-ink py-7 text-white"),
+    "sidebar": ("aside", "sidebar flex w-full md:w-[94px] shrink-0 flex-row md:flex-col items-center justify-between md:justify-start bg-ink px-5 md:px-0 py-3 md:py-7 text-white"),
     "sidebar-logo": ("div", "sidebar-logo flex h-[38px] w-[38px] md:h-12 md:w-12 items-center justify-center rounded-2xl bg-butter text-ink shadow-lg shadow-black/10"),
-    "main-panel": ("main", "main-panel custom-scrollbar flex min-w-0 flex-1 flex-col overflow-y-auto rounded-l-[28px] md:rounded-l-[38px] bg-white"),
+    "main-panel": ("main", "main-panel custom-scrollbar flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto rounded-t-[22px] md:rounded-l-[38px] md:rounded-tr-none bg-white"),
     "table-wrap": ("div", "table-wrap overflow-x-auto"),
 }
 HOOKS = set(FRAME) | {"custom-scrollbar", "nav-item", "active", "leads-table"}  # the page's own classes on the elements looked at
 UTILITY = {  # a Tailwind class of those elements, without its breakpoint -> the property it sets
-    "flex": "display", "w-.+": "width", "h-.+": "height", "min-w-.+": "min-width", "shrink-0": "flex-shrink", "flex-col": "flex-direction", "flex-1": "flex",
-    "items-.+": "align-items", "justify-.+": "justify-content", "bg-.+": "background", "py-.+": "padding", "mb-.+": "margin", "text-(white|ink)": "color",
+    "flex": "display", "w-.+": "width", "h-.+": "height", "min-w-.+": "min-width", "min-h-.+": "min-height", "shrink-0": "flex-shrink", "flex-(col|row)": "flex-direction", "flex-1": "flex",
+    "items-.+": "align-items", "justify-.+": "justify-content", "bg-.+": "background", "p[xy]-.+": "padding", "mb-.+": "margin", "text-(white|ink)": "color",
     "text-left": "text-align", "rounded-.+": "border-radius", "shadow-.+": "box-shadow", "overflow-[xy]-.+": "overflow", "relative": "position",
 }
 
@@ -638,14 +638,19 @@ def test_sidebar_logo_and_main_panel_say_each_size_once_as_a_class_with_its_md_c
         assert PAGE.count(f'<{tag} class="{classes}"') == 1 == len(re.findall(rf'class="(?:[^"]* )?{hook}[ "]', PAGE)), hook
     # Nothing else on them depends on the width, and each `md:` class stands right after its small-screen partner for the same property.
     assert {hook: [token for token in classes.split() if ":" in token] for hook, (_, classes) in FRAME.items()} == {
-        "sidebar": ["md:w-[94px]"], "sidebar-logo": ["md:h-12", "md:w-12"], "main-panel": ["md:rounded-l-[38px]"], "table-wrap": []}
-    for hook, pair in (("sidebar", "w-[62px] md:w-[94px]"), ("sidebar-logo", "h-[38px] w-[38px] md:h-12 md:w-12"), ("main-panel", "rounded-l-[28px] md:rounded-l-[38px]")):
+        "sidebar": ["md:w-[94px]", "md:flex-col", "md:justify-start", "md:px-0", "md:py-7"],
+        "sidebar-logo": ["md:h-12", "md:w-12"],
+        "main-panel": ["md:rounded-l-[38px]", "md:rounded-tr-none"],
+        "table-wrap": []}
+    for hook, pair in (("sidebar", "w-full md:w-[94px]"), ("sidebar-logo", "h-[38px] w-[38px] md:h-12 md:w-12"),
+                       ("main-panel", "rounded-t-[22px] md:rounded-l-[38px] md:rounded-tr-none")):
         assert f" {pair} " in FRAME[hook][1]
 
 
 def test_small_screen_block_holds_only_the_two_rules_no_class_competes_with():
     assert [(selector, " ".join(body.split())) for media, selector, body in RULES if media == SMALL] == [
-        (".nav-item.active::before", "left: -18px;"), (".leads-table", "min-width: 700px;")]
+        (".nav-item.active::before", "left: 50%; top: auto; bottom: -8px; width: 20px; height: 3px; border-radius: 999px; transform: translateX(-50%);"),
+        (".leads-table", "min-width: 700px;")]
     # The one block that looks at the width, and Tailwind's `md` is where it is by default (768px): the page's config names no screens.
     config = PAGE[PAGE.index("tailwind.config = {"):PAGE.index("</script>", PAGE.index("tailwind.config = {"))]
     assert [media for media, _, _ in RULES if "width" in media] == [SMALL] * 2 and "screens" not in config
@@ -669,17 +674,51 @@ def test_small_screen_block_ends_below_md_with_no_whole_pixel_between_them():
     assert MD - 1 < float(limit) < MD
 
 
-def test_small_marker_is_the_wide_one_moved_by_half_of_what_the_sidebar_loses():
-    left = {media: float(value.removesuffix("px")) for media, selector, name, value in declarations("left") if selector == ".nav-item.active::before"}
-    assert set(left) == {"", SMALL}
-    sidebar, nav = re.search(r'<aside class="(sidebar [^"]*)">', PAGE).group(1).split(), re.search(r'<nav class="([^"]*)"', PAGE).group(1).split()
-    (small,), (wide,) = ([int(size) for size in re.findall(rf"(?:^| ){prefix}w-\[(\d+)px\]", " ".join(sidebar))] for prefix in ("", "md:"))
-    # The premise: the link is centred in the sidebar at both widths (a centred column in a centred column, no padding or margin to a side), and the marker is placed from the link.
-    for tokens in (sidebar, nav):
-        assert {"flex", "flex-col", "items-center"} <= set(tokens) and not [token for token in tokens if re.match(r"-?[pm][xlrse]?-", token.split(":")[-1])]
-    assert '<a href="#overview" class="nav-item active relative"' in PAGE
-    # So the marker keeps its distance from the sidebar's edge when it moves by half of the width the sidebar loses.
-    assert left[SMALL] == left[""] + (wide - small) / 2
+def test_sidebar_becomes_top_navigation_on_mobile_and_keeps_a_desktop_rail():
+    app_shell = re.search(r'<div class="(app-shell [^"]*)">', PAGE).group(1).split()
+    sidebar = re.search(r'<aside class="(sidebar [^"]*)">', PAGE).group(1).split()
+    nav = re.search(r'<nav class="([^"]*)" aria-label="Primary navigation">', PAGE).group(1).split()
+    assert {"flex-col", "md:flex-row"} <= set(app_shell)
+    assert {"w-full", "flex-row", "justify-between", "md:w-[94px]", "md:flex-col", "items-center"} <= set(sidebar)
+    assert {"flex-row", "justify-end", "gap-5", "md:flex-col", "md:gap-8"} <= set(nav)
+    assert 'id="overview-nav" href="#overview" class="nav-item active relative"' in PAGE
+    assert re.search(r"\.nav-item\.active::before \{[^}]*left: 50%;[^}]*bottom: -8px;[^}]*transform: translateX\(-50%\);", SHEET)
+
+
+def test_clicking_a_sidebar_link_moves_the_active_highlight():
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is required for the navigation runtime check")
+    harness = r"""
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync(0, 'utf8');
+const start = source.indexOf('const NAV_LINK_IDS =');
+const end = source.indexOf('function escapeHtml', start);
+assert(start >= 0 && end > start);
+const ids = ['overview-nav', 'opportunities-nav', 'analytics-nav', 'stack-nav'];
+const links = Object.fromEntries(ids.map((id) => {
+    const classes = new Set(id === 'overview-nav' ? ['active'] : []);
+    const handlers = {};
+    return [id, {
+        classes,
+        handlers,
+        classList: { toggle: (name, active) => active ? classes.add(name) : classes.delete(name) },
+        addEventListener: (type, handler) => { handlers[type] = handler; }
+    }];
+}));
+vm.runInNewContext(source.slice(start, end), { $: (id) => links[id] });
+links['analytics-nav'].handlers.click();
+assert.equal(links['analytics-nav'].classes.has('active'), true);
+assert.equal(ids.filter((id) => links[id].classes.has('active')).length, 1);
+links['stack-nav'].handlers.click();
+assert.equal(links['analytics-nav'].classes.has('active'), false);
+assert.equal(links['stack-nav'].classes.has('active'), true);
+assert.equal(ids.filter((id) => links[id].classes.has('active')).length, 1);
+"""
+    result = subprocess.run([node, "-e", harness], input=SCRIPT.encode("utf-8"), capture_output=True, check=False)
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
 
 
 # Q44a, Q44c: the classes the page's own stylesheet gives a rule to
