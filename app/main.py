@@ -51,9 +51,10 @@ def build_scheduler() -> AsyncIOScheduler:
             auto_sync_github_gigs,
             'interval',
             minutes=settings.SYNC_INTERVAL_MINUTES,
+            misfire_grace_time=settings.SYNC_INTERVAL_MINUTES * 60,
             id='github_sync',
             max_instances=1,  # a slow run must never overlap the next one
-            coalesce=True,  # missed runs collapse into one instead of firing in a burst
+            coalesce=True,  # multiple missed runs within the grace period collapse into one
         )
     return scheduler
 

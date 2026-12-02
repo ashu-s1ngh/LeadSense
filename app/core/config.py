@@ -34,8 +34,8 @@ class Settings(BaseSettings):
     # Echo prints every SQL statement with its values, and only then do database errors show them too; keep it off.
     DB_ECHO: bool = False
     SCHEDULER_ENABLED: bool = True
-    # The floor protects the GitHub search quota from a mistyped value.
-    SYNC_INTERVAL_MINUTES: int = Field(default=60, ge=5)
+    # The floor protects the GitHub search quota; the ceiling keeps scheduler date arithmetic in range.
+    SYNC_INTERVAL_MINUTES: int = Field(default=60, ge=5, le=10_080)
     # Optional, empty means none: with one, GitHub's search allows 30 requests a minute and not 10.
     # pydantic repeats a refused value in its error the way the failing check received it. `hide_token` is the
     # outer of the two and runs first, so `plain_token` receives it hidden; in the other order the error shows it.

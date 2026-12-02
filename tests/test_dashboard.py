@@ -1326,6 +1326,8 @@ def test_no_comment_cut_from_a_line_of_the_scripts_begins_inside_a_text():
     # In ``const t = `${ "`" + /"[ //]/.source }`; const { head } = document;`` it takes out `` `${ "` `` and `" + /"`, so neither a quote sign nor a `/` is left before the cut, which
     # begins in a pattern. The cost: a backtick text on a line with a comment stops the test; the comment then goes on a line of its own.
     assert [before for before in befores if "`" in before] == []
+    # Q92b: a backtick in a script comment can make the quote-removal step treat later comment text as code.
+    assert [cut.group(0) for code in INLINE for cut in COMMENT.finditer(code) if "`" in cut.group(0)] == []
     # Q85: nor does a backtick text run over a line's end: after ``const t = `abc`` the line `` // x`; const { head } = document;`` is cut from its first sign, so nothing stands
     # before the cut. On every line of `CODE`, the complete texts taken out, no backtick is left; a line that puts a value in with `${` holds too. The cost: every backtick text is
     # written on one line, and no pattern holds a backtick. A `'` or `"` text that goes on behind a backslash at the line's end is Q89's, the next line.

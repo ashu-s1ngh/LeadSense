@@ -634,6 +634,7 @@ def test_sync_job_runs_hourly_without_overlap(defaults, monkeypatch):
     monkeypatch.setattr("app.main.settings", defaults)
     (job,) = build_scheduler().get_jobs()
     assert job.trigger.interval == timedelta(minutes=60)
+    assert job.misfire_grace_time == defaults.SYNC_INTERVAL_MINUTES * 60
     assert (job.max_instances, job.coalesce) == (1, True)
 
 
@@ -641,6 +642,12 @@ def test_sync_job_runs_hourly_without_overlap(defaults, monkeypatch):
 def test_sync_interval_has_a_floor(minutes):
     with pytest.raises(ValidationError):
         Settings(_env_file=None, SYNC_INTERVAL_MINUTES=minutes)
+
+
+def test_sync_interval_has_a_ceiling():
+    assert Settings(_env_file=None, SYNC_INTERVAL_MINUTES=10_080).SYNC_INTERVAL_MINUTES == 10_080
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, SYNC_INTERVAL_MINUTES=10_081)
 
 
 def test_scheduler_can_be_switched_off(monkeypatch):
@@ -757,6 +764,14 @@ def test_stored_rows_are_listed_without_input_checks(client, session_factory):
 def test_lead_response_reads_a_row_without_fastapi():
     row = Lead(id=1, title="t", url="not a url", source="s", tech_stack=[], comfort_score=0, created_at=datetime(2026, 1, 1))
     assert LeadResponse.model_validate(row).url == "not a url"
+
+
+def test_tech_stack_column_default_returns_independent_lists():
+    default = Lead.__table__.c.tech_stack.default
+    assert default.is_callable
+    first, second = default.arg(None), default.arg(None)
+    first.append("python")
+    assert second == []
 
 
 def test_job_skips_items_with_overlong_urls(client, fake_github, issue, caplog):
@@ -2614,6 +2629,19 @@ def test_no_file_under_app_holds_the_text_of_a_package_path():
 def test_every_py_file_under_app_is_written_in_ascii():
     files = [path for path in (ROOT / "app").rglob("*.py") if not path.read_bytes().isascii()]
     assert sorted(path.relative_to(ROOT).as_posix() for path in files) == []
+
+
+# S11p: Python lets a first- or second-line comment select a different source encoding; the rest of the text checks
+# assume ASCII bytes have their usual meaning, so app modules must use the default UTF-8 encoding without a BOM.
+def test_app_python_files_have_no_encoding_declaration_or_bom():
+    coding_line = re.compile(rb"^[ \t\f]*#.*?coding[:=]\s*([-\w.]+)")
+    byte_order_marks = (b"\xef\xbb\xbf", b"\x00\x00\xfe\xff", b"\xff\xfe\x00\x00", b"\xfe\xff", b"\xff\xfe")
+    for path in sorted((ROOT / "app").rglob("*.py")):
+        source = path.read_bytes()
+        shown = path.relative_to(ROOT).as_posix()
+        assert not source.startswith(byte_order_marks), shown
+        lines = re.split(rb"\r\n|\r|\n", source, maxsplit=2)[:2]
+        assert not any(coding_line.search(line) for line in lines), shown
 
 
 # S17a: the pages at `/docs` and `/redoc` run scripts from a CDN on the API's own origin, and `/openapi.json` describes

@@ -18,10 +18,10 @@ Last updated: 2026-12-03, session 31 (Windows audit & Agency Lead Gen Engine roa
    - Also run with warnings as errors before finishing: `-X dev -W error -m pytest -q --tb=no`.
 3. **Exact priority order to pick up next:**
    - **First (`1.7`, in progress):** Windows test portability. The network guard uses `sendmsg` only where it exists; `DashboardStaticFiles` maps Windows `EINVAL` for invalid paths to not-found; symlink tests skip only when Windows reports `WinError 1314`. After the owner authorized removing the empty `_avast_` directory, the standard Windows suite passed once (835 passed, 2 skipped); the directory reappeared during the following development-mode run. POSIX validation is still required.
-   - **Backend bugs & security:** `B12` → `B14` → `B8`.
-   - **Frontend:** `Q92b` → `B16` → `Q13`.
+   - **Backend bugs & security:** the four previously prioritized items (`B12`, `B14`, `B8`, `S11p`) are complete.
+   - **Frontend:** `B16` → `Q13`.
    - **Agency Lead Gen Engine (Phase 5):** Once owner decisions `D9`–`D12` are set, build `A1` → `A2` → `A3a`–`A3d` → `A4` → `A5` → `A6` → `A7`.
-   - **Current progress (session 31):** 247 done, 85 open (30 security, 1 harness, 5 bugs, 33 quality, 16 features). S46 and B11 are complete; 1.7 remains open for POSIX validation and the Windows root-folder check.
+   - **Current progress (session 31):** 252 done, 80 open (29 security, 1 harness, 2 bugs, 32 quality, 16 features). S46, B11, B12, B14, B8, S11p and Q92b are complete; the Windows suite passes 860 tests in both modes with only the known root-folder check deselected. The current five-item push is due; 1.7 remains open for POSIX validation and the Windows root-folder check.
 4. **Watch-outs that trip agents up on the first try:**
    - `tests/test_security.py` strictly inspects imports under `app/` (`test_automation_imports_only_its_five`, `S11o`–`S11y`). It now pins 25 top-level modules; 1.7 added `errno` and `os` explicitly for Windows invalid-path handling. Keep imports clean and explicit.
    - `tests/test_dashboard.py` enforces strict structural/XSS/comment-backtick/script checks on `frontend/index.html`. Run `pytest tests/test_dashboard.py` after any HTML/JS edit.

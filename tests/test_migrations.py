@@ -45,3 +45,8 @@ def test_alembic_anchors_relative_database_url_from_a_subdirectory(tmp_path):
         [*alembic, "upgrade", "head", "--sql"], cwd=working, env=env, capture_output=True, text=True, timeout=30,
     )
     assert offline.returncode == 0, (offline.stdout, offline.stderr)
+
+    downgrade = subprocess.run(
+        [*alembic, "downgrade", "base"], cwd=working, env=env, capture_output=True, text=True, timeout=30,
+    )
+    assert downgrade.returncode == 0, (downgrade.stdout, downgrade.stderr)
