@@ -7,7 +7,7 @@ LeadSense is a local FastAPI application for finding GitHub issues that may fit 
 - **Scheduled GitHub sync:** APScheduler checks for open GitHub issues on a configurable interval. It is enabled by default and can be disabled with `SCHEDULER_ENABLED`.
 - **Lead scoring:** Each lead receives an integer score from 0 to 5 using the fixed technology-skill map in `app/services/scorer.py`; unknown technologies score zero.
 - **Duplicate handling:** Sync skips URLs already stored and removes repeated URLs from a fetched batch. The database enforces URL uniqueness, and a duplicate manual creation returns HTTP 409.
-- **Browser dashboard:** The light Tailwind CSS interface loads leads through the API and provides search, score filtering, sorting, client-side pagination, and summary cards. It does not connect directly to SQLite or update in real time.
+- **Browser dashboard:** The responsive Tailwind CSS interface uses checked-in local assets and system fonts, loads leads through the API, and provides search, score filtering, sorting, client-side pagination, and summary cards. It does not connect directly to SQLite or update in real time.
 - **Database health and migrations:** `/health` checks the database, and Alembic manages schema migrations.
 
 ## 🛠️ Tech Stack
@@ -22,7 +22,7 @@ LeadSense is a local FastAPI application for finding GitHub issues that may fit 
 
 **Frontend**
 
-- **UI/UX:** HTML5, Tailwind CSS
+- **UI/UX:** HTML5, locally built Tailwind CSS, system fonts
 - **Logic:** Vanilla JavaScript (ES6+), Fetch API; dashboard stats and pagination operate on API responses in the browser
 - **Interface:** Responsive lead-pipeline dashboard
 
@@ -30,7 +30,7 @@ LeadSense is a local FastAPI application for finding GitHub issues that may fit 
 
 ### 1. Backend Setup
 
-Clone the repository and install the required dependencies:
+Clone the repository and install the hash-pinned runtime dependencies:
 
 ```bash
 git clone https://github.com/ashu-s1ngh/LeadSense_v3.git
@@ -40,8 +40,10 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 # macOS/Linux:
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install --require-hashes -r requirements.lock
 ```
+
+`requirements.txt` lists direct runtime dependencies; `requirements.lock` includes the pinned transitive packages and hashes. Regenerate the lock after changing runtime dependencies with `pip-compile --generate-hashes --output-file=requirements.lock requirements.txt`.
 
 ### Running the tests
 
@@ -100,6 +102,13 @@ started from.
 
 The API serves the dashboard at `http://127.0.0.1:8000/dashboard/` with the default settings; no second server is required.
 
+The checked-in dashboard assets work without a CSS build step. To change Tailwind classes or rebuild its local stylesheet, install the pinned Node development dependency and run:
+
+```bash
+npm ci
+npm run build:css
+```
+
 For frontend development, serve the `frontend` directory on port 5500, either with VS Code Live Server or with:
 
    ```bash
@@ -135,11 +144,18 @@ LeadSense_v3/
 │       ├── limits.py       # Sync cooldown and request rate limiting
 │       └── scorer.py       # Fixed-map lead scoring
 ├── frontend/
-│   └── index.html          # Responsive Tailwind dashboard
+│   ├── index.html          # Dashboard markup
+│   ├── app.js              # Dashboard behavior
+│   ├── styles.css          # Page-specific styles
+│   └── tailwind.css        # Built local utility stylesheet
 ├── tests/                  # Offline pytest suite
 ├── alembic.ini             # Alembic configuration
+├── package.json            # Optional Tailwind CSS build
+├── package-lock.json       # Pinned Node development dependency tree
+├── tailwind.config.js
 ├── requirements-dev.txt    # Test and development dependencies
-└── requirements.txt
+├── requirements.txt       # Direct runtime dependencies
+└── requirements.lock      # Hash-pinned runtime dependency set
 ```
 
 ## 📖 Development Philosophy

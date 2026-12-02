@@ -41,7 +41,7 @@ from starlette.testclient import WebSocketDenialResponse
 from app.core.body_limit import BodyLimitMiddleware, BodyTooLarge, BodyTooSlow, JSONDepthGuard
 from app.core.config import Settings, settings
 from app.core.host_check import LET_IN, HostCheckMiddleware, let_in
-from app.core.security_headers import SECURITY_HEADERS, SecurityHeadersMiddleware
+from app.core.security_headers import DASHBOARD_SECURITY_HEADERS, SECURITY_HEADERS, SecurityHeadersMiddleware
 from app.api.leads import MANUAL_LEAD_RATE_LIMITED, SYNC_RATE_LIMITED, SYNC_TOO_SOON, sync_cooldown
 from app.core.uncaught_errors import UncaughtErrorMiddleware
 from app.db.models import Lead
@@ -90,7 +90,14 @@ def test_preflight_allows_only_listed_origins_and_methods(client):
     assert "access-control-allow-origin" not in bad.headers
 
 
-@pytest.mark.parametrize("value", ["*", "null", "https://*.example.com", "http://a.example/path", "ftp://a.example", "http://u@a.example"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "*", "null", "https://*.example.com", "http://a.example/path", "ftp://a.example", "http://u@a.example",
+        "http://a.example:99999", "http://a.example:abc", "http://a.example:", "http://.", "http://a.example?",
+        "http://a.example\\.evil.example",
+    ],
+)
 def test_cors_setting_refuses_loose_origins(value):
     with pytest.raises(ValidationError):
         Settings(_env_file=None, CORS_ORIGINS=value)
@@ -100,6 +107,13 @@ def test_cors_setting_reads_a_comma_list():
     assert Settings(_env_file=None, CORS_ORIGINS="http://A.example:5500/, https://b.example").CORS_ORIGINS == [
         "http://a.example:5500", "https://b.example",
     ]
+
+
+def test_cors_setting_normalizes_default_ports_and_ipv6():
+    assert Settings(
+        _env_file=None,
+        CORS_ORIGINS="HTTP://a.example:80,https://b.example:443,https://[0:0:0:0:0:0:0:1]:443",
+    ).CORS_ORIGINS == ["http://a.example", "https://b.example", "https://[::1]"]
 
 
 # S39: nothing outside this app is trusted by default. The dashboard shares the API's origin and the development
@@ -1770,6 +1784,10 @@ TABLE = {
     b"referrer-policy": b"no-referrer",
     b"cache-control": b"no-store",
 }
+DASHBOARD_TABLE = {
+    **TABLE,
+    b"content-security-policy": DASHBOARD_SECURITY_HEADERS["Content-Security-Policy"].encode(),
+}
 
 
 def carried(raw):
@@ -2229,7 +2247,7 @@ def test_dashboard_page_is_served_as_html_with_the_security_headers(path):
     assert (got.status, got.body, got.headers[b"content-type"]) == (200, page, b"text/html; charset=utf-8")
     head = call_app([], method="HEAD", path=path)
     assert (head.status, head.body, head.headers[b"content-length"]) == (200, b"", str(len(page)).encode())
-    assert carried(got.raw) == carried(head.raw) == sorted(TABLE.items())
+    assert carried(got.raw) == carried(head.raw) == sorted(DASHBOARD_TABLE.items())
 
 
 # The router sends `/dashboard` on to `/dashboard/`, at the name that was asked for: one the host check has let in.
@@ -2237,7 +2255,7 @@ def test_dashboard_page_is_served_as_html_with_the_security_headers(path):
 def test_dashboard_without_its_slash_is_sent_on_at_the_allowed_host_that_was_asked(host):
     answer = call_app([], {"Host": host}, method="GET", path="/dashboard")
     assert (answer.status, answer.headers[b"location"], answer.body) == (307, f"http://{host}/dashboard/".encode(), b"")
-    assert carried(answer.raw) == sorted(TABLE.items())
+    assert carried(answer.raw) == sorted(DASHBOARD_TABLE.items())
 
 
 # What is, pinned and not changed: Starlette's file answer offers an `ETag`, a `Last-Modified` and byte ranges. Beside
@@ -2245,7 +2263,7 @@ def test_dashboard_without_its_slash_is_sent_on_at_the_allowed_host_that_was_ask
 # client that asks all the same gets Starlette's answer, with the table and without one byte too many.
 def test_dashboard_answers_about_a_kept_copy_or_a_part_carry_the_table(client):
     first = client.get("/dashboard/")
-    assert (first.status_code, first.content, carried(first.headers.raw)) == (200, PAGE.read_bytes(), sorted(TABLE.items()))
+    assert (first.status_code, first.content, carried(first.headers.raw)) == (200, PAGE.read_bytes(), sorted(DASHBOARD_TABLE.items()))
     for asked, status, body in [
         ({"If-None-Match": first.headers["etag"]}, 304, b""),
         ({"If-None-Match": "*"}, 304, b""),
@@ -2255,7 +2273,7 @@ def test_dashboard_answers_about_a_kept_copy_or_a_part_carry_the_table(client):
         ({"Range": "bytes=999999999-"}, 416, b""),
     ]:
         again = client.get("/dashboard/", headers=asked)
-        assert (again.status_code, again.content, carried(again.headers.raw)) == (status, body, sorted(TABLE.items())), asked
+        assert (again.status_code, again.content, carried(again.headers.raw)) == (status, body, sorted(DASHBOARD_TABLE.items())), asked
 
 
 # Files of the repo that a request must never get, each there today, so that a 404 says something.
@@ -2280,7 +2298,8 @@ def test_files_the_outside_paths_reach_for_are_there():
 def test_no_spelling_of_a_path_gets_a_file_outside_the_folder(path):
     answer = call_app([], method="GET", path=f"/dashboard/{path}")  # as a server hands it over: decoded, dots and all
     assert (answer.status, answer.json, answer.error) == (404, NOT_FOUND, None)
-    assert carried(answer.raw) == sorted(TABLE.items())
+    expected_headers = DASHBOARD_TABLE if path in {"/dashboard", "/dashboard/", "/dashboard/index.html"} else TABLE
+    assert carried(answer.raw) == sorted(expected_headers.items())
 
 
 @pytest.mark.parametrize("path", [
@@ -2310,7 +2329,7 @@ def test_layers_stand_in_front_of_the_dashboard_and_it_answers_reads_only(method
     page = PAGE.read_bytes()
     answer = call_app(body, headers, method=method, path=path)
     assert (answer.status, answer.json, answer.asked, answer.connection) == (status, said, asked, connection)
-    assert carried(answer.raw) == sorted(TABLE.items()) and PAGE.read_bytes() == page
+    assert carried(answer.raw) == sorted(DASHBOARD_TABLE.items()) and PAGE.read_bytes() == page
 
 
 # The mount is a route, not a layer (the order of the layers is pinned above), and the last route: it stands in
@@ -2356,7 +2375,7 @@ def test_dashboard_files_need_their_folder_and_follow_no_link_out_of_it(tmp_path
 # backup copy, an `.env`. So a new file goes onto this list on purpose, or not into the folder at all. The folder is
 # read from the disk, not from Git, which is told to overlook just such files. The test guards at test time only: a
 # file dropped into a running deployment is not seen by it.
-PUBLISHED = ["index.html"]
+PUBLISHED = ["app.js", "index.html", "styles.css", "tailwind.css"]
 
 
 def entries(folder):
@@ -2661,9 +2680,10 @@ def test_every_file_under_app_is_a_py_file():
 # code of its own. So the folders at the root are held: these four and no other. A link to a folder counts, as
 # Python imports through it; a name that begins with a dot is left out, as no import can name it. What it costs: a
 # new folder at the root, also one a tool leaves there, fails this test until the list is changed on purpose. What
-# it cannot see: a file at the root, and a folder inside one of the four.
+# it cannot see: a file at the root, and a folder inside one of the four. The npm dependency tree is generated locally
+# for the optional stylesheet build and is not part of the application tree.
 def test_repo_root_holds_these_four_folders_and_no_other():
-    folders = [path.name for path in ROOT.iterdir() if path.is_dir() and not path.name.startswith(".")]
+    folders = [path.name for path in ROOT.iterdir() if path.is_dir() and not path.name.startswith(".") and path.name != "node_modules"]
     assert sorted(folders) == ["alembic", "app", "frontend", "tests"]
 
 

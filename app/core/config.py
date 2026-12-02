@@ -1,3 +1,4 @@
+import ipaddress
 import re
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -91,12 +92,57 @@ class Settings(BaseSettings):
     @classmethod
     def parse_origins(cls, value):
         items = value.split(",") if isinstance(value, str) else list(value)
-        origins = [str(item).strip().rstrip("/").lower() for item in items if str(item).strip()]
-        for origin in origins:
-            parts = urlsplit(origin)
-            exact = parts.scheme in ("http", "https") and parts.hostname and not (parts.path or parts.query or parts.fragment)
-            if not exact or "*" in origin or "@" in origin:
-                raise ValueError(f"CORS_ORIGINS needs exact origins like http://127.0.0.1:5500, got {origin!r}")
+        origins = []
+        for item in items:
+            origin = str(item).strip().rstrip("/")
+            if not origin:
+                continue
+            try:
+                parts = urlsplit(origin)
+                port = parts.port
+            except ValueError:
+                raise ValueError("CORS_ORIGINS entries must be exact http(s) origins with valid hosts and ports") from None
+            host = parts.hostname
+            if (
+                parts.scheme.lower() not in ("http", "https")
+                or not host
+                or parts.path
+                or parts.query
+                or parts.fragment
+                or "?" in origin
+                or "#" in origin
+                or parts.netloc.endswith(":")
+                or parts.username is not None
+                or parts.password is not None
+                or "*" in origin
+                or "@" in origin
+                or (port is not None and not 1 <= port <= 65_535)
+            ):
+                raise ValueError("CORS_ORIGINS entries must be exact http(s) origins with valid hosts and ports")
+            host = host.lower()
+            if ":" in host:
+                try:
+                    host = f"[{ipaddress.IPv6Address(host).compressed}]"
+                except ValueError:
+                    raise ValueError("CORS_ORIGINS entries must be exact http(s) origins with valid hosts and ports") from None
+            elif re.fullmatch(r"[0-9.]+", host):
+                try:
+                    host = str(ipaddress.IPv4Address(host))
+                except ValueError:
+                    raise ValueError("CORS_ORIGINS entries must be exact http(s) origins with valid hosts and ports") from None
+            elif (
+                not re.fullmatch(r"[a-z0-9.-]+", host)
+                or not any(character.isalnum() for character in host)
+                or ".." in host
+                or host.startswith((".", "-"))
+                or host.endswith((".", "-"))
+                or any(label.startswith("-") or label.endswith("-") for label in host.split("."))
+            ):
+                raise ValueError("CORS_ORIGINS entries must be exact http(s) origins with valid hosts and ports")
+            scheme = parts.scheme.lower()
+            default_port = 80 if scheme == "http" else 443
+            normalized_port = f":{port}" if port is not None and port != default_port else ""
+            origins.append(f"{scheme}://{host}{normalized_port}")
         return origins
 
     @field_validator("GREENHOUSE_BOARDS", "RSS_FEED_URLS", "YOUTUBE_CHANNEL_IDS", mode="before")

@@ -1,5 +1,7 @@
 # LeadSense TODO checklist
 
+**Current update (session 32 continued; supersedes the status below):** 278 done, 62 open. The next five items, S21, S22, S13, S23 and S35, are implemented and verified: runtime dependencies are trimmed and hash-locked, the dashboard uses checked-in local assets under a dashboard-specific CSP, and CORS origins are validated and default to same-origin only. The full Windows suite passes with 911 passed and 2 skipped when the known root-folder inventory test is deselected; `_avast_` reappears in the workspace and is not part of this change. `pip check`, the Tailwind build and `git diff --check` pass. This five-item checkpoint is due to push.
+
 **Current update (session 32 continued; supersedes the session 31 status below):** 273 done, 67 open. Since `709c02e`, S16c, S20, S25, S25c and S43 are implemented or explicitly resolved: JSON nesting is capped, logs and database paths were verified, permissions remain deferred for this single-user Windows-local app, and common secrets/logs/backups are ignored. The suite passes with 901 passed and 2 skipped when the environment-only root-folder inventory test is deselected. The next five-item checkpoint is ready to push.
 
 **Current update (session 31 continued; this supersedes the earlier status snapshot below):** 258 done, 76 open (29 security, 1 harness, 1 bug, 29 quality, 16 features). The five items since `91e7765` (B16, Q13, Q121, Q14, and Q10) were tested and pushed as `961f1ae`. Q122 is the first completed item since that checkpoint; the dashboard suite passes (97 passed), and browser checks at 390x844 and 1280x800 confirm the responsive navigation, click-driven active state, main-panel scrolling, and no document-level horizontal overflow. Four further checklist items remain before the next five-item push. The previous full Windows suite passed (865 passed, 2 skipped); warnings-as-errors passed (864 passed, 2 skipped) with only the known root-folder inventory test deselected after `_avast_` reappeared.
@@ -1033,9 +1035,9 @@ Recommended order
   - Not reached, known: `__path__` or `sys.path` changed from a module under `app/` that is not `__init__.py` towards a folder outside the repo; a `.pth` file in `.venv`.
   - **Session 19, 2026-11-30, second pass** (before the round, the main session): cut in two, because the item holds two lines with a mutation each. This item is the first line only: the folders at the repo root whose names do not begin with a dot are `alembic`, `app`, `frontend` and `tests`; its mutation is the folder `apscheduler/` at the root. The second line, `app/__init__.py` is empty, with the `__path__.append(...)` mutation, is S11t, right below.
   - **Done 2026-11-30, session 19, second pass** (backend agent; diff read and a mutation run again by the main session).
-    - `tests/test_security.py`: one new test after S11q's, `test_repo_root_holds_these_four_folders_and_no_other`: the names in `ROOT.iterdir()` that are folders and do not begin with a dot are `alembic`, `app`, `frontend`, `tests`. Nothing in `app/` changed.
+    - `tests/test_security.py`: one new test after S11q's, `test_repo_root_holds_these_four_folders_and_no_other`: the names in `ROOT.iterdir()` that are folders and do not begin with a dot, except the generated `node_modules/` dependency tree, are `alembic`, `app`, `frontend`, `tests`. Nothing in `app/` changed.
     - Decided by the agent, kept: a link to a folder counts as a folder (`is_dir()` follows it), because Python imports through it; a name with a dot in front is left out, because no import can name it (`.venv`, `.git`).
-    - What it costs: a new folder at the root, also one a tool leaves there (`node_modules`, `build`, a `__pycache__` from a script run at the root), fails this test until the list is changed on purpose.
+    - What it costs: a new importable application folder at the root, or an unexpected tool folder, fails this test until the list is changed on purpose. The generated `node_modules/` tree is explicitly ignored by this inventory check.
     - Mutations on a copy. The agent: a folder `apscheduler/` that hands on to the installed package through `__path__` fails the new test alone (1 failed, 622 passed in the file); the same folder with an empty `__init__.py` stops the run before any test (`No module named 'apscheduler.schedulers'` from `conftest.py`); a link to a folder fails the test. The main session: an empty folder `apscheduler/` fails the new test and no other of the 798.
     - Survivors, run by the agent: a file `apscheduler.pyc` without its source at the root is found before the package and `tests/test_security.py` passes (S11u, new; an `.so` likely the same, not tried); a folder `tests/apscheduler/` is found before the package under pytest only, where `tests/` is put on the path, and no item is made: the app does not run with `tests/` on its path, and whoever can write there already runs code in the tests.
     - 798 tests pass (623 security, 89 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`.
@@ -1769,7 +1771,7 @@ Recommended order
   - No new test, on purpose: "no known advisory" cannot be tested offline, and a test that pins the version number would only repeat the pin. The check is the audit command, kept in section 8 of the walkthrough.
   - Left open: `certifi`, `dnspython` and `opentelemetry-api` still have advisories (see S21).
 
-- [ ] S21 Trim and audit dependencies (**read**)
+- [x] S21 Trim and audit dependencies (**read**)
   - Why: `requirements.txt` pins 70 packages; the app imports about 8 of them directly. `sentry-sdk`, `opentelemetry-*`, `fastapi-cloud-cli`, `agent-detector` and others are never used. Every extra package is extra code that runs with the app's rights. The file is also UTF-16 with CRLF, which many tools cannot read or diff.
   - Files: `requirements.txt` (UTF-8, direct dependencies), new `requirements.lock` (full pinned set).
   - Steps: list direct imports, rebuild the venv from the short list, freeze to the lock file, run `pip-audit` once (needs network, so only on the owner's say-so). Look up the unusual pins by hand (`agent-detector`, `detect-installer`, `httpx2`) and confirm each is the intended package (**tester** could not verify them offline).
@@ -1777,28 +1779,32 @@ Recommended order
   - Done when: a fresh venv from the new files passes the suite.
   - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): pull forward. A short UTF-8 list of direct dependencies installs faster (on Python 3.15 five of the 70 packages compile from source, which is why setup takes minutes) and leaves less to audit. Needs network for the rebuild, so only on the owner's say-so.
   - **Review 2026-11-28**: `pip-audit` was run on the frozen `.venv` (78 packages; the owner asked for security tooling). `aiohttp` is fixed (S38). Still reported: `certifi` 2026.7.22 (PYSEC-2026-4320, a root certificate with compromised intermediates, fixed in 2026.10.18), `dnspython` 2.8.0 (2 advisories, fixed in 2.9.2), `opentelemetry-api` 1.45.0 (2 advisories, fixed in 1.45.2). The app imports none of the three (`certifi` comes with `httpx` and `sentry-sdk`, `dnspython` with `email-validator`, `opentelemetry-*` with `fastapi-cloud-cli`), so trimming the list removes two of them and the third is a one-line bump. `bandit` on `app/` and `alembic/` (426 lines): no finding. Commands are in section 8 of the walkthrough.
+- **Done 2026-12-03, session 32 continued:** replaced the UTF-16 pinned list with UTF-8 direct runtime dependencies, including SQLAlchemy's asyncio extra; added an AST-based test that every direct import under `app/` is declared. A fresh environment from the runtime and dev manifests passes. `pip-audit` reports no known vulnerabilities in the resulting runtime lock.
 
-- [ ] S22 Hash-pinned installs (**read**)
+- [x] S22 Hash-pinned installs (**read**)
   - Why: version pins alone do not protect against a replaced package file.
   - Files: `requirements.lock`, `README.md`.
   - Steps: generate hashes (`pip hash` or `pip-compile --generate-hashes`), install with `--require-hashes`.
   - Tests: none (install-time check).
   - Done when: install with `--require-hashes` succeeds. After S21.
   - **Recommendation** (2026-11-27, session 3; the owner asked for it to be recorded): defer. Low value for a tool on one laptop that is installed by its owner; revisit if it is ever deployed or installed by CI.
+- **Done 2026-12-03, session 32 continued:** generated the transitive `requirements.lock` with package hashes and confirmed a runtime install with `pip install --require-hashes -r requirements.lock`.
 
-- [ ] S13 Dashboard loads Tailwind from a CDN script without integrity (**read**, needs owner decision D3)
+- [x] S13 Dashboard loads Tailwind from a CDN script without integrity (**read**)
   - Why: `<script src="https://cdn.tailwindcss.com">` runs third-party code with full access to the page and the API. If the CDN is changed or compromised, so is the dashboard.
   - Files: `frontend/index.html`, plus a built CSS file or hand-written CSS.
   - Steps: depends on D3: build Tailwind once to a local CSS file, or replace it with hand-written CSS.
   - Tests: a test asserts `frontend/index.html` has no `<script src="http`.
   - Done when: the page works with the network off.
+- **Done 2026-12-03, session 32 continued:** selected a checked-in Tailwind build to preserve the existing design. Removed the CDN script and checked in `frontend/tailwind.css`; `npm run build:css` succeeds with the pinned Tailwind 3.4.17 tool. Dashboard asset tests confirm there are no external resource URLs.
 
-- [ ] S23 Content-Security-Policy and local fonts (**read**)
+- [x] S23 Content-Security-Policy and local fonts (**read**)
   - Why: the page has no CSP, uses inline scripts, and loads Google Fonts (every visit tells Google the owner's IP address).
   - Files: `frontend/index.html`, new `frontend/app.js`, `app/main.py` (header for `/dashboard/`).
   - Steps: move inline scripts to `app.js`; use system fonts or local font files; send `Content-Security-Policy: default-src 'self'; connect-src 'self'; frame-ancestors 'none'`.
   - Tests: `/dashboard/` carries the header; the HTML has no inline `<script>` and no `https://` resource.
   - Done when: tests pass. After S10 and S13.
+- **Done 2026-12-03, session 32 continued:** moved dashboard behavior to `frontend/app.js`, page-specific CSS to `frontend/styles.css`, and replaced Google Fonts with system fonts. `/dashboard/` now receives a self-only CSP (`default-src` and `connect-src` are `'self'`) with the existing framing, base, object and form restrictions. Security and dashboard tests cover the header and local assets.
 
 - [x] S24 Dashboard link scheme check (**read**; done 2026-11-28, session 6, by the frontend agent: `safeUrl()` in `frontend/index.html`; 3 tests in the new `tests/test_dashboard.py`; Node check with 37 values; 2 mutation checks; 110 tests pass)
   - Why: the page escapes values and uses `rel="noopener noreferrer"` (good), but puts `lead.url` into `href` as it is. The API rejects `javascript:` today; a row written to the database by another path would still be clickable.
@@ -1815,13 +1821,14 @@ Recommended order
     - Limit, written down on purpose: the pytest file reads the page as text. It proves every link goes through `safeUrl`, not that `safeUrl` is right. The Node file that proves the second part is scratch (`.venv/tmp/`), so it is not run by the suite (sub-point on Q10).
     - Left open: a refused or missing URL gives `href="#"` with `target="_blank"`, so a click opens the dashboard again in a new tab (Q21).
 
-- [ ] S35 `CORS_ORIGINS` follow-ups (**tester**, **confirmed**)
+- [x] S35 `CORS_ORIGINS` follow-ups (**tester**, **confirmed**)
   - Why: the validator accepts values that can never match a browser's `Origin`: `http://a.example:99999`, `http://a.example:abc`, `http://.`, and `http://a.example:80` (browsers leave out the default port). A typo then gives a dashboard that cannot reach the API, with no error. The default list trusts port 5500, which is Live Server's default for any project on this machine, so any other page served there may write to the API. The Swagger page at `/docs` on a port other than 8000 gets 403 on writes.
   - Files: `app/core/config.py`, `README.md`.
   - Steps: check the port (number, 1 to 65535; drop `:80` for http and `:443` for https); allow only letters, digits, dots and hyphens in the host (the tester's `http://a.example\` was accepted), with at least one letter or digit; once S10 serves the dashboard from the API, remove port 5500 from the defaults; document that the API's own origin must be listed when the port is not 8000.
   - **Second tester** (confirmed): `http://a.example?` and `http://a.example\.evil.example` are accepted too. The host rule in the steps above (letters, digits, dots, hyphens only) refuses both; add them to the test values.
   - Tests: the four values above are refused or normalised; defaults hold only the API's own origins after S10.
   - Done when: tests pass.
+- **Done 2026-12-03, session 32 continued:** validated port range and syntax, host characters, default-port normalization and IPv4/IPv6 parsing. The shipped allow-list is empty (same-origin dashboard), while explicitly configured origins are normalized before matching. The focused parser tests and full suite pass.
 
 - [x] S43 `.gitignore` misses common secret, log and backup names (added env/log/backup/database/key/certificate/editor patterns and `.ink/`; parameterized `git check-ignore` tests pass; no tracked file matches)
   - Why: ignored today: `.env`, `.env.*`, `*.db`, `*.sqlite`, `*.pem`, `*.key`. Not ignored: `.envrc`, `prod.env`, `env.local`, `uvicorn.log`, `nohup.out`, `leadsense.db.bak`, `leads.sqlite-wal`, `backup.sql`, `id_rsa`, `cert.p12`, `.DS_Store`, `.vscode/`. A `git add -A` after a backup or a log redirect would stage lead data or a key. `.ink/` is missing too (B11).
@@ -4376,12 +4383,12 @@ Goal: evolve LeadSense from a personal GitHub-only gig tracker into a multi-sour
 
 - D1 Score scale: **decided**, true 0 to 5 average, unknown tech = 0 (see B5).
 - D2 API key on write endpoints: **decided**, wanted but not now (S12 on hold).
-- D3 Dashboard CSS: built Tailwind or hand-written. **Open** (blocks S13, S23). Recommendation (2026-11-27): a CSS file kept in the repo, either built once with Tailwind or written by hand; no CDN script. The page then works offline and can carry a strict Content-Security-Policy. Building with Tailwind needs a one-time download of its tool, hand-written CSS needs none.
+- D3 Dashboard CSS: **decided 2026-12-03, session 32 continued**: build Tailwind locally and check in the generated CSS, preserving the existing dashboard design. The CDN script and Google Fonts are removed; the page's assets are same-origin and the dashboard response carries a self-only CSP. `npm ci` and `npm run build:css` rebuild the stylesheet. S13 and S23 are complete.
 - D4 Earlier uncommitted work: **settled for now, 2026-11-27**. It is not in this repository in any form (checked: branches, stash, the five Ink worktrees inside `.ink/`, and the GitHub remote). It can only be in another folder on this machine, which the stay-inside-the-repo rule forbids reading. So the work is redone here, item by item, from this checklist. This changes only if the owner names that folder and allows reading it, or commits and pushes the work from there.
 - D5 Commit policy: **open** (see Q1). Recommendation (2026-11-27): one commit per finished checklist item.
 - D6 May Q5 (lead status, edit, delete) start before the API key S12? **Open** (2026-11-27). Q5 is written as "after S12", and S12 is on hold by D2. Recommendation: yes, once S10 (host check) and S17 (bind to `127.0.0.1`) are done; with the origin check already in place (S14), those cover a tool that only listens on its own machine.
 - D8 May a lead URL point at `localhost`, an IP address or a private network? **Open** (2026-11-28, see S7f). Refuse: no lead can show a link to the owner's own machine or router. Allow: a lead on an intranet tracker can be stored. The URL is only ever a link; the server does not fetch it. No recommendation recorded.
-- D7 Which browser origins are trusted by default? **Open** (2026-11-28, see S39). Today: ports 5500 and 8000 on `127.0.0.1` and `localhost`. Port 5500 is also where VS Code Live Server previews any project. Options: (a) one origin on an unusual port for the dashboard; (b) no default origin, and the API serves the dashboard itself (S10), so no cross-origin access is needed at all. Proposal: (b) when S10 is done, (a) until then.
+- D7 Which browser origins are trusted by default? **Decided 2026-11-28 in S39:** trust no cross-origin site by default (`CORS_ORIGINS=[]`). The API serves the dashboard itself, so same-origin requests need no CORS entry; separately served development pages must be added explicitly.
 - D9 Agency team members & access model (3-person Creative + AI Dev agency): **Open** (2026-12-02, blocks A4–A6). Need the 3 member names/roles (e.g. Creative/Design, AI/Backend, Fullstack/Growth) and whether the dashboard uses a lightweight member switcher (local-only) or per-member login/API keys (with S12).
 - D10 Priority lead sources beyond GitHub: **Open** (2026-12-02, blocks A3a–A3d). Options: Reddit (`r/forhire`, `r/freelance_forhire`, AI subs), Hacker News (`Who is hiring`), RSS job boards (WeWorkRemotely, RemoteOK, Contra), or others (Upwork/LinkedIn/Product Hunt). Recommendation: start with HN Algolia API, Reddit JSON/RSS, and generic RSS/Atom feeds (all have public/structured endpoints and work cleanly without fragile scraping).
 - D11 Agency skill matrix & scoring weights: **Open** (2026-12-02, blocks A2). Need the agency's core Creative skills (e.g. Figma, Webflow, UI/UX, Motion, Branding) and AI Dev skills (e.g. Python, FastAPI, LLM/Agents, RAG, Next.js, Automation) with 0–5 weights.

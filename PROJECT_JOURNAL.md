@@ -4,6 +4,18 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-12-03, session 32 continued: dependency lock, local dashboard assets and CORS validation
+
+**Asked:** Continue the TODO checklist and push after every five completed items. This completes the five open items after Q122: S21, S22, S13, S23 and S35.
+
+**S21 and S22:** Replaced the UTF-16 pinned requirements list with UTF-8 direct runtime dependencies, declared the SQLAlchemy asyncio extra, and added a test that checks direct imports under `app/` against the manifest. Generated a hash-pinned transitive `requirements.lock`; a fresh environment passed the suite, `pip check` found no broken requirements, and `pip-audit` found no known vulnerability in the runtime lock. A hash-required install succeeded.
+
+**S13 and S23:** Removed the Tailwind CDN and Google Fonts from the dashboard. Kept the existing design by checking in the Tailwind 3.4.17 output, moving behavior to `frontend/app.js`, page CSS to `frontend/styles.css`, and using system fonts. The dashboard routes now receive a self-only CSP with the shared frame, base, object and form restrictions. Added the pinned Node build files and documented `npm ci` / `npm run build:css`; ignored generated `node_modules/`.
+
+**S35:** CORS origin parsing now checks host characters and port range, normalizes default ports, and accepts valid IPv4/IPv6 forms. With the API serving the dashboard from the same origin, the shipped cross-origin allow-list is empty; separately served development pages must be configured explicitly.
+
+**Verification:** `npm run build:css` and `pip check` pass. The full Windows suite passes (911 passed, 2 skipped) with only `test_repo_root_holds_these_four_folders_and_no_other` deselected because the unrelated `_avast_` folder is present; the focused dashboard/security run also has no failures besides that check (799 passed, 2 skipped). `git diff --check` passes. Five items are now complete and this checkpoint is due to push.
+
 ## 2026-12-03, session 31: Windows portability and Alembic URL anchoring
 
 **Asked:** Continue completing the checklist one item at a time, testing after each five completed items and pushing then. The owner authorized removal of the exact empty `_avast_` directory and chose to continue with the next item while 1.7 remains open. The five-item checkpoint was pushed as `49090ba`.

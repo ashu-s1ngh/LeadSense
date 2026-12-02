@@ -9,10 +9,16 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "no-referrer",  # a followed link tells the other site nothing about this address
     "Cache-Control": "no-store",  # leads are kept in no browser or proxy cache
 }
+DASHBOARD_SECURITY_HEADERS = {
+    **SECURITY_HEADERS,
+    "Content-Security-Policy": "default-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
+}
 
 # As they go on the wire: names in lower case, as ASGI asks.
 TABLE = [(name.lower().encode(), value.encode()) for name, value in SECURITY_HEADERS.items()]
+DASHBOARD_TABLE = [(name.lower().encode(), value.encode()) for name, value in DASHBOARD_SECURITY_HEADERS.items()]
 NAMES = frozenset(name for name, value in TABLE)
+HTML_PATHS = frozenset({"/dashboard", "/dashboard/", "/dashboard/index.html"})
 
 # The message that starts an answer, and the one that starts the refusal of a websocket before it is accepted.
 STARTS = frozenset({"http.response.start", "websocket.http.response.start"})
@@ -31,11 +37,16 @@ class SecurityHeadersMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in ("http", "websocket"):
             return await self.app(scope, receive, send)
+        table = (
+            DASHBOARD_TABLE
+            if scope["type"] == "http" and scope.get("path") in HTML_PATHS
+            else TABLE
+        )
 
         async def send_with_table(message: Message) -> None:
             if message["type"] in STARTS:
                 others = [(name, value) for name, value in message.get("headers", []) if name.lower() not in NAMES]
-                message = {**message, "headers": [*others, *TABLE]}
+                message = {**message, "headers": [*others, *table]}
             await send(message)
 
         await self.app(scope, receive, send_with_table)

@@ -1,6 +1,6 @@
 """Dashboard source checks plus focused JavaScript runtime checks in Node; no browser is launched.
 
-S24: only http(s) links (behaviour was checked in Node). Q22: motion rules of the page's own <style> block.
+S24: only http(s) links (behaviour was checked in Node). Q22: motion rules of the page's local stylesheet.
 Q23: lead rows get their entrance class only on renders that bring fresh rows.
 Q24: placeholder rows during the first load only (behaviour was checked in Node).
 Q25: stat numbers count up in script, opt-in, with the duration and curve read from the CSS tokens (behaviour was checked in Node).
@@ -89,9 +89,13 @@ from pathlib import Path
 
 import pytest
 
-PAGE = (Path(__file__).resolve().parents[1] / "frontend" / "index.html").read_text(encoding="utf-8")
-SCRIPT = PAGE[PAGE.rindex("<script>"):PAGE.rindex("</script>")]
-STYLE = re.sub(r"/\*.*?\*/", "", PAGE[PAGE.index("<style>") + 7:PAGE.index("</style>")], flags=re.S)
+FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
+PAGE = (FRONTEND / "index.html").read_text(encoding="utf-8")
+SCRIPT = (FRONTEND / "app.js").read_text(encoding="utf-8")
+STYLE_SOURCE = (FRONTEND / "styles.css").read_text(encoding="utf-8")
+STYLE = re.sub(r"/\*.*?\*/", "", STYLE_SOURCE, flags=re.S)
+TAILWIND_CONFIG = (Path(__file__).resolve().parents[1] / "tailwind.config.js").read_text(encoding="utf-8")
+TAILWIND_CSS = (FRONTEND / "tailwind.css").read_text(encoding="utf-8")
 OPT_IN = "prefers-reduced-motion: no-preference"
 MOVES = re.compile(r"\b(transform|translate|rotate|scale)\b")
 TOKENS = {"--motion-fast", "--motion-base", "--motion-slow", "--motion-ease-enter", "--motion-ease-exit", "--motion-ease-standard"}
@@ -168,7 +172,7 @@ def test_no_transition_all():
 
 
 def test_no_reduced_motion_duration_hack():
-    assert ".01ms" not in PAGE
+    assert ".01ms" not in STYLE_SOURCE
 
 
 def test_movement_is_opt_in_for_reduced_motion():
@@ -212,7 +216,7 @@ def test_row_stagger_covers_exactly_one_page_and_stays_short():
 
 def test_row_entrance_is_switched_on_per_render_only():
     assert SCRIPT.count("row-enter") == 1 and "${enter ? ' row-enter' : ''}" in SCRIPT
-    assert "row-enter" not in PAGE[PAGE.index("<body"):PAGE.rindex("<script>")]
+    assert "row-enter" not in PAGE
     assert not re.search(r"addEventListener\([^)]*,\s*(applyFilters|renderTable)\)", SCRIPT)
 
 
@@ -233,10 +237,10 @@ def test_skeleton_is_one_page_of_rows_built_by_the_script():
     assert row.count("<tr") == 1 and row.count("<td") == PAGE.count("<th ") == 5
     assert 'aria-hidden="true"' in row and "skeleton-bar" in row
     assert "SKELETON_ROW.repeat(ROWS_PER_PAGE)" in SCRIPT
-    assert "skeleton" not in PAGE[PAGE.index("<body"):PAGE.rindex("<script>")]
+    assert "skeleton" not in PAGE
     # Q113: and the constant's line is one text in single quotes up to its `;`, once, with no quote sign and no backslash inside: `showSkeleton` writes it as markup, and this test's first line reads it with `'(.*)';`, up to the line's last `';`.
     # With a name joined into the text (`...aria-hidden="true">' + note + '<td ...`) or behind it (`+ note + ''`) every test passed, and what the name holds is markup in the table's body. Not seen: what the fixed text itself says, as far as the lines above and the tests of the scripts' texts leave it open (`${note}` typed into it is printed as it stands, no value). The cost: an honest row with a `'` or a `\` in it stops the test until it is allowed on purpose.
-    assert len(re.findall(r"\n        const SKELETON_ROW = '[^'\\\n]*';\n", PAGE)) == 1
+    assert len(re.findall(r"\n        const SKELETON_ROW = '[^'\\\n]*';\n", SCRIPT)) == 1
 
 
 def test_placeholders_and_busy_state_leave_with_any_row_write():
@@ -249,13 +253,13 @@ def test_placeholders_and_busy_state_leave_with_any_row_write():
     assert set_rows.split("\n            ") == ["", "const body = $('leads-table-body');", "body.innerHTML = html;", "body.removeAttribute('aria-busy');", "skeletonShown = false;"]
     # Q111: and the page names `leads-table-body` three times: the `<tbody>`'s id and one `const body = $('leads-table-body');` each in `setRows` and `showSkeleton`, the two writers. A third writer beside
     # them (`$('leads-table-body').append(note);` behind `renderTable`'s if/else) and a second element with the id in front of the real one each passed every test. Not seen: the name put together from pieces (`$('leads-table-' + 'body')`). The cost: an honest third use changes the number on purpose.
-    assert PAGE.count("leads-table-body") == 3
+    assert (PAGE + SCRIPT).count("leads-table-body") == 3
     # Q112: and `showSkeleton`, the other writer, is these five lines and no other: a line more that writes into the body (`body.append(note);`) and `body` handed to a name outside the function
     # (`tableBody = body;`), from where any function writes into the table without saying its name, each passed every test. Not seen: the name or `$` given another meaning; what `SKELETON_ROW` holds (a text joined behind it on its own line still passes) and what `setFooter` does with its text. The cost: an honest new line changes the list on purpose.
     assert re.search(r"function showSkeleton\(\) \{(.*?)\n        \}", SCRIPT, re.S).group(1).split("\n            ") == [
         "", "const body = $('leads-table-body');", "body.innerHTML = SKELETON_ROW.repeat(ROWS_PER_PAGE);", "body.setAttribute('aria-busy', 'true');", "skeletonShown = true;", "setFooter('Loading opportunities…');",
     ]
-    assert SCRIPT.count("setAttribute('aria-busy', 'true')") == 1 and "aria-busy" not in PAGE[:PAGE.rindex("<script>")]
+    assert SCRIPT.count("setAttribute('aria-busy', 'true')") == 1 and "aria-busy" not in PAGE
 
 
 def test_skeleton_is_for_the_first_load_only_and_every_way_out_removes_it():
@@ -442,7 +446,7 @@ def test_nothing_in_the_page_switches_an_outline_off():
 def test_focus_ring_can_be_seen_on_light_and_on_dark_surfaces():
     root = next(body for _, selector, body in RULES if selector == ":root")
     ring = re.search(r"--focus-ring:\s*(#[0-9a-f]{3,6});", root).group(1)
-    ink = re.search(r"ink: '(#[0-9a-f]{6})'", PAGE).group(1)
+    ink = re.search(r'ink: "(#[0-9a-f]{6})"', TAILWIND_CONFIG).group(1)
     on_dark = re.fullmatch(r"\s*--focus-ring:\s*(#[0-9a-f]{3,6});\s*", next(body for media, selector, body in RULES if selector == ".bg-ink" and not media)).group(1)
     assert contrast(ring, "#ffffff") >= 4.5 and contrast(on_dark, ink) >= 4.5
     assert contrast(ring, ink) >= 3, "the default ring must still pass on a dark surface that forgot the class"
@@ -454,7 +458,7 @@ def test_focus_ring_can_be_seen_on_light_and_on_dark_surfaces():
 def test_every_control_is_an_element_the_keyboard_can_reach():
     for control in set(re.findall(r"\$\('([\w-]+)'\)\.addEventListener", SCRIPT)):
         assert re.search(rf'<(\w+) id="{control}"', PAGE).group(1) in {"button", "input", "select"}, control
-    links = re.findall(r"<a\b[^>]*>", PAGE)
+    links = re.findall(r"<a\b[^>]*>", PAGE + SCRIPT)
     assert len(links) >= 6 and all(" href=" in link for link in links)
     assert not re.search(r'onclick|role="button"|cursor-pointer|tabindex="-', PAGE)
 
@@ -472,7 +476,7 @@ def test_enabled_buttons_and_boxed_links_press_only_when_motion_is_allowed():
     # A link with its own horizontal padding is a box, so it presses like a button: the row's "View" link does, text and icon links do not.
     links = re.findall(r'<a href="\$\{url\}"[^>]*class="([^"]*)"', SCRIPT)
     assert ["px-" in classes for classes in links] == [False, True] and "inline-flex" in links[1].split(), "an inline box cannot be transformed"
-    assert not [link for link in re.findall(r"<a\b[^>]*>", PAGE[:PAGE.rindex("<script>")]) if "px-" in link]
+    assert not [link for link in re.findall(r"<a\b[^>]*>", PAGE) if "px-" in link]
     # The press eases through the controls' default (Q27c): inside the opt-in block its property list gains `transform`, for pressable elements only.
     eased = [(media, name, value) for media, selector, name, value in declarations("transition") if selector == ':where(button, a[class*="px-"])']
     assert len(eased) == 1 and OPT_IN in eased[0][0] and "hover" not in eased[0][0]
@@ -507,7 +511,7 @@ def test_table_row_keeps_its_colour_feedback_and_declares_no_transform():
 # Q27c: the motion tokens are the only clock
 
 def test_no_tailwind_transition_utility_is_left_in_markup_or_templates():
-    classes = re.findall(r'class="([^"]*)"', PAGE) + re.findall(r"classList\.\w+\('([^']*)'", SCRIPT)
+    classes = re.findall(r'class="([^"]*)"', PAGE + SCRIPT) + re.findall(r"classList\.\w+\('([^']*)'", SCRIPT)
     assert len(classes) > 100
     assert not [attr for attr in classes if re.search(r"(?<![\w-])(transition\b|duration-|ease-|delay-)", attr)]
     assert re.findall(r"(?<![\w-])animate-[\w-]+", " ".join(classes)) == []
@@ -529,7 +533,7 @@ def test_the_default_names_exactly_what_the_controls_change_between_states():
     fades = {"bg": "background-color", "text": "color", "border": "border-color", "opacity": "opacity"}
     at_once = {"ring", "cursor"}  # the search box's ring is a box-shadow and appears at once; the outline (Q27a) is the focus indicator
     changed = set()
-    for tag in re.findall(r"<(?:a|button|input)\b[^>]*>", PAGE):
+    for tag in re.findall(r"<(?:a|button|input)\b[^>]*>", PAGE + SCRIPT):
         for utility in re.findall(r"(?:hover|focus|disabled|active):([a-z]+)-", tag):
             assert utility in fades or utility in at_once, f"{utility}: decide whether this state change fades, then list it here"
             changed.add(fades.get(utility))
@@ -652,12 +656,12 @@ def test_small_screen_block_holds_only_the_two_rules_no_class_competes_with():
         (".nav-item.active::before", "left: 50%; top: auto; bottom: -8px; width: 20px; height: 3px; border-radius: 999px; transform: translateX(-50%);"),
         (".leads-table", "min-width: 700px;")]
     # The one block that looks at the width, and Tailwind's `md` is where it is by default (768px): the page's config names no screens.
-    config = PAGE[PAGE.index("tailwind.config = {"):PAGE.index("</script>", PAGE.index("tailwind.config = {"))]
+    config = TAILWIND_CONFIG
     assert [media for media, _, _ in RULES if "width" in media] == [SMALL] * 2 and "screens" not in config
 
 
 def test_no_property_is_set_both_by_a_tailwind_class_and_by_a_page_rule_on_the_same_element():
-    lists = [set(classes.split()) for classes in re.findall(r'class="([^"]*)"', PAGE[:PAGE.rindex("<script>")]) if set(classes.split()) & HOOKS]
+    lists = [set(classes.split()) for classes in re.findall(r'class="([^"]*)"', PAGE) if set(classes.split()) & HOOKS]
     assert len(lists) == 9  # sidebar, logo, four links, main panel, table wrapper, table
     for tokens in lists:
         assert not utility_properties(tokens) & own_properties(tokens), sorted(tokens)
@@ -729,7 +733,7 @@ STYLED = {name for _, selector, _ in RULES if not selector.startswith("@keyframe
 def test_every_class_the_stylesheet_names_is_carried_by_an_element_or_given_by_the_script():
     # Used: a whole word of a `class="..."` attribute below the stylesheet (the markup and the script's row templates; of a `${...}` in it only the
     # quoted texts count), or the class that a `classList.add` or `classList.toggle` gives. A class the script only takes away is carried by nothing.
-    used = {token for value in re.findall(r'class="([^"]*)"', PAGE[PAGE.index("</style>"):])
+    used = {token for value in re.findall(r'class="([^"]*)"', PAGE + SCRIPT)
             for token in re.sub(r"\$\{(.*?)\}", lambda inner: " ".join(re.findall(r"'([^']*)'", inner.group(1))), value).split()}
     used |= set(re.findall(r"classList\.(?:add|toggle)\('([\w-]+)'", SCRIPT))
     dead = sorted(STYLED - used)
@@ -766,7 +770,7 @@ def test_the_stylesheet_gives_no_rule_to_a_name_that_is_tailwinds():
     # own stylesheet that names a carrier another way (by its id or its tag).
     assert '<p id="top-stack" class="one-line font-display text-2xl font-bold">' in PAGE
     assert 'class="one-line text-sm font-bold text-slate-800 group-hover:text-blue-600">${title}</a>' in row_template()
-    assert len(re.findall(r'class="[^"]*\bone-line\b', PAGE)) == 2
+    assert len(re.findall(r'class="[^"]*\bone-line\b', PAGE + SCRIPT)) == 2
     assert [" ".join(body.split()) for _, selector, body in RULES if "one-line" in selector] == ["display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;"]
     # The old names are gone from the whole page, so nothing asks Tailwind for its `table-row` or its `line-clamp-1` either.
     assert "table-row" not in PAGE and "line-clamp-1" not in PAGE
@@ -813,7 +817,7 @@ def test_only_the_table_takes_part_in_a_view_transition_and_only_inside_the_opt_
     names = sorted((media, selector, value) for media, selector, _, value in declarations("view-transition-name"))
     assert names == [(MOTION_BLOCK, ".table-wrap", "lead-table"), (MOTION_BLOCK, ":root", "none")]
     # Nowhere else: not in an attribute, not from the script. The second `:root` rule holds nothing but the opt-out of the page as a whole.
-    assert PAGE.count("view-transition-name") == 2 and "view-transition" not in SCRIPT and "viewTransitionName" not in PAGE
+    assert STYLE_SOURCE.count("view-transition-name") == 2 and "view-transition" not in SCRIPT and "viewTransitionName" not in SCRIPT
     assert [(media, body.strip()) for media, selector, body in RULES if selector == ":root"][1:] == [(MOTION_BLOCK, "view-transition-name: none;")]
     # A name must be unique among the elements on the screen: one selector carries it, and one element carries that class.
     assert len(re.findall(r'class="(?:[^"]* )?table-wrap[ "]', PAGE)) == 1 and "table-wrap" not in SCRIPT
@@ -824,8 +828,8 @@ def test_the_fade_takes_one_duration_and_one_curve_from_the_tokens_on_the_group(
     pseudo = [(media, selector, body.strip()) for media, selector, body in RULES if "view-transition" in selector]
     timing = "animation-duration: var(--motion-fast); animation-timing-function: var(--motion-ease-standard);"
     # The only rule for a part of the transition, tokens only: the old and the new picture inherit it, and the browser's own fade and size change stay as they are.
-    assert pseudo == [(MOTION_BLOCK, "::view-transition-group(lead-table)", timing)] and STYLE.count("::view-transition") == 1 == PAGE.count("::view-transition")
-    assert STYLE.count("lead-table") == 2 == PAGE.count("lead-table") and "object-fit" not in STYLE
+    assert pseudo == [(MOTION_BLOCK, "::view-transition-group(lead-table)", timing)] and STYLE_SOURCE.count("::view-transition") == 1
+    assert STYLE_SOURCE.count("lead-table") == 2 and "object-fit" not in STYLE
     # The token tests (defined, no raw time, movement opt-in) read these two declarations as well.
     assert [name for _, selector, name, _ in MOTION if "view-transition" in selector] == ["animation-duration", "animation-timing-function"]
     root = next(body for _, selector, body in RULES if selector == ":root")
@@ -837,7 +841,7 @@ def test_the_fade_takes_one_duration_and_one_curve_from_the_tokens_on_the_group(
 def test_footer_says_loading_only_while_the_placeholders_are_up():
     skeleton = re.search(r"function showSkeleton\(\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
     assert "setFooter('Loading opportunities…');" in skeleton
-    assert len(re.findall(r"Loading", PAGE)) == 1, "neither the markup nor another function may say it"
+    assert len(re.findall(r"Loading", SCRIPT)) == 1, "no other function may say it"
 
 
 def test_error_row_brings_its_own_footer_text_and_no_page_to_turn_to():
@@ -958,7 +962,7 @@ def test_author_is_isolated_from_the_words_of_its_line_and_still_escaped():
     line = re.search(r'<p class="mt-1 [^"]*">(.*?)</p>', row_template()).group(1)
     assert line == 'By <bdi>${escapeHtml(shownAuthor(lead))}</bdi> <span class="mx-1">·</span> ${formatDate(lead.created_at)}'
     # Markup in the row only: what is searched and what shownAuthor gives hold no element (their own text is pinned under Q39).
-    assert PAGE.count("bdi") == 2 == row_template().count("bdi")
+    assert SCRIPT.count("bdi") == 2 == row_template().count("bdi")
 
 
 def test_every_other_piece_of_outside_text_is_the_whole_content_of_a_box_of_its_own():
@@ -1026,7 +1030,7 @@ def test_every_other_piece_of_outside_text_is_the_whole_content_of_a_box_of_its_
     # `min-w-0` beside the name competes with that rule, `hidden` takes the score out of the row, and the name on the box's `<td>` hands it the width unasked; each passed every test.
     # The rule itself is Q119's and the class texts `scoreTone` hands back are Q120's, both below. The cost: a wanted change of the pill's classes means changing this line on purpose.
     assert row.count('<span class="score-pill inline-flex justify-center rounded-full px-2.5 py-1 text-xs font-bold ${scoreTone(score)}">${score}</span>') == 1
-    assert len(re.findall(r'class="[^"]*\bscore-pill\b', PAGE)) == 1
+    assert len(re.findall(r'class="[^"]*\bscore-pill\b', SCRIPT)) == 1
     # Q119: and the name means one width: one rule of the stylesheet gives a pill its `min-width`, outside any media block, `34px`, and the stylesheet sets nothing else on
     # the pill, so the pills of `7` and `10` are as wide and the column's numbers line up. The rule taken away, `min-width: 0` in it, `display: none;` beside it and a second rule
     # `.lead-row .score-pill { min-width: 0; }` each passed every test. The cost: a wanted new width, or a second property on the pill, changes this line on purpose.
@@ -1220,7 +1224,7 @@ def test_api_address_is_the_one_set_by_hand_then_the_pages_own_below_dashboard_t
     # Both must hold for the middle one: a page opened from a file has the origin `null`, and the slash closes the prefix (`/dashboardx/` is not the API's folder).
     assert (scheme, path) == ("['http:', 'https:'].includes(location.protocol)", "location.pathname.startsWith('/dashboard/')")
     # The rule is the only place in the whole page that reads the page's address or names the one set by hand, so the page itself never sets it.
-    assert len(re.findall(r"\blocation\b", PAGE)) == 3 and PAGE.count("LEADSENSE_API_URL") == 1
+    assert len(re.findall(r"\blocation\b", SCRIPT)) == 3 and SCRIPT.count("LEADSENSE_API_URL") == 1
 
 
 def test_both_requests_build_their_address_from_the_one_constant_and_the_script_holds_no_other_address():
@@ -1230,12 +1234,11 @@ def test_both_requests_build_their_address_from_the_one_constant_and_the_script_
 
 
 # Q52a: the page's scripts ask the network through those two requests only
-# The text of both scripts written into the page, without their tags: Tailwind's settings in the head, which can ask the network like the other, then
-# the page's own. Not a request of the page: a link the script builds from a lead's address (`<a href>`) is followed only when the reader clicks it,
+# The two local JavaScript sources: build configuration and browser code. Not a request of the page: a link the script builds from a lead's address (`<a href>`) is followed only when the reader clicks it,
 # and `safeUrl` holds what it may be (S24). What a text test cannot see: a name put together from pieces (`window['ev' + 'al']`).
-INLINE = re.findall(r"<script>(.*?)</script>", PAGE, re.S)
+INLINE = [TAILWIND_CONFIG, SCRIPT]
 COMMENT = re.compile(r"(?m)(^|\s)//.*$")  # from a `//` that begins a line or follows a space to the end of its line; a `//` inside a text is cut too, which Q83 holds
-CODE = [COMMENT.sub("", code) for code in INLINE]  # the same without comments: some of them say `fetch` or `<style>`
+CODE = [COMMENT.sub("", code) for code in INLINE]
 ASKS = re.compile(  # the other ways to ask the network or to load something; what builds a loading tag without any text or writes one from pieces of text; the ways to run text as code
     r"\b(?:XMLHttpRequest|WebSocket|EventSource|importScripts|Image|Audio|navigator|eval|Function)\b"  # `navigator`: sendBeacon, serviceWorker; `Function` works without `new`
     r"|fetchLater|WebSocketStream|RTCPeerConnection|WebTransport|customElements|\bnavigation\b"  # Q76, the newer ways: `WebSocket` above ends at the word and `fetchLater` is another word than `fetch` for every line that reads it, so neither was seen; a peer connection asks its `iceServers`; `navigation.navigate` leaves the page; `customElements.define` with `extends: 'script'` makes a loading tag without `createElement`; `navigation` as a word, in comments too (`Navigation` and `navigationBar` are not it). What a browser does with each was not run
@@ -1249,32 +1252,9 @@ ASKS = re.compile(  # the other ways to ask the network or to load something; wh
     r"""|\bset(?:Timeout|Interval)\(\s*['"`]""")  # a timer given text to run
 TAGS = {"a", "bdi", "defs", "div", "linearGradient", "p", "polyline", "span", "stop", "td", "tr"}  # none of them loads anything by itself
 PATTERNS = [r"/^https?:\/\//i", r"/^([\d.]+)(m?)s$/", r"/^cubic-bezier\(([^)]+)\)$/"]  # the main script's only backslashes (Q69b)
-SETTINGS = """\
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['DM Sans', 'sans-serif'],
-                        display: ['Space Grotesk', 'sans-serif']
-                    },
-                    colors: {
-                        ink: '#17191c',
-                        canvas: '#eaf3fa',
-                        mist: '#e5f2fb',
-                        lavender: '#ebe5f3',
-                        sage: '#e1f0e5',
-                        butter: '#f7f1dc'
-                    }
-                }
-            }
-        };
-    </script>
-"""  # Tailwind's settings script as the page writes it, its 20 lines with their indentation, from its `<script>` to its `</script>` (Q99)
-
-
 def test_scripts_name_no_way_to_ask_the_network_besides_fetch_and_none_to_run_text_as_code():
-    assert len(INLINE) == 2 and "tailwind.config = {" in INLINE[0] and INLINE[1] == SCRIPT[len("<script>"):]
+    assert INLINE == [TAILWIND_CONFIG, SCRIPT]
+    assert not re.search(r"<script>\s*[^<]|<style>", PAGE)
     assert [found.group(0) for code in INLINE for found in ASKS.finditer(code)] == []
     # `fetch` is only ever called, never handed on under another name; S10f holds the two calls and what they ask for.
     assert [re.findall(r"\bfetch\b(?!\()", code) for code in CODE] == [[], ["fetch"]]
@@ -1292,24 +1272,24 @@ def test_scripts_name_no_way_to_ask_the_network_besides_fetch_and_none_to_run_te
     # Q64a: and the page says two words with `Attribute` in them, in this order, the busy state's `removeAttribute` and `setAttribute` (what each is called with is the busy state's test's and Q110's list): an attribute
     # given by a call is not text in a tag, so the tests of the templates do not read it. `document.body.setAttribute('onmouseover', 'x');` runs its text as code and `setAttribute('background', '//h.example/p.gif')` loads an address; each passed
     # every test, and so did `setAttributeNS`, `toggleAttribute` and `createAttribute` with `setNamedItem`. Not seen: the name put together from pieces that cut the word (`document.body['setAttr' + 'ibute'](...)`; `'set' + 'Attribute'` still says it); `attributes.setNamedItem` with a node taken from another element. The cost: an honest `getAttribute` or `hasAttribute`, or a comment of the page that says such a word, stops the test until the list says so on purpose.
-    assert re.findall(r"\w*Attribute\w*", PAGE) == ["removeAttribute", "setAttribute"]
+    assert re.findall(r"\w*Attribute\w*", SCRIPT) == ["removeAttribute", "setAttribute"]
     # Q114: and every `classList` of the page is followed by `.add('word')`, `.remove('word')` or `.toggle('word', `, one written-out word of letters, digits, `_` and `-`: Tailwind's script turns a class it has never seen into a rule, and a class
     # can name an address (Q61, Q79 and Q96 refuse such words in the classes the page writes out); a class given from a name is written out nowhere, so no test read it. `$('sync-button').classList.add(note);`, `.toggle(note, true)`, `.replace('bg-mist', note)`
     # and a function saying `$('sync-button').classList.add(lead.source);` each passed every test. Not seen: the class by another way than the word, `.attributes.class.value = note;` (what is left of Q64; `.className` is Q64c's); the word `classList` put together from pieces. The cost: an honest `classList.contains(...)` or `replace(...)`, a second word in one call, or a comment of the page that says `classList`, stops the test until the line says so on purpose.
-    assert re.findall(r"classList(?!\.(?:add|remove)\('[\w-]+'\)|\.toggle\('[\w-]+', )", PAGE) == []
+    assert re.findall(r"classList(?!\.(?:add|remove)\('[\w-]+'\)|\.toggle\('[\w-]+', )", SCRIPT) == []
     # Q64b: and the names beginning with `on` that stand in front of an assignment sign (`=`, `&&=`, `||=`, `??=`), in each script: none in the settings, and the page script's own `once`: a handler given by
     # assignment is neither text in a tag nor an `addEventListener`, and only `onclick` and an assignment through `document`/`window` were refused. `onerror = () => {};`, `onerror = forceSync;` and
     # `$('sync-button').onmouseover = forceSync;` each passed every test. Not seen: the name in brackets (`$('sync-button')['onmouseover'] = ...`); a handler in an object handed to a function. The cost: an honest new name of the script's own that begins with `on` (`const online = ...`) changes the list on purpose.
     assert [re.findall(r"(?<![\w$])(on\w*)\s*(?:&&|\|\||\?\?)?=(?![=>])", code) for code in INLINE] == [[], ["once"]]
     # Q64c: and the page does not say the word `className`: its class changes go through `classList`, which Q114 holds to one written-out word; a class given by assignment is Q114's reason by the other door.
     # `$('sync-button').className = note;` and `$('sync-button').className += ' ' + note;` each passed every test. Not seen: the word put together from pieces (`.attributes.class.value = note;` and `.dataset.note = note;` are Q64d's). The cost: an honest `className` in the script, or the word in a comment of the page, changes the line on purpose.
-    assert "className" not in PAGE
+    assert "className" not in SCRIPT
     # Q64d: and the properties the scripts assign to, the names behind a dot and in front of an assignment sign (`=`, `+=`, `??=` and the like), are these: one in the settings, seven in the page's script. A rule
     # per property was always one name behind (`.ping`, `.target`, `.href`, `.src`, `.background`, `.className`); the list holds them and the ones not thought of. On the button found by `$('sync-button')`,
     # `.formAction = note;`, `.href = note;`, `.dataset.note = note;` and `.attributes.class.value = note;` each passed every test. Not seen: a name of the list on another element (`$('sync-button').textContent = note;`
     # passes: what is written where is Q52's and Q110's); the name in brackets (`['formAction'] = note`). The cost: an honest new property the script assigns to changes the list on purpose. Read in `CODE`: a comment says `.allLeads =`.
     assert [sorted(set(re.findall(r"\.\s*([\w$]+)\s*(?:[-+*/%&|^]|\*\*|<<|>>>?|&&|\|\||\?\?)?=(?![=>])", code))) for code in CODE] == [
-        ["config"], ["disabled", "frame", "innerHTML", "shown", "text", "textContent", "timer"]]
+        ["exports"], ["disabled", "frame", "innerHTML", "shown", "text", "textContent", "timer"]]
 
 
 def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_address_to_load():
@@ -1330,14 +1310,11 @@ def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_a
     # script runs (`hero: atob('dXJs...')`, `decodeURIComponent('url%28...')`) all stop here; the two tests that count `fetch(` read the page's own script only. Comments are read too.
     # The cost: a value of the settings written with a bracket (`rgb(...)`, `calc(...)`) stops the test until it is allowed on purpose; today's colours are all written with `#`.
     assert "(" not in INLINE[0] and "`" not in INLINE[0]
-    # Q98: and one `=`, which the first test above holds to be that of `tailwind.config = {`: a second statement that sets something reaches into the page's own script. After
+    # Q98: and one `=`, which is the module export assignment: a second statement that sets something reaches into the build configuration. After
     # `String.prototype.replace = String.prototype.toString;` its `escapeHtml` hands a lead's text on as it came, after `RegExp.prototype.test = value => true;` its `safeUrl` lets every
     # address through (both read, not run in a browser). An arrow and a comparison need the sign too. The cost: a comment or a text of the settings that holds `=` stops the test.
     assert INLINE[0].count("=") == 1
-    # Q99: and the settings script is `SETTINGS`, whole, as it is written, once, and the page says its name once: the three lines above say what the script must not hold, and each
-    # left a way. `document.documentElement.hidden++;` and `class String {}` behind the `};`, the first of them before `tailwind.config` too, and a colour's value changed each
-    # passed every test. The lines above stay: they say why. The cost: a wanted change of the settings is made twice, in the page and in `SETTINGS`.
-    assert PAGE.count(SETTINGS) == 1 and PAGE.count("tailwind.config") == 1
+    assert TAILWIND_CONFIG.count("module.exports") == 1 and "tailwind.config" not in PAGE
     # Q69b: nor the page's own script outside its three patterns, each held as it is written: `x['\x73tyle']` and `x.\u0073tyle` spell `style` unread there too. A list of the letters
     # behind the backslash would not do: before a sign with no meaning of its own it stands for that sign, so `'st\yle'` is `style` and `'url\(//h/p.gif)'` is `url(`, with a
     # backslash the patterns use. Read in `INLINE`, comments too. The cost: a new pattern with a backslash, or a change to one of the three, stops the test until `PATTERNS` says so.
@@ -1345,17 +1322,17 @@ def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_a
     # Q70: nor does the page reach a prototype but once: `Array.prototype.includes = () => true;` replaces a built-in's method under every line held to the letter (the sync's `catch`
     # would show any 429's `cause`), and so do `[].__proto__`, `Object.getPrototypeOf([])` and `Reflect`. The one `prototype` is `isLead`'s, held by S9b's test. Not seen: the word put
     # together from pieces (`Array['proto' + 'type']`), as Q52a says of its names. The cost: a comment or a text of the page that says one of the words stops the test; a second honest use changes the count on purpose.
-    assert PAGE.count("prototype") == 1 and not re.search(r"__proto__|PrototypeOf|Reflect", PAGE)
+    assert SCRIPT.count("prototype") == 1 and not re.search(r"__proto__|PrototypeOf|Reflect", SCRIPT)
     # Q70b: nor do the scripts set a property of a built-in, which names no `prototype`: `console.error = (label, error) => { document.body.innerHTML = error.cause; };` brings an answer's
     # text to the page as markup, `JSON.parse = ...` and `window['fetch'] = ...` change what every held line means. Read: `=` behind a property of a name that begins with a capital (every built-in class, `JSON`, `Math`)
     # or of `console`, `window`, `document`, `globalThis`, `self`; `Object.defineProperty`, `defineProperties` and `Object.assign` by their words. Q70d: `&&=`, `||=` and `??=` are read too, they replace as `=` does. Not seen: `+=` and the other arithmetic signs (they leave a text or a number, never a function)
     # and a built-in behind a name of the script's own (`const c = console; c.error = ...`). The cost: an honest line that sets a property through one of these names (`document.title = ...`, a constant of the script's own, which begins with a capital too),
     # or a comment or text of the page holding the word `assign`, stops the test until it is allowed on purpose; the script sets what it sets through `$('id')` and its own names today.
-    assert not any(re.search(r"\b(?:[A-Z]\w*|console|window|document|globalThis|self)\s*(?:\.\s*\w+|\[[^\]]*\])+\s*(?:&&|\|\||\?\?)?=(?![=>])", code) for code in INLINE) and not re.search(r"definePropert|\bassign\b", PAGE)
+    assert not any(re.search(r"\b(?:[A-Z]\w*|console|window|document|globalThis|self)\s*(?:\.\s*\w+|\[[^\]]*\])+\s*(?:&&|\|\||\?\?)?=(?![=>])", code) for code in INLINE) and not re.search(r"definePropert|\bassign\b", SCRIPT)
     # Q70c: and the page says `innerHTML` three times, its three writers: the chart's drawing, `setRows` and the skeleton rows (Q24's test holds what the two of the table's body write). A fourth
     # writer stops here, also one by `+=` (`document.body.innerHTML += ...`), which Q70b's line does not read. Not seen: the word in pieces (`x['inner' + 'HTML']`); `outerHTML` and the like are `ASKS`'s.
     # The cost: a comment or a text of the page that says the word stops the test; a fourth honest writer changes the count on purpose.
-    assert PAGE.count("innerHTML") == 3
+    assert SCRIPT.count("innerHTML") == 3
     # Q100: and `setRows(` four times, the function's own line and its three calls: a new function that hands `setRows` a text made from an answer writes it into the table's body as
     # markup and says the word above not at all. The three: the row of a failed load, a fixed text (the tests of Q24, Q30, Q33 and Q36 hold where it stands and its beginning, Q109 below holds the text whole), and the two of `renderTable`,
     # the rows, whose fields go through `escapeHtml` and `safeUrl` (S40c's, Q39's and Q43's tests, the two of the `href`), and the row for no match, a fixed text, which Q101 holds below.
@@ -1365,7 +1342,7 @@ def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_a
     # Not seen: the name in pieces (`window['set' + 'Rows'](answer)`);
     # the page's comment mended to say the name no longer and a new `.then(setRows)` in the same change, which leaves five; two calls made one and a new caller in the same change, which leaves four.
     # The cost: a comment or a text of the page that says `setRows` stops the test, a second comment that names the function too; an honest fifth caller changes both counts on purpose.
-    assert PAGE.count("setRows") == 5 and PAGE.count("setRows(") == 4
+    assert SCRIPT.count("setRows") == 5 and SCRIPT.count("setRows(") == 4
     # Q101: and the row for no match is one backtick text as it stands, with no `${` and no `+` in it: `No matching opportunities for ${$('search-input').value}` is a line written to be
     # helpful, and it writes what was typed or pasted into the search field into the table's body as markup; no older test held the row. The text behind a name (`setRows(none)`) or from
     # a call stops here too, what such a name holds is not read. Not seen: a second row for no match in a branch of its own, which is a fifth `setRows(` and Q100's.
@@ -1378,7 +1355,7 @@ def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_a
     # markup in the table's body. `setFooter(...)` on the same line of the page writes with `textContent`, so what it gets is text and not markup: left.
     # What `setRows` does with the text before it writes it is Q110's; a writer of the row that goes around `setRows` is Q70c's, `ASKS`'s and Q111's.
     # The cost: an honest change to the row's words or classes stops the test until the text here says so.
-    assert PAGE.count("""setRows('<tr><td colspan="5" class="px-5 py-14 text-center text-sm font-semibold text-rose-500">Backend unavailable. Start FastAPI and refresh.</td></tr>');""") == 1 == PAGE.count("setRows('")
+    assert SCRIPT.count("""setRows('<tr><td colspan="5" class="px-5 py-14 text-center text-sm font-semibold text-rose-500">Backend unavailable. Start FastAPI and refresh.</td></tr>');""") == 1 == SCRIPT.count("setRows('")
 
 
 # Q83: a ` //` inside a text of the scripts hides no code
@@ -1426,14 +1403,13 @@ def test_no_comment_cut_from_a_line_of_the_scripts_begins_inside_a_text():
 # Q52b: what the page's markup asks for by address
 # The page without the bodies of its two inline scripts and of its stylesheet; their tags stay, and so does the whole tag of Tailwind's script.
 # What the scripts write into the page is Q52a's. Not seen here: an address in an attribute of another name (`ping`, `background`, a `content`).
-MARKUP = re.sub(r"(?s)(<(script|style)>).*?(</\2>)", r"\1\3", PAGE)
+MARKUP = PAGE
 # No word boundary in front, so `imagesrcset`, `formaction` and `xlink:href` are read too; the value with quotes, without, or in single ones.
 ADDRESSED = re.compile(r"""(?i)(src|href|srcset|action|poster|data)\s*=\s*("[^"]*"|'[^']*'|[^\s>]*)""")
-LOADS = [  # all in the head, as whole tags; whether they should be there at all is S13 (the owner's decision D3), which then changes this list
-    '<script src="https://cdn.tailwindcss.com"></script>',
-    '<link rel="preconnect" href="https://fonts.googleapis.com">',
-    '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
-    '<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">',
+LOADS = [
+    '<link rel="stylesheet" href="./tailwind.css">',
+    '<link rel="stylesheet" href="./styles.css">',
+    '<script src="./app.js" defer></script>',
 ]
 
 
@@ -1443,13 +1419,11 @@ def addresses(text):
     return [(name, value) for name, value in found if not re.fullmatch(r"#[\w-]*", value)]
 
 
-def test_markup_asks_by_address_for_the_four_tags_of_the_head_and_for_nothing_else():
-    # The cut took the three bodies and no more, and the reader sees the sidebar's links to the page itself before it lets them go.
-    assert MARKUP.count("<script></script>") == 2 and MARKUP.count("<style></style>") == 1 and len(ADDRESSED.findall(MARKUP)) > 4
-    # A relative address and `//host/x` count like a full one: whatever is not a bare `#name` is one of the four, in their order.
-    assert addresses(MARKUP) == addresses("".join(LOADS)) and len(addresses(MARKUP)) == 4
-    # Each stands as the whole tag written above, so the kind of load (`rel`, a script) cannot change unseen either.
-    assert [MARKUP.count(tag) for tag in LOADS] == [1, 1, 1, 1] and MARKUP.index(LOADS[-1]) < MARKUP.index("</head>")
+def test_markup_asks_only_for_local_scripts_and_stylesheets():
+    assert addresses(MARKUP) == [("href", "./tailwind.css"), ("href", "./styles.css"), ("src", "./app.js")]
+    assert [MARKUP.count(tag) for tag in LOADS] == [1, 1, 1]
+    assert all((FRONTEND / name).is_file() for name in ("tailwind.css", "styles.css", "app.js"))
+    assert "https://" not in MARKUP
 
 
 # Q52c: the attributes the script's templates write
@@ -1474,7 +1448,7 @@ TAG = re.compile(r"<([A-Za-z][^\s/<>]*)([^<>]*)>")
 # Inside a tag: a name after white space, alone or with its value in double quotes, in single ones or bare. Read this way, a value is never taken for a name.
 ATTRIBUTE = re.compile(r"""\s+([^\s"'=<>/]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?""")
 MARKUP_TAGS = {  # none of them loads or sends anything without an address, and the addresses are Q52b's
-    "html", "head", "meta", "title", "script", "link", "style", "body",
+    "html", "head", "meta", "title", "script", "link", "body",
     "a", "article", "aside", "button", "div", "h1", "h2", "header", "input", "label", "main", "nav", "option", "p", "section", "select", "span",
     "table", "tbody", "th", "thead", "tr", "svg", "circle", "path", "rect",
 }
@@ -1505,7 +1479,7 @@ def test_no_tag_of_the_markup_carries_an_inline_handler():
     # A handler (`onload`, `onerror`, `onfocus`) runs its text as code, where none of the tests of the scripts reads. The names are what is left
     # inside a tag without the values, so a class or a label may begin with `on`; a handler does in any case, with or without quotes or a value.
     names = [name for _, inside in markup_tags() for name in ATTRIBUTE.findall(inside)]
-    assert {"class", "crossorigin", "aria-label"} <= set(names) and not [name for name in names if name.lower().startswith("on")]
+    assert {"class", "aria-label", "src", "href"} <= set(names) and not [name for name in names if name.lower().startswith("on")]
 
 
 # Q62: the `meta` tags of the markup
@@ -1517,8 +1491,7 @@ def test_meta_tags_are_the_three_of_today_in_the_head_and_none_has_http_equiv():
     metas = [inside for name, inside in markup_tags() if name.lower() == "meta"]
     head = MARKUP[MARKUP.index("<head>"):MARKUP.index("</head>")]
     assert metas == METAS and [head.count(f"<meta{inside}>") for inside in METAS] == [1, 1, 1]
-    # `http-equiv="refresh"` sends the page to another address without a script, and the same attribute can set a content security policy, which is
-    # S13's to decide. The list cannot be widened to either without this line saying what it is.
+    # `http-equiv="refresh"` sends the page to another address without a script, and the same attribute can set a content security policy.
     assert not [name for inside in METAS for name in ATTRIBUTE.findall(inside) if name.lower() == "http-equiv"]
 
 
@@ -1526,7 +1499,7 @@ def test_meta_tags_are_the_three_of_today_in_the_head_and_none_has_http_equiv():
 # Q52b reads six names for an address; one in an attribute of another name (`background`, `ping`, `manifest`, a `style`) went unseen. None of these
 # is such a name, none begins with `on` (Q60 holds that by itself) and `style` is not among them. Which tag carries a name, and its value, are not held.
 MARKUP_ATTRIBUTES = {
-    "charset", "content", "crossorigin", "href", "lang", "name", "rel", "src",  # the head, and the sidebar's links
+    "charset", "content", "href", "lang", "name", "rel", "src", "defer",  # local assets and the sidebar's links
     "aria-hidden", "aria-label", "class", "for", "id", "placeholder", "role", "title", "type", "value",
     "cx", "cy", "d", "fill", "height", "preserveAspectRatio", "r", "rx", "stroke", "stroke-linecap", "stroke-linejoin", "stroke-width", "viewBox", "width", "x", "y",  # the drawings
 }
@@ -1559,7 +1532,7 @@ def test_every_tag_with_a_target_opens_a_new_tab_and_says_noopener_noreferrer_an
 # Read with its comments, not as `STYLE`. `STYLE` cuts from `/*` to `*/` wherever they stand, and a browser does not when the mark stands in a
 # string: `content: "/*"; background: url(//h/p.gif); quotes: "*/"` loads the picture and would be cut out whole. The price: a comment that
 # says one of these words stops the test too. The stylesheet has no `url(#name)` of its own today, so none is let through.
-SHEET = re.search(r"(?s)<style>(.*?)</style>", PAGE).group(1)
+SHEET = STYLE_SOURCE
 
 
 def test_the_pages_own_stylesheet_loads_nothing_by_address():
@@ -1583,8 +1556,8 @@ def test_no_value_of_the_markup_names_an_address_in_the_stylesheets_way():
 # A browser turns `&#40;`, `&lpar;` or `&#117;` in a value into its character before it reads the value, so `fill="url&#40;//h/x.svg#p)"` is `url(`
 # to it and not to Q65. The markup's two `&` of today are held as they are spelled, with the sign after the name: both go on with `=`, which no
 # reference does, and a browser reads some old names without their `;`. The cost: a visible text that needs `&amp;` stops the test until it is listed.
-def test_the_markup_has_no_character_reference_only_the_two_ampersands_of_the_fonts_address():
-    assert re.findall(r"&\w*.?", MARKUP) == ["&family=", "&display="]
+def test_the_markup_has_no_character_references():
+    assert re.findall(r"&\w*.?", MARKUP) == []
 
 
 # S11d/S11h: only the API's fixed 429 sentences and fixed 502 sentence may be shown
@@ -1756,14 +1729,23 @@ async function runLoad({ fails = false, everLoaded = false, shownLoad = 0 } = {}
 BLOCK = re.compile(r"(?i)<(/?)(?:script|style)[^>]*>")
 
 
-def test_script_and_style_tags_are_the_four_of_today_as_written_and_each_is_closed_once():
+def test_dashboard_has_one_external_script_and_no_inline_code_tags():
     opening, closing = ([found.group(0) for found in BLOCK.finditer(PAGE) if found.group(1) == slash] for slash in ("", "/"))
-    # The page's own script says `<style>` twice, in two comments, where a browser reads no tag: those two are the last of the page, and its
-    # code without the comments names neither tag. What stands before them is the page's tags, in its order; the first is Q52b's, whole.
-    assert opening == [LOADS[0].removesuffix("</script>"), "<script>", "<style>", "<script>", "<style>", "<style>"]
-    assert BLOCK.findall(SCRIPT[len("<script>"):]) == ["", ""] and BLOCK.findall(CODE[1]) == []
-    # As many closing tags as opening ones, written bare too: one that is missing or one too many would move where a body ends.
-    assert closing == ["</script>", "</script>", "</style>", "</script>"]
+    assert opening == ['<script src="./app.js" defer>']
+    assert closing == ["</script>"]
+    assert not BLOCK.findall(CODE[1]) and not BLOCK.findall(CODE[0])
+
+
+def test_dashboard_has_no_remote_assets_or_inline_style_or_script():
+    assert not re.search(r'<script(?:\s[^>]*)?>\s*[^<]', PAGE)
+    assert "<style>" not in PAGE and "https://" not in PAGE
+    assert addresses(PAGE) == [("href", "./tailwind.css"), ("href", "./styles.css"), ("src", "./app.js")]
+
+
+def test_tailwind_is_prebuilt_for_local_use():
+    assert ".flex" in TAILWIND_CSS
+    assert ".md\\:flex-row" in TAILWIND_CSS
+    assert ".bg-ink" in TAILWIND_CSS
 
 
 # Q78: the page's script does not reach the `<style>` element by its place

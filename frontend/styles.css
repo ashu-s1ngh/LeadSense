@@ -1,0 +1,100 @@
+        :root {
+            color-scheme: light;
+            --motion-fast: 150ms;
+            --motion-base: 250ms;
+            --motion-slow: 400ms;
+            --motion-stagger: 40ms;
+            --motion-loop: 1s;
+            --motion-hold: 1600ms;
+            --motion-ease-enter: cubic-bezier(0, 0, .2, 1);
+            --motion-ease-exit: cubic-bezier(.4, 0, 1, 1);
+            --motion-ease-standard: cubic-bezier(.4, 0, .2, 1);
+            --focus-ring: #2563eb;
+        }
+        * { box-sizing: border-box; }
+        /* Q27a: one keyboard focus ring for whatever can take focus (links, buttons, fields, selects, rows built by the script, anything added later).
+           !important keeps a utility class from disabling it. Not motion: it appears at once, so it stays outside the reduced-motion block. */
+        :focus-visible { outline: 2px solid var(--focus-ring) !important; outline-offset: 2px !important; }
+        /* Dark surfaces hand a light ring down to the controls inside them. */
+        .bg-ink { --focus-ring: #fff; }
+        /* Q27c: the motion tokens are the page's only clock. Every link, button and text field fades the colours and the opacity it changes between
+           states (hover, focus, disabled) with the fast token, for everyone: a colour change is not movement. Zero specificity, so a rule that needs
+           something else simply says so. Nothing else is named: the search box's focus ring (a box-shadow) appears at once. */
+        :where(a, button, input) { transition-property: color, background-color, border-color, opacity; transition-duration: var(--motion-fast); transition-timing-function: var(--motion-ease-standard); }
+        body { margin: 0; background: #eaf3fa; }
+        .app-shell {
+            background-color: #17191c;
+            background-image: none;
+        }
+        .main-panel { box-shadow: -18px 0 36px rgba(23, 25, 28, .16); }
+        .soft-card { box-shadow: 0 10px 25px rgba(68, 92, 109, .06); }
+        .custom-scrollbar::-webkit-scrollbar { width: 7px; height: 7px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #d7e1e8; border-radius: 99px; }
+        .nav-item { color: #7f858a; }
+        .nav-item:hover, .nav-item.active { color: #fff; }
+        .nav-item.active::before { content: ''; position: absolute; left: -34px; top: 50%; width: 4px; height: 28px; border-radius: 0 5px 5px 0; background: #fff; transform: translateY(-50%); }
+        .lead-row { transition: background-color var(--motion-fast) var(--motion-ease-standard); }
+        .lead-row:hover { background: #f8fafb; }
+        .score-pill { min-width: 34px; }
+        .one-line { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+        .toast { opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) var(--motion-ease-exit); }
+        .toast.toast-shown { opacity: 1; transition-duration: var(--motion-base); transition-timing-function: var(--motion-ease-enter); }
+        .loading .sync-icon { animation: sync-pulse var(--motion-loop) var(--motion-ease-standard) infinite alternate; }
+        .sync-tick { display: none; }
+        .synced .sync-tick { display: block; }
+        .synced .sync-icon { display: none; }
+        .skeleton-bar { animation: sync-pulse var(--motion-loop) var(--motion-ease-standard) infinite alternate; }
+        @keyframes sync-pulse { to { opacity: .35; } }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes tick-in { from { opacity: 0; transform: scale(.5); } }
+        @keyframes skeleton-sweep { to { transform: translateX(100%); } }
+        @keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
+        /* Movement is opt-in: with "reduce motion" set, nothing below applies and the page is static and fully visible. */
+        @media (prefers-reduced-motion: no-preference) {
+            /* Q27b: a press is felt on every enabled <button> and on every link drawn as a box (a link with its own horizontal padding, like
+               "View" in a lead row), by element, so a button added later needs no class. Its easing is the controls' default above with
+               transform added to the list, here only, because a press is movement. */
+            :where(button, a[class*="px-"]) { transition-property: color, background-color, border-color, opacity, transform; }
+            :is(button:not(:disabled), a[class*="px-"]):active { transform: scale(.98); }
+            .toast { transform: translateY(12px); transition-property: opacity, transform; }
+            .toast.toast-shown { transform: translateY(0); }
+            .loading .sync-icon { animation: spin var(--motion-loop) linear infinite; }
+            .synced .sync-tick { animation: tick-in var(--motion-base) var(--motion-ease-enter) backwards; }
+            .rise-in { animation: rise-in var(--motion-base) var(--motion-ease-enter) backwards; animation-delay: calc(var(--motion-stagger) * var(--rise-step, 0)); }
+            .rise-1 { --rise-step: 1; }
+            .rise-2 { --rise-step: 2; }
+            .rise-3 { --rise-step: 3; }
+            .rise-4 { --rise-step: 4; }
+            .rise-5 { --rise-step: 5; }
+            .rise-6 { --rise-step: 6; }
+            .row-enter { animation: rise-in var(--motion-base) var(--motion-ease-enter) backwards; animation-delay: calc(var(--motion-stagger) * var(--row-step, 0)); }
+            .row-enter:nth-child(2) { --row-step: 1; }
+            .row-enter:nth-child(3) { --row-step: 2; }
+            .row-enter:nth-child(4) { --row-step: 3; }
+            .row-enter:nth-child(5) { --row-step: 4; }
+            .row-enter:nth-child(6) { --row-step: 5; }
+            .row-enter:nth-child(7) { --row-step: 6; }
+            .row-enter:nth-child(8) { --row-step: 7; }
+            .skeleton-bar { position: relative; overflow: hidden; animation: none; }
+            .skeleton-bar::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .65), transparent); transform: translateX(-100%); animation: skeleton-sweep var(--motion-loop) var(--motion-ease-standard) infinite; }
+            /* Q28b: a change of the score filter or of the sort runs inside a view transition (Q28a). The page as a whole takes no part in it: only the table's
+               wrapper has a name of its own, so only the table cross-fades and everything else just shows its new state. The group that holds the table's old and
+               new picture takes the fast token and the standard curve, and the two pictures inherit them. The fade itself and the change of height are the
+               browser's own. All of it sits inside this block, so with "reduce motion" none of it exists. */
+            :root { view-transition-name: none; }
+            .table-wrap { view-transition-name: lead-table; }
+            ::view-transition-group(lead-table) { animation-duration: var(--motion-fast); animation-timing-function: var(--motion-ease-standard); }
+        }
+        /* Q27b: stat cards lift under a pointer that can hover. On touch screens :hover sticks after a tap, so there the cards stay put.
+           The shadow stays fixed: only transform and opacity may move, and a fading shadow layer would be clipped by the first card's overflow. */
+        @media (prefers-reduced-motion: no-preference) and (hover: hover) {
+            article.soft-card { transition: transform var(--motion-fast) var(--motion-ease-standard); }
+            article.soft-card:hover { transform: translateY(-2px); }
+        }
+        /* Q41: only what no Tailwind class on the same element says. The mobile bar is horizontal; desktop keeps the vertical rail.
+           Q44b: the block ends right below md, at 767.98px, so a zoomed width cannot fall between the mobile and desktop layouts. */
+        @media (max-width: 767.98px) {
+            .nav-item.active::before { left: 50%; top: auto; bottom: -8px; width: 20px; height: 3px; border-radius: 999px; transform: translateX(-50%); }
+            .leads-table { min-width: 700px; }
+        }
