@@ -4,6 +4,22 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-12-03, session 32 continued: dashboard source regression checks
+
+**Q57:** Added a dashboard-source check rejecting `cloneNode`, `.src`/`.href` assignment, `.click()` and `image-set(` in either script. The focused test passes; all five injected mutation probes fail it.
+
+**Q58:** The markup tag inventory now reads the complete inline source rather than stripping line comments first, because `//` inside a template is text. The focused test passes, and a tag inserted after ` // ` in a template is detected.
+
+**Q66:** MDN's CSS `image()` reference says no browsers currently support it. The CSS Values and Units Level 4 draft describes `src()`; an integrated Chromium check reported `CSS.supports(...) == false` for both, and intercepted local probes observed no resource requests. Conservatively added both function names to the stylesheet and markup source checks, with a boundary preventing a match inside longer identifiers. Mutations of both sources with either function fail; `endsrc(` passes.
+
+**Q45:** The footer now formats the shown range and total with `en-US`. Its capped note says the load stopped at the 10,000 limit without claiming there were exactly 10,000 distinct leads. Node runtime coverage checks 1,234, 9,981 capped and exactly 10,000 leads, plus range endpoints above 1,000. Six targeted mutations fail.
+
+**Q47:** Added `role="img"` to the sidebar logo alongside its accessible name, and fixed the stats formatter to `en-US`. The focused regression fails when either change is removed.
+
+**Backend diagnosis:** Nothing was listening on port 8000. Uvicorn starts successfully, but `/health` initially returned 503 because the default SQLite database existed as a zero-byte file without migrations. Ran `alembic upgrade head`; `/health` now returns `{"status":"healthy","database":"connected"}`, `/leads/` returns 200 with an empty list, and `/dashboard/` returns 200. No configuration secrets were read.
+
+**Verification:** `tests/test_dashboard.py` passes (107 passed). The full suite passes (921 passed, 2 skipped, 1 deselected); only the known environment-only root-folder inventory test was deselected because the unrelated `_avast_` folder is present. `git diff --check` passes. Five checklist items since `a2db8ad` are complete and verified; the checkpoint is ready to push.
+
 ## 2026-12-03, session 32 continued: threat-model refresh and secret scanning
 
 **Q21:** Refactored the dashboard row renderer so an unusable or missing lead URL produces a title `<span>` and no View link; valid links retain both links. Added/updated the Node rendering and strict template checks.

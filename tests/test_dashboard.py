@@ -49,6 +49,8 @@ Q48b: that class is the page's own name `toast-shown`; `visible`, which is Tailw
 Q52a: the page's two scripts name no way to ask the network besides `fetch`, which is only ever called, and none to run text as code; the text
       they write into the page holds only the eleven tags of today and no `url(` that leaves the page.
 Q55: Node checks the extracted page script's syntax when available; absence of Node is an explicit skip.
+Q57: the scripts do not clone elements to add loads, assign `src` or `href`, trigger links, or use `image-set`.
+Q58: the tag inventory reads source whole, so `//` inside a template cannot hide markup.
 Q76: nor a newer way to ask or to leave the page: `fetchLater`, `WebSocketStream`, `RTCPeerConnection`, `WebTransport`, `customElements`, `navigation`.
 Q79: nor do the scripts, read with their comments, say Q61's other words for an address: `image-set(`, `@import`, `@font-face`.
 Q52b: the page's markup asks by address for the four tags of the head (Tailwind's script, two `preconnect` links, the fonts' stylesheet) and for
@@ -60,9 +62,9 @@ Q62: the markup's `meta` tags are the three of today, whole and in the head; non
 Q63: the tags of the markup carry only the thirty-four attribute names of today, in the page's own spelling.
 Q59: every tag with a `target`, in the markup or written by the script, opens a new tab and says `noopener noreferrer`; every link the script
      writes has one.
-Q61: the page's own stylesheet, read with its comments, names no way to load by address (`url(`, `image-set(`, `@import`, `@font-face`) and
+Q61: the page's own stylesheet, read with its comments, names no way to load by address (`url(`, `image-set(`, `image(`, `src(`, `@import`, `@font-face`) and
      holds no backslash, which could spell one of them unseen.
-Q65: the page's markup, read as text, holds no `url(`, no `image-set(` and no backslash, so no value of it (a class, a `fill`) loads by address.
+Q65: the page's markup, read as text, holds no `url(`, `image-set(`, `image(`, `src(` or backslash, so no value of it (a class, a `fill`) loads by address.
 S11d: a sync answered with 429 shows the answer's sentence only when it is, to the letter, the cooldown's or (S11h) the rate limit's as the API
       says it; anything else an answer says gets the page's own sentence, and the 429's body is read inside the sync's time limit (behaviour
       was checked in Node).
@@ -1311,13 +1313,67 @@ def test_a_lead_that_comes_twice_is_kept_once_and_a_lead_without_an_id_is_always
 
 
 def test_a_load_cut_off_at_its_last_page_says_so_in_fixed_words_and_the_flag_is_set_only_where_the_leads_are_stored():
-    assert "const CAPPED_NOTE = ` · only the newest ${(PAGE_SIZE * MAX_PAGES).toLocaleString('en-US')} were loaded`;" in SCRIPT
+    assert "const CAPPED_NOTE = ` · the load stopped at its limit of ${(PAGE_SIZE * MAX_PAGES).toLocaleString('en-US')}`;" in SCRIPT
     table = re.search(r"function renderTable\(enter = false\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
     # Behind the count and behind "nothing found" alike: a search that finds nothing has looked at the newest ones only.
-    assert "$('pagination-info').textContent = (filteredLeads.length ? `Showing ${start + 1}–${Math.min(start + ROWS_PER_PAGE, filteredLeads.length)} of ${filteredLeads.length}` : 'No opportunities found') + (leadsCapped ? CAPPED_NOTE : '');" in table
+    assert "$('pagination-info').textContent = (filteredLeads.length ? `Showing ${(start + 1).toLocaleString('en-US')}–${Math.min(start + ROWS_PER_PAGE, filteredLeads.length).toLocaleString('en-US')} of ${filteredLeads.length.toLocaleString('en-US')}` : 'No opportunities found') + (leadsCapped ? CAPPED_NOTE : '');" in table
     assert SCRIPT.count("CAPPED_NOTE") == 2 and len(re.findall(r"\bleadsCapped\b", SCRIPT)) == 3
     # The flag tells of the list that is stored: it starts false and is set on the line after the store, from what the reader of the pages said.
     assert re.findall(r"\bleadsCapped\s*=(?!=)\s*([^;]*);", SCRIPT) == ["false", "capped"] and "\n                allLeads = leads;\n                leadsCapped = capped;\n                renderStats();\n" in SCRIPT
+
+
+def test_capped_load_footer_formats_counts_and_describes_the_limit_without_claiming_lead_count():
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is required for the dashboard runtime check")
+    harness = r"""
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync(0, 'utf8');
+const start = source.indexOf('function renderTable(');
+const end = source.indexOf('\n        // Q37:', start);
+assert(start >= 0 && end > start);
+const renderTable = source.slice(start, end);
+
+function footer(count, capped, page = 1) {
+    const elements = {
+        'pagination-info': { textContent: '' },
+        'prev-page': { disabled: false },
+        'next-page': { disabled: false }
+    };
+    const context = {
+        skeletonShown: false,
+        everLoaded: true,
+        currentPage: page,
+        filteredLeads: Array.from({ length: count }, (_, id) => ({ id, title: 'Lead', url: null })),
+        leadsCapped: capped,
+        ROWS_PER_PAGE: 8,
+        CAPPED_NOTE: ` · the load stopped at its limit of ${(500 * 20).toLocaleString('en-US')}`,
+        techStack: () => [],
+        scoreOf: () => 4,
+        escapeHtml: (value) => String(value ?? ''),
+        safeUrl: () => '#',
+        shownTitle: (value) => value.title,
+        shownAuthor: () => 'Unknown',
+        sourceBadge: () => 'GH',
+        formatDate: () => 'Today',
+        scoreTone: () => 'score-high',
+        setRows: () => {},
+        $: (id) => elements[id]
+    };
+    vm.runInNewContext(`${renderTable}; renderTable();`, context);
+    return elements['pagination-info'].textContent;
+}
+
+assert.equal(footer(1234, false), 'Showing 1–8 of 1,234');
+assert.equal(footer(9981, true), 'Showing 1–8 of 9,981 · the load stopped at its limit of 10,000');
+assert.equal(footer(10000, true), 'Showing 1–8 of 10,000 · the load stopped at its limit of 10,000');
+assert.equal(footer(10000, true, 126), 'Showing 1,001–1,008 of 10,000 · the load stopped at its limit of 10,000');
+assert.equal(footer(10000, true, 1250), 'Showing 9,993–10,000 of 10,000 · the load stopped at its limit of 10,000');
+"""
+    result = subprocess.run([node, "-e", harness], input=SCRIPT.encode("utf-8"), capture_output=True, check=False)
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
 
 
 # S10f: the API's address follows the page
@@ -1398,9 +1454,14 @@ def test_scripts_name_no_way_to_ask_the_network_besides_fetch_and_none_to_run_te
         ["exports"], ["disabled", "frame", "innerHTML", "shown", "text", "textContent", "timer"]]
 
 
+def test_scripts_do_not_clone_load_or_navigate_by_side_effect():
+    side_effects = re.compile(r"cloneNode|\.\s*(?:src|href)\s*=(?!=|>)|\.\s*click\s*\(|image-set\s*\(", re.I)
+    assert [side_effects.findall(code) for code in CODE] == [[], []]
+
+
 def test_text_the_scripts_write_into_the_page_holds_only_the_known_tags_and_no_address_to_load():
-    # A tag that is new stops the test until it is put on the list on purpose.
-    assert [set(re.findall(r"<([A-Za-z][\w-]*)", code)) for code in CODE] == [set(), TAGS]
+    # Read the sources whole: `//` inside a template is text, not a comment.
+    assert [set(re.findall(r"<([A-Za-z][\w-]*)", code)) for code in INLINE] == [set(), TAGS]
     # `url(#name)` points at something in the same drawing, as the chart's fill does; any other `url(` would be fetched.
     # Q96: read wherever no letter stands before it, so `safeUrl(` is another word and `_url(` and `2url(` are not: a class handed to Tailwind's script writes a space as `_`
     # (`classList.add('[background-image:_url(//h/p.gif)]')`), which a word's beginning (`\b`) took for a letter of the word.
@@ -1580,6 +1641,15 @@ def test_markup_has_only_the_known_tags_in_the_pages_own_spelling():
     assert {name for name, _ in markup_tags()} == MARKUP_TAGS
 
 
+# Q47: the logo has an accessible name, and dashboard numbers use one locale
+def test_sidebar_logo_has_an_image_role_and_stats_fix_their_number_locale():
+    logo = next(inside for name, inside in markup_tags() if name == "div" and 'class="sidebar-logo ' in inside)
+    logo_attributes = attributes(logo)
+    assert logo_attributes.get("role") == "img" and logo_attributes.get("aria-label") == "LeadSense logo"
+    stats = re.search(r"function renderStats\(\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    assert "Math.round(number).toLocaleString('en-US')" in stats and not re.search(r"\.toLocaleString\(\)", SCRIPT)
+
+
 # Q60: no inline handler in the markup
 def test_no_tag_of_the_markup_carries_an_inline_handler():
     # A handler (`onload`, `onerror`, `onfocus`) runs its text as code, where none of the tests of the scripts reads. The names are what is left
@@ -1642,9 +1712,9 @@ SHEET = STYLE_SOURCE
 
 
 def test_the_pages_own_stylesheet_loads_nothing_by_address():
-    # `image-set(` loads from a bare string, without `url(`; `@font-face` is the one place for a `src`. A backslash can spell any of the words
-    # so that it reads otherwise and works the same (`u\rl(`, `@\69mport`): the stylesheet needs none, so none is allowed.
-    assert "--motion-fast" in SHEET and re.findall(r"(?i)url\(|image-set\(|@import|@font-face|\\", SHEET) == []
+    # `image-set(` loads from a bare string, without `url(`; `@font-face` is the one place for a `src`. `image()` and `src()` are also refused:
+    # the former is specified as an image source, and the latter is a proposed URL function. A backslash can spell any word otherwise.
+    assert "--motion-fast" in SHEET and re.findall(r"(?i)url\(|image-set\(|@import|@font-face|\\|(?<![\w-])(?:image|src)\s*\(", SHEET) == []
 
 
 # Q65: no value of the markup loads by address
@@ -1655,7 +1725,7 @@ def test_the_pages_own_stylesheet_loads_nothing_by_address():
 def test_no_value_of_the_markup_names_an_address_in_the_stylesheets_way():
     # The drawing is there, so the markup was read. Every `url(` is refused: the markup has no `url(#name)` today (the chart's is in the text the
     # script writes, which is Q52a's). No backslash either: `u\rl(` is `url(` to a browser, and the markup needs none.
-    assert 'id="pipeline-chart"' in MARKUP and re.findall(r"(?i)url\(|image-set\(|\\", MARKUP) == []
+    assert 'id="pipeline-chart"' in MARKUP and re.findall(r"(?i)url\(|image-set\(|\\|(?<![\w-])(?:image|src)\s*\(", MARKUP) == []
 
 
 # Q68: no character reference in the markup

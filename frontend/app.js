@@ -13,7 +13,7 @@
         // S9b: one load reads the leads in pages.
         const PAGE_SIZE = 500; // the most the API gives in one answer
         const MAX_PAGES = 20; // then the load stops with what it has, and the line under the table says so in these words
-        const CAPPED_NOTE = ` · only the newest ${(PAGE_SIZE * MAX_PAGES).toLocaleString('en-US')} were loaded`;
+        const CAPPED_NOTE = ` · the load stopped at its limit of ${(PAGE_SIZE * MAX_PAGES).toLocaleString('en-US')}`;
         // Q24: stand-in for one lead row while the first GET /leads/ runs. Same cells and paddings as a real row, and the first cell keeps a real row's avatar and two line boxes, so the table keeps its height when the answer lands.
         const SKELETON_ROW = '<tr class="skeleton-row" aria-hidden="true"><td class="max-w-[370px] px-5 py-4"><div class="flex items-center gap-3"><div class="skeleton-bar h-10 w-10 shrink-0 rounded-xl bg-slate-200"></div><div class="min-w-0"><p class="text-sm"><span class="skeleton-bar inline-block h-3 w-48 rounded bg-slate-200 align-middle"></span></p><p class="mt-1 text-[11px]"><span class="skeleton-bar inline-block h-2.5 w-28 rounded bg-slate-200 align-middle"></span></p></div></div></td><td class="px-4 py-4 text-sm"><span class="skeleton-bar inline-block h-3 w-14 rounded bg-slate-200 align-middle"></span></td><td class="max-w-[190px] px-4 py-4"><div class="flex flex-wrap gap-1.5"><span class="skeleton-bar h-5 w-12 rounded-md bg-slate-200"></span><span class="skeleton-bar h-5 w-16 rounded-md bg-slate-200"></span></div></td><td class="px-4 py-4 text-center"><span class="skeleton-bar inline-block h-6 w-9 rounded-full bg-slate-200 align-middle"></span></td><td class="px-5 py-4 text-right"><span class="skeleton-bar inline-block h-7 w-14 rounded-lg bg-slate-200 align-middle"></span></td></tr>';
         let allLeads = [];
@@ -186,7 +186,7 @@
             const scores = allLeads.map(scoreOf);
             const highMatches = scores.filter((score) => score >= 4).length;
             const average = count ? scores.reduce((sum, score) => sum + score, 0) / count : 0;
-            const whole = (number) => Math.round(number).toLocaleString();
+            const whole = (number) => Math.round(number).toLocaleString('en-US');
             const sources = new Set(allLeads.map((lead) => lead.source).filter(Boolean)).size;
             // Q12: counted in a Map, which has no names of its own: a tag called "constructor" is a tag like any other. The key is the text a row prints for the tag,
             // so the number 1 and the text "1" are one tag. A Map keeps the order of first sight and the sort is stable: among equal counts the tag seen first is on top.
@@ -285,7 +285,7 @@
                 }).join(''));
             }
             const totalPages = Math.ceil(filteredLeads.length / ROWS_PER_PAGE);
-            $('pagination-info').textContent = (filteredLeads.length ? `Showing ${start + 1}–${Math.min(start + ROWS_PER_PAGE, filteredLeads.length)} of ${filteredLeads.length}` : 'No opportunities found') + (leadsCapped ? CAPPED_NOTE : '');
+            $('pagination-info').textContent = (filteredLeads.length ? `Showing ${(start + 1).toLocaleString('en-US')}–${Math.min(start + ROWS_PER_PAGE, filteredLeads.length).toLocaleString('en-US')} of ${filteredLeads.length.toLocaleString('en-US')}` : 'No opportunities found') + (leadsCapped ? CAPPED_NOTE : '');
             $('prev-page').disabled = currentPage <= 1;
             $('next-page').disabled = currentPage >= totalPages || totalPages === 0;
         }
