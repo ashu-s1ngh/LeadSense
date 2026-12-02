@@ -137,6 +137,8 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 async def reject_foreign_origin_writes(request: Request, call_next):
     # CORS only hides the answer from other sites; the browser still sends the request.
     origin = request.headers.get("origin")
+    if request.method not in SAFE_METHODS and request.headers.get("sec-fetch-site", "").lower() == "cross-site":
+        return JSONResponse(status_code=403, content={"detail": "Origin not allowed"}, headers={"Connection": "close"})
     if request.method not in SAFE_METHODS and origin is not None:
         try:
             origin_parts = urlsplit(origin)

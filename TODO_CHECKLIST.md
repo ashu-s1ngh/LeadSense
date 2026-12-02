@@ -1,6 +1,6 @@
 # LeadSense TODO checklist
 
-**Current update (session 32 continued; supersedes the session 31 status below):** 263 done, 77 open. S7f, S7c, S4e, S39 and S10g are implemented and tested. Default links reject private/local destinations while allowing public DNS names and globally routable IPs; manual leads can only use the `manual` source; GitHub now uses REST API version `2026-03-10`; CORS defaults to no cross-origin origins while same-origin dashboard writes still work. The full suite reports 881 passed and 2 skipped; the only failure is the repository-root inventory check, because an empty `_avast_` environment folder is present. Excluding that environment-only check, all 881 tests pass. The folder is left untouched; the five-item checkpoint is ready to push.
+**Current update (session 32 continued; supersedes the session 31 status below):** 268 done, 72 open. Since the push `6a73dd2`, S10e, S11ae, S17c, S19 and S19f are implemented or confirmed and tested. The browser sync falls back safely for malformed 429 details; writes marked `Sec-Fetch-Site: cross-site` are refused even without `Origin`; the README documents API docs and `.env.example`. The full suite passes with 882 passed and 2 skipped when the environment-only root-folder inventory test is deselected. That test fails only because an empty `_avast_` folder is present; it remains untouched. The next five-item checkpoint is ready to push.
 
 **Current update (session 31 continued; this supersedes the earlier status snapshot below):** 258 done, 76 open (29 security, 1 harness, 1 bug, 29 quality, 16 features). The five items since `91e7765` (B16, Q13, Q121, Q14, and Q10) were tested and pushed as `961f1ae`. Q122 is the first completed item since that checkpoint; the dashboard suite passes (97 passed), and browser checks at 390x844 and 1280x800 confirm the responsive navigation, click-driven active state, main-panel scrolling, and no document-level horizontal overflow. Four further checklist items remain before the next five-item push. The previous full Windows suite passed (865 passed, 2 skipped); warnings-as-errors passed (864 passed, 2 skipped) with only the known root-folder inventory test deselected after `_avast_` reappeared.
 
@@ -740,7 +740,7 @@ Recommended order
     - What it cannot reach, written at the test: a file dropped into a running deployment; also a file that comes and goes between two runs, and what stands inside `index.html`. Known cost: an editor's temporary file in `frontend/` fails the suite for the moment it lies there, which is the test doing its work. Found beside it: `.env` in the folder was already caught, by accident of its path list, by `test_no_spelling_of_a_path_gets_a_file_outside_the_folder`.
     - 730 tests pass (571 security, 74 dashboard, 10 smoke, 75 sync), also with `-X dev -W error`.
 
-- [ ] S10e Optional: a write marked `Sec-Fetch-Site: cross-site` is refused (split from S10 on 2026-11-29, session 12; **second tester**, confirmed: such a write without an `Origin` header is accepted)
+- [x] S10e A write marked `Sec-Fetch-Site: cross-site` is refused even without `Origin` (fixed 403; sync fake is not called; test covers the missing-Origin case)
   - Why: a second line behind the origin check. Browsers send `Origin` on every cross-site `POST`, so this is not a hole today.
   - Files: `app/main.py` (`reject_foreign_origin_writes`), `tests/test_security.py`.
   - Steps: decide first whether it is worth a rule (proposal: yes, one condition in the existing check: a write whose `Sec-Fetch-Site` is `cross-site` gets the same 403; `same-origin`, `same-site`, `none` and a missing header pass, since tools such as curl send none).
@@ -1222,7 +1222,7 @@ Recommended order
     - Not done, said plainly: the page was not run in Node or a browser (S11ae). That a list gets the fallback is known from how `includes` compares (a list is never equal to a text), not from a run.
     - Notes of the agent, no item (the standing decision of session 21: a survivor of the text-rule kind becomes an item only if a person could write it by accident): a browser too old to know the second argument of `new Error` leaves the cause out, and a 429 there shows the backend-is-down sentence, the safe side; the held lines are found in the script with its comments, so the throw line could stand in a comment while a live line does something else, the kind Q83 to Q92 deal with.
 
-- [ ] S11ae The page's sync is run once with a 429 whose `detail` is a list and once with a text object (cut from S11j on 2026-11-30, session 23, second pass, before the round; waits for the owner)
+- [x] S11ae The page's sync was run with 429 `detail` as a list, a text object and an allowed string (Node runtime regression test; malformed shapes show only the generic fallback)
   - Why: S11j's change is held by the text of two lines; that the page then shows the fallback for a list is known from how `includes` compares, and has not been seen in a run. The earlier run of this kind (S11d, session 15) used Node.
   - Files: none in Git; a scratch runner under `.venv/tmp/dash/`.
   - Steps: needs the owner's word first: Node (and a browser) stand outside the project folder, and since 2026-11-30 (session 19) nothing outside it is run. With that word: a runner that loads the page's script with a stand-in `fetch` answering 429, once with `detail` as `[sentence]`, once as the sentence, once as an object with a `toString` that gives the sentence; read what `showToast` got.
@@ -1354,7 +1354,7 @@ Recommended order
     - Not reached: that the text `**docs_urls()` is what `FastAPI(` takes; held is what the app does with the setting on and with it off.
     - 790 tests pass (616 security, 88 dashboard, 11 smoke, 75 sync), also with `-X dev -W error`.
 
-- [ ] S17c The README names the docs setting (cut from S17 on 2026-11-29, session 15, first pass)
+- [x] S17c The README names `API_DOCS_ENABLED` and the `/docs`, `/redoc` and `/openapi.json` paths
   - Why: the README's table of settings lists every setting with its default and what it does; `API_DOCS_ENABLED` must be in it once the app uses it, with the reason it is off: the two pages load scripts from a CDN with a floating version onto an origin the write check trusts.
   - Files: `README.md`; the walkthrough's settings and threat model in the same turn.
   - Steps: one row in the table, and a look whether a test holds the table against `app/core/config.py` (if not, that is a new small item, not part of this one).
@@ -1373,7 +1373,7 @@ Recommended order
     - What the item asks, and the older test that holds each part: one fixed body for an error nobody caught, `{"detail": "Internal Server Error"}` (S44b chose the words of the status, not "Internal error"), the error's text nowhere in the answer, and the CORS header on it for an allowed origin: `test_uncaught_error_gets_one_fixed_500_through_every_layer_and_is_raised_again`. Logged once: the layer writes nothing and raises the same error again, so the server logs it once: the same test and `test_uncaught_error_layer_answers_once_or_not_at_all_and_raises_the_same_error`. Never `debug=True`: tried now on a copy, with `debug=True,` added to `FastAPI(...)`: `test_error_in_a_layer_outside_the_uncaught_error_layer_still_gets_starlettes_plain_500` fails (1 failed, 822 passed), as its comment says it would.
     - So nothing is left to do, and no test is added. What the layer cannot answer for is S44c's and S44d's, done. The backend agent got the first part of S19 in this round (S19a), the main session's choice.
 
-- [ ] S19 Secret handling (**confirmed**: a scan of all 11 commits found no secrets)
+- [x] S19 Secret handling (`.env.example` contains every setting with no token value; README recommends a no-repository-permissions token; `.env` is ignored; settings and database URL errors omit secret values; diff scan found no common token/private-key patterns)
   - Why: there is no `.env.example`, so the first real token is likely to be put in the wrong place. `.gitignore` already covers `.env*`, databases and key files.
   - Files: new `.env.example` (names and safe defaults only, no values for secrets), `README.md`.
   - Steps: list every setting; note that `GITHUB_TOKEN` should be a fine-grained token with no repository permissions (public search needs none).
@@ -1464,7 +1464,7 @@ Recommended order
     - `.env.example` at the root, as decided. The test, behind S19c's: `test_env_example_names_every_setting_once_and_holds_the_defaults(defaults)`, four asserts: the names of the lines that are not comments are `list(Settings.model_fields)`; every line matches `#.*|\w+=\S*`; `"GITHUB_TOKEN=" in lines`; `Settings(_env_file=ROOT / ".env.example") == defaults`. Nothing under `app/` changed.
     - Mutations, on a copy, that one test, first failing assert: a line taken out, a line twice, two lines swapped, `GITHUB_TOKN=` added: the names; `DB_ECHO=true`: the equality; `GITHUB_TOKEN=ghp_x`: the token's line. None of the six reached the pattern, so the agent ran one more: `DB_ECHO=false # off` fails it.
     - `git check-ignore -v .env.example` names the line `!.env.example`: the file is let through, and `git status` lists it as untracked. It is new and uncommitted; the commit is the owner's.
-- [ ] S19f The README says that `.env.example` is there (cut from S19 on 2026-12-01, session 27, second pass; waits for S19e)
+- [x] S19f The README tells users to copy `.env.example` to `.env` and notes that `.env` is ignored by Git
   - Why: the README's settings table tells the reader to keep values in `.env` and does not say that a file to copy exists.
   - Files: `README.md`.
   - Steps: one sentence above the settings table: copy `.env.example` to `.env` and change what is needed. Look first which tests read the README (`test_readme_run_advice_names_only_real_uvicorn_options`) and run the suite.

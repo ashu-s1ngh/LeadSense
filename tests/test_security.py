@@ -135,6 +135,14 @@ def test_foreign_origin_cannot_trigger_sync(client, fake_github, origin):
     assert github.calls == []
 
 
+def test_cross_site_fetch_metadata_cannot_trigger_sync_without_origin(client, fake_github):
+    github = fake_github()
+    response = client.post("/leads/sync", headers={"Sec-Fetch-Site": "cross-site"})
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Origin not allowed"}
+    assert github.calls == []
+
+
 def test_foreign_origin_cannot_create_a_lead(client):
     assert client.post("/leads/", json=LEAD, headers={"Origin": EVIL}).status_code == 403
     assert client.get("/leads/").json() == []

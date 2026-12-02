@@ -1711,6 +1711,16 @@ async function runLoad({ fails = false, everLoaded = false, shownLoad = 0 } = {}
     assert.deepEqual(result.feedback, ['GitHub rate limit reached. Try again later.']);
     assert.equal(result.jsonCalls, 1);
 
+    result = await run({ status: 429, ok: false, detail: ['GitHub rate limit reached. Try again later.'] });
+    assert.deepEqual(result.feedback, ['Sync failed. Check that the backend is running.']);
+
+    result = await run({
+        status: 429,
+        ok: false,
+        detail: { toString: () => 'GitHub rate limit reached. Try again later.' }
+    });
+    assert.deepEqual(result.feedback, ['Sync failed. Check that the backend is running.']);
+
     result = await run({ status: 502, ok: false, detail: 'Could not fetch leads from GitHub.' });
     assert.deepEqual(result.feedback, ['Could not fetch leads from GitHub.']);
 

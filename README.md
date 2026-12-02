@@ -76,7 +76,9 @@ By default uvicorn listens on `127.0.0.1`, so only this machine can reach the AP
 
 ### Configuration
 
-Settings are read from the environment or from a `.env` file in the folder the server is started from.
+Settings are listed with safe defaults in the checked-in `.env.example`. Copy it to `.env` and change what you need;
+`.env` is ignored by Git. Settings are read from the environment or from a `.env` file in the folder the server is
+started from.
 
 | Setting | Default | Meaning |
 |---|---|---|
