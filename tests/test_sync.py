@@ -14,6 +14,7 @@ from app.schemas.lead import LeadCreate
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import PER_PAGE, GitHubProvider
 from app.services.leads import save_new_leads
+from app.services.scorer import ProgressionEngine
 
 
 def url(number):
@@ -99,6 +100,27 @@ def test_manual_lead_uses_the_shared_scorer(client):
     assert response.status_code == 200
     assert response.json()["comfort_score"] == 5
     assert client.get("/leads/").json()[0]["comfort_score"] == 5
+
+
+def test_score_averages_skills_rounds_half_up_and_stays_within_zero_to_five():
+    engine = ProgressionEngine()
+    cases = (
+        (["python", "fastapi", "django"], 4),
+        (["python", "fastapi"], 5),
+        (["python", "unknown"], 3),
+        (["unknown"], 0),
+        ([], 0),
+        (["PYTHON"], 5),
+        (["python"] * 10, 5),
+    )
+
+    for tech_stack, expected in cases:
+        assert engine.calculate_score(tech_stack) == expected
+
+    engine.my_skills["overpowered"] = 20
+    engine.my_skills["underpowered"] = -20
+    assert engine.calculate_score(["overpowered"]) == 5
+    assert engine.calculate_score(["underpowered"]) == 0
 
 
 @CALLERS

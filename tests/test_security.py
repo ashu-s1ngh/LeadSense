@@ -7,6 +7,8 @@ import os
 import re
 import runpy
 import selectors
+import subprocess
+import subprocess
 import sys
 import time
 import traceback
@@ -40,7 +42,7 @@ from app.core.body_limit import BodyLimitMiddleware, BodyTooLarge, BodyTooSlow
 from app.core.config import Settings, settings
 from app.core.host_check import LET_IN, HostCheckMiddleware, let_in
 from app.core.security_headers import SECURITY_HEADERS, SecurityHeadersMiddleware
-from app.api.leads import SYNC_RATE_LIMITED, SYNC_TOO_SOON, sync_cooldown
+from app.api.leads import MANUAL_LEAD_RATE_LIMITED, SYNC_RATE_LIMITED, SYNC_TOO_SOON, sync_cooldown
 from app.core.uncaught_errors import UncaughtErrorMiddleware
 from app.db.models import Lead
 from app.db.session import anchored_url, engine, engine_options, get_db
@@ -48,7 +50,7 @@ from app.main import DASHBOARD_DIR, DashboardStaticFiles, app, build_scheduler, 
 from app.schemas.lead import TEXT_MAX_LENGTH, LeadCreate, LeadResponse
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import HEADERS, GitHubProvider, ProviderError, RateLimitError, TokenRefusedError
-from app.services.limits import Cooldown
+from app.services.limits import Cooldown, RateLimiter
 
 ALLOWED = settings.CORS_ORIGINS[0]
 EVIL = "https://evil.example"
@@ -409,26 +411,52 @@ def test_good_answer_still_passes(fake_github, issue, body, leads):
     assert len(asyncio.run(GitHubProvider().fetch_leads("fastapi"))) == leads
 
 
-# S19a: a setting that is refused at start-up is named, and its value is not printed
-def test_refused_setting_is_named_and_its_value_is_not_shown(tmp_path, monkeypatch):
+# B11: unknown `.env` keys are ignored, while invalid known settings still stop start-up without exposing values.
+def test_unknown_dotenv_key_is_ignored_and_known_invalid_setting_is_named(tmp_path, monkeypatch):
     env_file = tmp_path / ".env"
     env_file.write_text("GITHUB_TOKN=ghp_SECRETVALUE123\nSYNC_INTERVAL_MINUTES=sixty_SECRETVALUE456\n")
     monkeypatch.delenv("SYNC_INTERVAL_MINUTES")  # the environment wins over the file, and the tests set every known setting there
     with pytest.raises(ValidationError) as raised:
         Settings(_env_file=env_file)
     for shown in (str(raised.value), repr(raised.value)):
-        assert "GITHUB_TOKN" in shown and "SYNC_INTERVAL_MINUTES" in shown and "SECRETVALUE" not in shown
+        assert "GITHUB_TOKN" not in shown and "SYNC_INTERVAL_MINUTES" in shown and "SECRETVALUE" not in shown
+
+
+def test_unknown_dotenv_key_alone_does_not_stop_settings_loading(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text("GITHUB_TOKN=ghp_SECRETVALUE123\n")
+    assert Settings(_env_file=env_file).GITHUB_TOKEN.get_secret_value() == ""
+
+
+def test_ink_worktrees_are_ignored_by_the_repository_gitignore():
+    result = subprocess.run(
+        ["git", "check-ignore", "-v", ".ink/worktrees.noindex"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert ".gitignore" in result.stdout and ".ink/" in result.stdout
 
 
 # S19b: the address of a real database carries its password, so the printed settings leave the address out whole
 def test_database_url_is_read_whole_and_left_out_of_the_printed_settings(monkeypatch):
     url = "postgresql+asyncpg://lead:S3cr3tPw@db.example:5432/leads"
-    monkeypatch.setenv("Database_URL", url)  # the environment, since the tests set it there and it wins over a `.env` file
+    monkeypatch.setenv("DATABASE_URL", url)
     loaded = Settings(_env_file=None)
-    assert loaded.Database_URL == url
+    assert loaded.DATABASE_URL == url
     for shown in (repr(loaded), str(loaded)):
-        assert "S3cr3tPw" not in shown and "db.example" not in shown and "Database_URL" not in shown
+        assert "S3cr3tPw" not in shown and "db.example" not in shown and "DATABASE_URL" not in shown
         assert "PROJECT_NAME='LeadSense'" in shown  # the other settings are still printed
+
+
+def test_legacy_database_url_name_is_accepted_from_dotenv(tmp_path, monkeypatch):
+    url = "postgresql+asyncpg://lead:S3cr3tPw@db.example:5432/leads"
+    env_file = tmp_path / ".env"
+    env_file.write_text(f"Database_URL={url}\n")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    assert Settings(_env_file=env_file).DATABASE_URL == url
 
 
 # S19c: a wrongly typed address is refused by the settings in fixed words; SQLAlchemy's own error repeats a piece of it
@@ -436,11 +464,11 @@ def test_database_url_is_read_whole_and_left_out_of_the_printed_settings(monkeyp
     "postgresql+asyncpg://lead:S3cr3tPw", "postgresql+asyncpg://db.example:S3cr3tPw/leads", "postgresql+asyncpg//lead:S3cr3tPw@db.example/leads",
 ], ids=["no host", "password as the port", "no colon after the scheme"])
 def test_database_url_that_cannot_be_read_is_refused_and_no_piece_of_it_is_shown(monkeypatch, url):
-    monkeypatch.setenv("Database_URL", url)
+    monkeypatch.setenv("DATABASE_URL", url)
     with pytest.raises(ValidationError) as raised:
         Settings(_env_file=None)
     for shown in (str(raised.value), repr(raised.value), "".join(traceback.format_exception(raised.value))):
-        assert "Database_URL" in shown and "S3cr3tPw" not in shown
+        assert "DATABASE_URL" in shown and "S3cr3tPw" not in shown
     # S19d: holds `from None`; without it SQLAlchemy's error is chained behind ours and printed with the inner error
     assert "S3cr3tPw" not in "".join(traceback.format_exception(raised.value.errors()[0]["ctx"]["error"]))
 
@@ -469,9 +497,9 @@ def test_relative_sqlite_path_is_read_from_the_repo_folder_and_every_other_addre
 # address has no file, so the engine's address is compared too and no connection is made.
 def test_engine_is_built_from_the_anchored_address_and_no_second_engine_stands_beside_it():
     source = (ROOT / "app" / "db" / "session.py").read_text(encoding="utf-8")
-    line = "engine = create_async_engine(anchored_url(settings.Database_URL), **engine_options(settings.DB_ECHO))"
+    line = "engine = create_async_engine(anchored_url(settings.DATABASE_URL), **engine_options(settings.DB_ECHO))"
     assert source.split("\n").count(line) == 1 and source.count("create_async_engine(") == 1
-    assert engine.url == anchored_url(settings.Database_URL)
+    assert engine.url == anchored_url(settings.DATABASE_URL)
 
 
 # S19e: `.env.example` is the settings as shipped, written out: every name once, in the class's order, each value
@@ -643,6 +671,44 @@ def test_database_error_holds_no_lead_values(client, session_factory):
     written = f"{by_session.value} {by_session.value!r} {''.join(traceback.format_exception(by_session.value))}"
     assert "INSERT INTO leads" in written and MARKER not in written and "hidden-twin" not in written
     assert [row["title"] for row in client.get("/leads/").json()] == [lead["title"]]
+
+
+@pytest.mark.parametrize("author", ["", "  "])
+def test_empty_manual_author_is_stored_as_null(client, author):
+    lead = {**LEAD, "url": f"https://example.com/author/{len(author)}", "author": author}
+
+    response = client.post("/leads/", json=lead)
+
+    assert response.status_code == 200
+    assert response.json()["author"] is None
+
+
+def test_manual_lead_rate_limit_returns_a_fixed_429_per_client(client, monkeypatch):
+    limiter = RateLimiter(2, 60, clock=lambda: 1_000)
+    monkeypatch.setattr("app.api.leads.manual_lead_rate_limiter", limiter)
+
+    responses = [
+        client.post("/leads/", json={**LEAD, "url": f"https://example.com/manual/{number}"})
+        for number in (1, 2, 3)
+    ]
+
+    assert [response.status_code for response in responses] == [200, 200, 429]
+    assert responses[2].json() == {"detail": MANUAL_LEAD_RATE_LIMITED}
+    assert responses[2].headers["retry-after"] == "60"
+    assert "example.com/manual/3" not in responses[2].text
+    assert len(client.get("/leads/").json()) == 2
+
+
+def test_rate_limiter_separates_clients_and_expires_requests():
+    now = [0.0]
+    limiter = RateLimiter(2, 60, clock=lambda: now[0])
+
+    assert [limiter.claim("first"), limiter.claim("first"), limiter.claim("first")] == [0, 0, 60]
+    assert limiter.claim("second") == 0
+    now[0] = 59
+    assert limiter.claim("first") == 1
+    now[0] = 60
+    assert limiter.claim("first") == 0
 
 
 def test_statement_values_are_shown_only_with_echo_on(defaults):
@@ -1209,6 +1275,26 @@ def test_body_limit_defaults_to_64_kb(defaults):
     assert defaults.MAX_BODY_BYTES == settings.MAX_BODY_BYTES == LIMIT
 
 
+@pytest.mark.parametrize(("field", "maximum"), [
+    ("BODY_TIMEOUT_SECONDS", 300),
+    ("MAX_BODY_BYTES", 10_485_760),
+    ("SYNC_COOLDOWN_SECONDS", 3_600),
+    ("MANUAL_LEADS_PER_MINUTE", 300),
+])
+def test_settings_enforce_upper_bounds_without_echoing_input(field, maximum):
+    assert getattr(Settings(_env_file=None, **{field: maximum}), field) == maximum
+
+    with pytest.raises(ValidationError) as refused:
+        Settings(_env_file=None, **{field: maximum + 1})
+
+    shown = f"{refused.value} {refused.value!r}"
+    assert field in shown and str(maximum + 1) not in shown
+
+
+def test_manual_lead_rate_limit_defaults_to_30_per_minute(defaults):
+    assert defaults.MANUAL_LEADS_PER_MINUTE == settings.MANUAL_LEADS_PER_MINUTE == 30
+
+
 @pytest.mark.parametrize("size", ["0", "-1", "64", "32767", "64KB"])
 def test_body_limit_has_a_floor(size):
     with pytest.raises(ValidationError):
@@ -1570,7 +1656,7 @@ HOST_REFUSED = {"detail": "Invalid host header"}
 TABLE = {
     b"x-content-type-options": b"nosniff",
     b"x-frame-options": b"DENY",
-    b"content-security-policy": b"frame-ancestors 'none'",
+    b"content-security-policy": b"frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
     b"referrer-policy": b"no-referrer",
     b"cache-control": b"no-store",
 }
@@ -1837,6 +1923,12 @@ def test_sync_answers_carry_the_security_headers_too(client, fake_github):
 def test_the_table_is_the_five_headers_and_no_other():
     assert {name.lower().encode(): value.encode() for name, value in SECURITY_HEADERS.items()} == TABLE
     assert len(SECURITY_HEADERS) == 5
+
+
+def test_content_security_policy_blocks_base_objects_and_external_form_targets():
+    assert SECURITY_HEADERS["Content-Security-Policy"] == (
+        "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+    )
 
 
 # One layer, one value: a header of the table that an answer brings along is replaced, in any spelling and however
@@ -2368,7 +2460,7 @@ def test_job_read_anew_with_an_hour_in_the_cooldown_setting_still_runs_twice_in_
     name = "app.services.automation"
     job = runpy.run_path(str(ROOT / "app" / "services" / "automation.py"), run_name=name)["auto_sync_github_gigs"]
     assert sys.modules[name].auto_sync_github_gigs is auto_sync_github_gigs is not job
-    monkeypatch.setitem(job.__globals__, "session", session_factory)
+    monkeypatch.setitem(job.__globals__, "session_factory", session_factory)
     for number in (1, 2):
         github = fake_github([issue(number)])
         asyncio.run(job())
@@ -2388,7 +2480,7 @@ def test_job_module_imports_only_these_five_wherever_an_import_stands():
         "from sqlalchemy.exc import SQLAlchemyError",
         "from app.services.github import GitHubProvider, ProviderError",
         "from app.services.leads import save_new_leads",
-        "from app.db.session import AsyncSessionLocal as session",
+        "from app.db.session import AsyncSessionLocal as session_factory",
     ])
 
 
@@ -2413,7 +2505,7 @@ def test_app_names_cooldown_on_these_three_lines_and_nowhere_else():
             if "Cooldown" in {getattr(node, field, None) for field in ("id", "attr", "name", "asname")}
         ]
     assert named == [
-        ("app/api/leads.py", "from app.services.limits import Cooldown"),
+        ("app/api/leads.py", "from app.services.limits import Cooldown, RateLimiter"),
         ("app/api/leads.py", "sync_cooldown = Cooldown(settings.SYNC_COOLDOWN_SECONDS)"),
         ("app/services/limits.py", "class Cooldown:"),
     ]
@@ -2561,6 +2653,13 @@ def test_app_with_the_docs_setting_off_answers_404_on_each_docs_path(client):
     assert {name: getattr(app, name) for name in DOCS_OFF} == DOCS_OFF
 
 
+def test_fastapi_title_uses_the_project_name_setting(monkeypatch):
+    monkeypatch.setattr(settings, "PROJECT_NAME", "Agency")
+    again = runpy.run_path(str(ROOT / "app" / "main.py"))
+
+    assert again["app"].title == "Agency API"
+
+
 # S17d: with the setting off, three `None` written by hand in `FastAPI(` answer the same, and the setting would switch
 # nothing on. So the module is read anew with the setting on, as a server started with it reads it: the fresh app has
 # the four paths and FastAPI's own three arguments. No `with`: the lifespan must not run, or a scheduler would start.
@@ -2568,7 +2667,9 @@ def test_app_read_anew_with_the_docs_setting_on_answers_200_on_each_docs_path(mo
     monkeypatch.setattr(settings, "API_DOCS_ENABLED", True)
     again = runpy.run_path(str(ROOT / "app" / "main.py"))
     fresh = TestClient(again["app"], base_url=f"http://{HOST}")
-    assert [fresh.get(path).status_code for path in DOCS_PATHS] == [200] * 4
+    answers = [fresh.get(path) for path in DOCS_PATHS]
+    assert [answer.status_code for answer in answers] == [200] * 4
+    assert all(answer.headers["content-security-policy"] == SECURITY_HEADERS["Content-Security-Policy"] for answer in answers)
     assert {name: getattr(again["app"], name) for name in DOCS_ON} == DOCS_ON
 
 

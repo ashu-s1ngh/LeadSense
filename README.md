@@ -79,14 +79,15 @@ Settings are read from the environment or from a `.env` file in the folder the s
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `Database_URL` | `sqlite+aiosqlite:///./leadsense.db` | Database location. The server and Alembic resolve relative SQLite paths from the repo's folder. Run `alembic` from the repo root, or pass its `alembic.ini` with `-c` when starting elsewhere |
+| `DATABASE_URL` | `sqlite+aiosqlite:///./leadsense.db` | Database location. The legacy `Database_URL` name is also accepted. The server and Alembic resolve relative SQLite paths from the repo's folder. Run `alembic` from the repo root, or pass its `alembic.ini` with `-c` when starting elsewhere |
 | `CORS_ORIGINS` | ports 5500 and 8000 on `127.0.0.1` and `localhost` | Comma-separated pages allowed to call the API |
 | `ALLOWED_HOSTS` | `127.0.0.1,localhost` | Comma-separated host names the API answers to; a request under any other name gets 400. Plain names only, no `*` and no port; an IPv6 address in brackets, `[::1]` |
 | `SYNC_INTERVAL_MINUTES` | `60` | Minutes between background fetches (minimum 5) |
-| `SYNC_COOLDOWN_SECONDS` | `10` | Seconds that must pass after a sync was started through the API before the next one is let through; one asked for sooner gets 429 with `Retry-After`. `0` switches it off. The background fetch is not held back by it |
+| `SYNC_COOLDOWN_SECONDS` | `10` | Seconds that must pass after a sync was started through the API before the next one is let through; one asked for sooner gets 429 with `Retry-After`. `0` switches it off; maximum 3600. The background fetch is not held back by it |
+| `MANUAL_LEADS_PER_MINUTE` | `30` | Manual leads allowed per client address and process in a rolling minute (range 1–300); excess requests get 429 with `Retry-After` |
 | `GITHUB_TOKEN` | empty | Optional GitHub token; with one, GitHub's search allows 30 requests a minute and not 10. Use a fine-grained token with no repository permissions and keep it in `.env`, which Git ignores |
-| `MAX_BODY_BYTES` | `65536` | Largest request body accepted, in bytes; a larger one gets 413 (minimum 32768) |
-| `BODY_TIMEOUT_SECONDS` | `30` | Seconds a request body may take to arrive in full; a slower one gets 408 (minimum 5) |
+| `MAX_BODY_BYTES` | `65536` | Largest request body accepted, in bytes; a larger one gets 413 (minimum 32768, maximum 10485760) |
+| `BODY_TIMEOUT_SECONDS` | `30` | Seconds a request body may take to arrive in full; a slower one gets 408 (minimum 5, maximum 300) |
 | `SCHEDULER_ENABLED` | `true` | Set to `false` to run the API without the background fetch |
 | `DB_ECHO` | `false` | Set to `true` to print every SQL statement while debugging |
 | `LOG_LEVEL` | `INFO` | Lowest level of the app's own log lines that is written: `DEBUG`, `INFO`, `WARNING` or `ERROR`, in capitals; any other value stops the start. The scheduler's warnings (a missed run) are written whatever it says |
@@ -113,14 +114,17 @@ LeadSense/
 ├── alembic/                # Database migration scripts
 ├── app/
 │   ├── main.py             # FastAPI app and Lifespan manager (APScheduler)
-│   ├── core/               # App configuration and scorers
+│   ├── core/               # App configuration and shared middleware
 │   ├── db/
 │   │   ├── models.py       # SQLAlchemy ORM models (Lead)
 │   │   └── session.py      # Async engine and session factories
 │   ├── schemas/
 │   │   └── lead.py         # Pydantic validation models
 │   └── services/
-│       └── github.py       # Async web scraper/provider
+│       ├── automation.py   # Scheduled GitHub sync job
+│       ├── github.py       # Async GitHub provider
+│       ├── leads.py        # Lead persistence and shared creation logic
+│       └── scorer.py       # Lead skill scoring
 ├── frontend/
 │   └── index.html          # Edge-to-edge Tailwind dashboard
 ├── alembic.ini             # Alembic configuration

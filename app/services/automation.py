@@ -4,7 +4,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.services.github import GitHubProvider, ProviderError
 from app.services.leads import save_new_leads
-from app.db.session import AsyncSessionLocal as session
+from app.db.session import AsyncSessionLocal as session_factory
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +23,7 @@ async def auto_sync_github_gigs():
         return
 
     try:
-        async with session() as db:
+        async with session_factory() as db:
             saved_leads = await save_new_leads(db, fetched_leads)
     except SQLAlchemyError as e:
         # Type only: the error text carries the SQL statement with lead values.

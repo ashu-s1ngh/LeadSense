@@ -1,9 +1,12 @@
 import logging
 import os
 from errno import EINVAL
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 from app.api import leads
 from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import settings
@@ -12,10 +15,14 @@ from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.uncaught_errors import UncaughtErrorMiddleware
 from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from app.db.models import Lead
+from app.db.session import get_db
 from app.services.automation import auto_sync_github_gigs
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # The folder of the dashboard page, found from the place of this file: the folder the server is started in may be any.
 DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "frontend"
@@ -98,7 +105,7 @@ async def lifespan(app: FastAPI):
     undo_logging()
 
 app = FastAPI(
-    title="LeadSense API",
+    title=f"{settings.PROJECT_NAME} API",
     description="Personal developer opportunity discovery & skill progression engine",
     version="0.1.0",
     lifespan=lifespan,
@@ -190,8 +197,13 @@ async def root():
     return {"message": "Welcome to the LeadSense API!", "status": "active"}
 
 @app.get("/health")
-async def health_check():
-    return {"status": "healthy", "database": "not_connected"}
+async def health_check(db: AsyncSession = Depends(get_db)):
+    try:
+        await db.execute(select(Lead.id).limit(1))
+    except SQLAlchemyError as error:
+        logger.warning("Database health check failed: %s", type(error).__name__)
+        raise HTTPException(status_code=503, detail="Database unavailable") from None
+    return {"status": "healthy", "database": "connected"}
 
 # The page, from the API's own address: opened there it needs no second server. Mounted after every route, so it
 # stands in front of none; it answers only below `/dashboard/`, where no route is. The layers above stand in front

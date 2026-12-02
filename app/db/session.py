@@ -23,10 +23,10 @@ def anchored_url(value: str) -> URL:
         return url
     return url.set(database=str(ROOT / name))
 
-engine = create_async_engine(anchored_url(settings.Database_URL), **engine_options(settings.DB_ECHO))
+engine = create_async_engine(anchored_url(settings.DATABASE_URL), **engine_options(settings.DB_ECHO))
 
 # Shared with the test fixture so test sessions cannot drift from the real ones.
-SESSION_OPTIONS = dict(autocommit=False, autoflush=False, expire_on_commit=False, class_=AsyncSession)
+SESSION_OPTIONS = dict(autoflush=False, expire_on_commit=False, class_=AsyncSession)
 
 AsyncSessionLocal = async_sessionmaker(bind=engine, **SESSION_OPTIONS)
 

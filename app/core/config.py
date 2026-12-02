@@ -2,7 +2,7 @@ import re
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import AfterValidator, BeforeValidator, Field, SecretStr, field_validator
+from pydantic import AliasChoices, AfterValidator, BeforeValidator, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -26,7 +26,11 @@ def plain_token(secret: SecretStr) -> SecretStr:
 class Settings(BaseSettings):
     PROJECT_NAME: str = "LeadSense"
     # The address of a real database carries its password; `repr=False` leaves it out of `repr` and `str` of the settings.
-    Database_URL: str = Field(default="sqlite+aiosqlite:///./leadsense.db", repr=False)
+    DATABASE_URL: str = Field(
+        default="sqlite+aiosqlite:///./leadsense.db",
+        validation_alias=AliasChoices("DATABASE_URL", "Database_URL"),
+        repr=False,
+    )
     # Echo prints every SQL statement with its values, and only then do database errors show them too; keep it off.
     DB_ECHO: bool = False
     SCHEDULER_ENABLED: bool = True
@@ -38,13 +42,15 @@ class Settings(BaseSettings):
     GITHUB_TOKEN: Annotated[SecretStr, AfterValidator(plain_token), BeforeValidator(hide_token)] = SecretStr("")
     # Largest request body the API accepts, in bytes. The floor keeps every valid lead accepted
     # when the value is mistyped: the fullest one is about 22 KB in its longest JSON spelling.
-    MAX_BODY_BYTES: int = Field(default=65_536, ge=32_768)
+    MAX_BODY_BYTES: int = Field(default=65_536, ge=32_768, le=10_485_760)
     # Seconds a request body may take to arrive in full, counted from the first read; a slower one gets 408.
     # Thirty lets the largest body through at 17 kbit/s, a poor mobile line, and a lead of a few kilobytes
     # needs a fraction of that. The floor leaves time for lost packets to be sent again.
-    BODY_TIMEOUT_SECONDS: int = Field(default=30, ge=5)
+    BODY_TIMEOUT_SECONDS: int = Field(default=30, ge=5, le=300)
     # Seconds that must pass after a sync started over the API before the next one is let through; 0 switches this off.
-    SYNC_COOLDOWN_SECONDS: int = Field(default=10, ge=0)
+    SYNC_COOLDOWN_SECONDS: int = Field(default=10, ge=0, le=3_600)
+    # Manual lead creations allowed per client address in one minute.
+    MANUAL_LEADS_PER_MINUTE: int = Field(default=30, ge=1, le=300)
     # Browser origins that may call the API; comma-separated in the environment.
     # Port 5500 is the page from a second server. Port 8000 is the page the API serves itself, at `/dashboard/`:
     # a browser puts `Origin` on every `POST`, a same-origin one too, so that page's writes carry the API's own origin.
@@ -66,22 +72,21 @@ class Settings(BaseSettings):
     # mistyped value stops the start. No `CRITICAL`: the app has no such line, and nothing would be written at all.
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
-    # pydantic repeats a refused value in the text of its error, and that text is what the terminal or a log shows
-    # when the app does not start: a secret under a misspelt name (`GITHUB_TOKN`) would be printed there. With
-    # `hide_input_in_errors` the key and the fault are named and the value is left out; the start still stops.
-    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True, hide_input_in_errors=True)
+    # Unknown `.env` keys are ignored; for known settings, `hide_input_in_errors` keeps a refused input value out of
+    # startup errors and logs while still naming the field and the fault.
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True, extra="ignore", hide_input_in_errors=True)
 
     # SQLAlchemy's own error for an address it cannot read repeats the piece it stopped at, and with the `@host` left
     # out that piece is the password; the engine is built when the app is imported, so it would be printed at start-up.
     # Here the address is refused in fixed words, `from None` keeps SQLAlchemy's error from being chained behind
     # ours, and an address that can be read is handed back unchanged.
-    @field_validator("Database_URL")
+    @field_validator("DATABASE_URL")
     @classmethod
     def readable_url(cls, value):
         try:
             make_url(value)
         except Exception:
-            raise ValueError("Database_URL is not an address SQLAlchemy can read; it is written scheme://user:password@host:port/name") from None
+            raise ValueError("DATABASE_URL is not an address SQLAlchemy can read; it is written scheme://user:password@host:port/name") from None
         return value
 
     @field_validator("CORS_ORIGINS", mode="before")

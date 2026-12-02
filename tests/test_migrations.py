@@ -18,7 +18,7 @@ def test_alembic_anchors_relative_database_url_from_a_subdirectory(tmp_path):
     working = project / "nested"
     working.mkdir()
     env = os.environ.copy()
-    env["Database_URL"] = "sqlite+aiosqlite:///./migration%20test.db"
+    env["DATABASE_URL"] = "sqlite+aiosqlite:///./migration%20test.db"
     env["PYTHONPATH"] = os.pathsep.join(
         part for part in (str(project), env.get("PYTHONPATH", "")) if part
     )

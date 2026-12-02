@@ -1,9 +1,9 @@
 import logging
 import math
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
 from app.db.session import get_db
@@ -11,7 +11,7 @@ from app.db.models import Lead
 from app.schemas.lead import LeadCreate, LeadResponse
 from app.services.github import KEYWORD_PATTERN, GitHubProvider, RateLimitError, TokenRefusedError
 from app.services.leads import build_lead, save_new_leads
-from app.services.limits import Cooldown
+from app.services.limits import Cooldown, RateLimiter
 from app.services.scorer import ProgressionEngine
 
 logger = logging.getLogger(__name__)
@@ -24,6 +24,10 @@ sync_cooldown = Cooldown(settings.SYNC_COOLDOWN_SECONDS)
 SYNC_TOO_SOON = "Sync was started a moment ago. Try again shortly."
 SYNC_RATE_LIMITED = "GitHub rate limit reached. Try again later."  # the other 429: GitHub's limit, not the window
 
+MANUAL_LEAD_RATE_WINDOW_SECONDS = 60
+manual_lead_rate_limiter = RateLimiter(settings.MANUAL_LEADS_PER_MINUTE, MANUAL_LEAD_RATE_WINDOW_SECONDS)
+MANUAL_LEAD_RATE_LIMITED = "Manual lead creation limit reached. Try again later."
+
 # One answer of the lead list holds a page, not the table: the table grows with every sync, the answer must not.
 DEFAULT_LIMIT = 100
 MIN_LIMIT = 1  # a negative limit is no limit at all to SQLite
@@ -34,7 +38,16 @@ MIN_OFFSET = 0
 MAX_OFFSET = 1_000_000
 
 @router.post("/", response_model=LeadResponse)
-async def create_lead(lead_in: LeadCreate, db: AsyncSession = Depends(get_db)):
+async def create_lead(lead_in: LeadCreate, request: Request, db: AsyncSession = Depends(get_db)):
+    client_key = request.client.host if request.client else "unknown"
+    retry_after = manual_lead_rate_limiter.claim(client_key)
+    if retry_after:
+        raise HTTPException(
+            status_code=429,
+            detail=MANUAL_LEAD_RATE_LIMITED,
+            headers={"Retry-After": str(retry_after)},
+        )
+
     db_lead = build_lead(lead_in, ProgressionEngine())
 
     db.add(db_lead)

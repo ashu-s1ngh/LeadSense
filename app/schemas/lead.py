@@ -52,6 +52,11 @@ class LeadCreate(BaseModel):
     author: Optional[Author] = None
     tech_stack: list[Tag] = Field(default=[], max_length=TAGS_MAX_COUNT)
 
+    @field_validator("author")
+    @classmethod
+    def empty_author_is_none(cls, author: str | None) -> str | None:
+        return author or None
+
     @field_validator("url")
     @classmethod
     def url_uses_https(cls, url: HttpUrl) -> HttpUrl:

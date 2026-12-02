@@ -15,9 +15,9 @@ class ProgressionEngine:
         }
 
     def calculate_score(self, lead_tech_stack: list[str]) -> int:
-        score = 0
-        for tech in lead_tech_stack:
-            tech_lower = tech.lower()
-            if tech_lower in self.my_skills:
-                score += self.my_skills[tech_lower]
-        return score
+        if not lead_tech_stack:
+            return 0
+
+        score_total = sum(self.my_skills.get(tech.lower(), 0) for tech in lead_tech_stack)
+        score = (score_total + len(lead_tech_stack) // 2) // len(lead_tech_stack)
+        return min(5, max(0, score))

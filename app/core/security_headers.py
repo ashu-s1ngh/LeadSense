@@ -5,7 +5,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",  # an answer is what its Content-Type says, never guessed to be a script
     "X-Frame-Options": "DENY",  # no page may show an answer in a frame; for browsers older than the next line
-    "Content-Security-Policy": "frame-ancestors 'none'",  # the same, in today's form; it names nothing else
+    "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
     "Referrer-Policy": "no-referrer",  # a followed link tells the other site nothing about this address
     "Cache-Control": "no-store",  # leads are kept in no browser or proxy cache
 }

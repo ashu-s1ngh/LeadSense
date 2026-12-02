@@ -6,7 +6,7 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ## 2026-12-03, session 31: Windows portability and Alembic URL anchoring
 
-**Asked:** Continue completing the checklist one item at a time, testing after each five completed items and pushing then. The owner authorized removal of the exact empty `_avast_` directory and chose to continue with the next item while 1.7 remains open. The five-item checkpoint is due; its push is pending.
+**Asked:** Continue completing the checklist one item at a time, testing after each five completed items and pushing then. The owner authorized removal of the exact empty `_avast_` directory and chose to continue with the next item while 1.7 remains open. The five-item checkpoint was pushed as `49090ba`.
 
 **Changes for 1.7:** `tests/network_guard.py` now installs its `sendmsg` guard only where the socket supports it, and the smoke assertion is conditional. The full Windows run then exposed two additional portability cases: `StaticFiles` returned 500 for an overlong path that Windows reports as `EINVAL`, and symlink creation failed without Windows symlink privilege. `DashboardStaticFiles` now maps only Windows `EINVAL` to not-found and re-raises other errors; symlink tests skip only for `WinError 1314`. The strict app-import test now explicitly pins `errno` and `os`.
 
@@ -18,9 +18,19 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 **B4:** Manual lead creation now catches commit-time `IntegrityError`, rolls back the session, and returns a fixed 409 response. The focused regression test confirms a duplicate URL leaves exactly one stored lead and does not expose the database error. B4 is complete.
 
-**B6:** Manual creation now uses `build_lead(lead_in, ProgressionEngine())`, the same scoring path used for fetched leads. The focused regression test confirms a Python lead returns and stores score 5. B6 is complete; B5 is next.
+**B6:** Manual creation now uses `build_lead(lead_in, ProgressionEngine())`, the same scoring path used for fetched leads. The focused regression test confirms a Python lead returns and stores score 5. B6 is complete; B5 was next.
 
 **Five-item checkpoint:** With only `test_repo_root_holds_these_four_folders_and_no_other` deselected because `_avast_` reappears in the workspace, the Windows suite passes (838 passed, 2 skipped), both normally and under `-X dev -W error` with `PYTHONMALLOC=malloc`. The standard full run had passed once immediately after the authorized removal; the root folder later returned. POSIX validation is still required for 1.7. This completes five checklist items since the prior push.
+
+**B5:** `ProgressionEngine` now averages every stack entry, treats unknown skills as zero, rounds halves up, and clamps to 0–5. The dashboard now says `/ 5`, filters at 4+ and 5+, and uses 5/4 tone thresholds. Regression coverage verifies rounding, unknown and empty stacks, mixed case, repeated values, bounds, and the dashboard scale. `tests/test_sync.py` and `tests/test_dashboard.py` pass (171 passed); B5 is complete.
+
+**B9:** `/health` now runs `SELECT leads.id ... LIMIT 1` through `get_db`, so it checks both database connectivity and that the schema exists. It returns `connected` only on success; SQLAlchemy failures are logged by exception type and return a fixed 503. Healthy, query-error, and missing-table tests cover the route. `tests/test_smoke.py` and `tests/test_security.py` pass with only the recurring 1.7 root-folder check deselected (671 passed, 2 skipped); B9 is complete.
+
+**B15:** Added upper bounds of 300 seconds for `BODY_TIMEOUT_SECONDS`, 10,485,760 bytes for `MAX_BODY_BYTES`, and 3,600 seconds for `SYNC_COOLDOWN_SECONDS`. The parameterized test accepts each ceiling, rejects one-above, and verifies the submitted value is hidden. Updated the README; the related settings tests pass (22 passed). B15 is complete, with S46 next.
+
+**S46:** Added `base-uri 'none'`, `object-src 'none'`, and `form-action 'self'` to the CSP. Manual `POST /leads/` now uses a configurable per-client sliding window (default 30/minute, range 1–300) with a fixed 429 and `Retry-After`; the in-process tracker is capped at 1,024 clients. Tests cover client-key isolation, expiry, route response, default/maximum settings, and CSP on docs-enabled routes. Removing the CSP directives and bypassing the limiter each made its regression test fail. The security and smoke suites pass (679 passed, 2 skipped), normally and with warnings as errors, excluding only the known root-folder inventory check. S46 is complete; B11 is next.
+
+**B11:** Unknown `.env` keys now use `extra="ignore"`; `DATABASE_URL` is canonical with the old `Database_URL` alias preserved. Removed the placeholder URL from `alembic.ini`, corrected the README architecture tree, restored `.ink/` in `.gitignore`, normalized empty manual authors to `None`, and used `PROJECT_NAME` for the FastAPI title. Also modernized `select` imports, removed `autocommit=False`, and renamed the automation session factory to `session_factory`; `app/main.py` already had only one `leads` import. The focused B11 tests pass (15 passed). The full Windows suite passes (857 passed, 2 skipped), normally and with warnings as errors plus `PYTHONMALLOC=malloc`, excluding only the recurring root-folder inventory test. B11 is complete. This is the fifth completed item since commit `49090ba`, so the tested checkpoint is due for push.
 
 ---
 

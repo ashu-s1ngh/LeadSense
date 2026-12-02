@@ -46,7 +46,7 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = anchored_url(settings.Database_URL)
+    url = anchored_url(settings.DATABASE_URL)
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -72,7 +72,7 @@ async def run_async_migrations() -> None:
     """
 
     connectable = create_async_engine(
-        anchored_url(settings.Database_URL),
+        anchored_url(settings.DATABASE_URL),
         poolclass=pool.NullPool,
         **engine_options(settings.DB_ECHO),
     )

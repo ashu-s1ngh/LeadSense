@@ -12,7 +12,7 @@ TMP.mkdir(parents=True, exist_ok=True)
 os.environ["TMPDIR"] = str(TMP)
 tempfile.tempdir = None
 os.environ["PROJECT_NAME"] = "LeadSense"
-os.environ["Database_URL"] = "sqlite+aiosqlite://"
+os.environ["DATABASE_URL"] = "sqlite+aiosqlite://"
 # Two, the first two of the app's default: what the page must be able to read is asked from each, not only the first.
 os.environ["CORS_ORIGINS"] = "http://127.0.0.1:5500,http://localhost:5500"
 os.environ["ALLOWED_HOSTS"] = "127.0.0.1,localhost"
@@ -23,6 +23,7 @@ os.environ["MAX_BODY_BYTES"] = "65536"
 os.environ["BODY_TIMEOUT_SECONDS"] = "30"
 # Off: all tests share one app and many call the sync route, some twice. The cooldown's own tests bring one, with a clock.
 os.environ["SYNC_COOLDOWN_SECONDS"] = "0"
+os.environ["MANUAL_LEADS_PER_MINUTE"] = "30"
 # Off, as shipped: a value in the developer's shell or `.env` must not switch the docs pages on for the tests.
 os.environ["API_DOCS_ENABLED"] = "false"
 # As shipped: a value in the developer's shell or `.env` must not change the level the tests run with.
@@ -40,6 +41,7 @@ from app.db.base import Base
 from app.core.config import settings
 from app.db.session import SESSION_OPTIONS, engine_options, get_db
 from app.main import app
+from app.services.limits import RateLimiter
 from tests.network_guard import block_network
 
 
@@ -60,13 +62,18 @@ def session_factory(monkeypatch):
 
     asyncio.run(create_tables())
     factory = async_sessionmaker(bind=engine, **SESSION_OPTIONS)
-    monkeypatch.setattr("app.services.automation.session", factory)
+    monkeypatch.setattr("app.services.automation.session_factory", factory)
     yield factory
     asyncio.run(engine.dispose())
 
 
 @pytest.fixture
-def client(session_factory):
+def client(session_factory, monkeypatch):
+    monkeypatch.setattr(
+        "app.api.leads.manual_lead_rate_limiter",
+        RateLimiter(settings.MANUAL_LEADS_PER_MINUTE, 60),
+    )
+
     async def override_get_db():
         async with session_factory() as session:
             yield session

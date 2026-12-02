@@ -12,9 +12,12 @@ from pathlib import Path
 import anyio
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
 
 from app.core.config import settings
-from app.db.session import SESSION_OPTIONS, AsyncSessionLocal, engine_options
+from app.db.session import SESSION_OPTIONS, AsyncSessionLocal, engine_options, get_db
 from app.main import LOG_HANDLER, app, setup_logging, undo_logging
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import GitHubProvider, ProviderError
@@ -27,6 +30,56 @@ def test_root_is_alive(client):
     response = client.get("/")
     assert response.status_code == 200
     assert response.json()["status"] == "active"
+
+
+def test_health_reports_a_connected_database(client):
+    response = client.get("/health")
+
+    assert (response.status_code, response.json()) == (
+        200,
+        {"status": "healthy", "database": "connected"},
+    )
+
+
+def test_health_reports_unavailable_when_the_leads_table_is_missing(client, monkeypatch):
+    async def database_without_tables():
+        blank_engine = create_async_engine(
+            "sqlite+aiosqlite://",
+            poolclass=StaticPool,
+            **engine_options(settings.DB_ECHO),
+        )
+        try:
+            factory = async_sessionmaker(bind=blank_engine, **SESSION_OPTIONS)
+            async with factory() as session:
+                yield session
+        finally:
+            await blank_engine.dispose()
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, database_without_tables)
+    response = client.get("/health")
+
+    assert (response.status_code, response.json()) == (
+        503,
+        {"detail": "Database unavailable"},
+    )
+
+
+def test_health_returns_a_fixed_error_when_the_database_query_raises(client, monkeypatch):
+    class BrokenSession:
+        async def execute(self, statement):
+            raise SQLAlchemyError("sensitive database detail")
+
+    async def broken_database():
+        yield BrokenSession()
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, broken_database)
+    response = client.get("/health")
+
+    assert (response.status_code, response.json()) == (
+        503,
+        {"detail": "Database unavailable"},
+    )
+    assert "sensitive database detail" not in response.text
 
 
 def test_leads_start_empty(client):

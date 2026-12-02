@@ -963,11 +963,27 @@ def test_every_other_piece_of_outside_text_is_the_whole_content_of_a_box_of_its_
     assert own_properties({"score-pill"}) == {"min-width"}
     # Q120: and the pill's class text ends in what `scoreTone` hands back, so its texts are the pill's classes too: the function is there once, it has three `return`s, each a
     # text between quotes, and the three texts are these, in their order. `hidden` in the last text, `min-w-0` in the first, a fourth `return` that hands back a name, a text with
-    # `+ ' hidden'` behind it and a second `function scoreTone(score) { return 'hidden'; }` each passed every test. Not seen, on purpose: the bands (`7` and `4` fit a score of
-    # 0 to 10 and change with B5, which tests them itself); the name given another meaning, as Q104's. The cost: a wanted new colour changes the list on purpose.
+    # `+ ' hidden'` behind it and a second `function scoreTone(score) { return 'hidden'; }` each passed every test. Not seen, on purpose: the bands (B5 tests its 0-to-5
+    # thresholds); the name given another meaning, as Q104's. The cost: a wanted new colour changes the list on purpose.
     tone = SCRIPT[SCRIPT.index("function scoreTone(score) {"):].partition("\n        }\n")[0]
     assert SCRIPT.count("function scoreTone(") == 1 and tone.count("return") == 3
     assert re.findall(r"return '([^']*)';", tone) == ["bg-emerald-50 text-emerald-700", "bg-amber-50 text-amber-700", "bg-slate-100 text-slate-500"]
+
+
+def test_score_filter_and_tones_match_the_zero_to_five_scale():
+    assert "/ 5</span>" in PAGE
+    assert "/ 10" not in PAGE
+
+    score_filter = re.search(r'<select id="score-filter"[^>]*>(.*?)</select>', PAGE, re.S)
+    assert score_filter
+    assert re.findall(r'<option value="([^"]+)">([^<]+)</option>', score_filter.group(1)) == [
+        ("all", "All scores"),
+        ("4", "Score 4+"),
+        ("5", "Score 5+"),
+    ]
+
+    tone = SCRIPT[SCRIPT.index("function scoreTone(score) {"):].partition("\n        }\n")[0]
+    assert re.findall(r"if \(score >= (\d+)\)", tone) == ["5", "4"]
 
 
 # Q43: the source badge never cuts a character in half
