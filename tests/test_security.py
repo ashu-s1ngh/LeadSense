@@ -38,7 +38,7 @@ from starlette.responses import PlainTextResponse
 from starlette.routing import Mount
 from starlette.testclient import WebSocketDenialResponse
 
-from app.core.body_limit import BodyLimitMiddleware, BodyTooLarge, BodyTooSlow
+from app.core.body_limit import BodyLimitMiddleware, BodyTooLarge, BodyTooSlow, JSONDepthGuard
 from app.core.config import Settings, settings
 from app.core.host_check import LET_IN, HostCheckMiddleware, let_in
 from app.core.security_headers import SECURITY_HEADERS, SecurityHeadersMiddleware
@@ -457,6 +457,28 @@ def test_ink_worktrees_are_ignored_by_the_repository_gitignore():
         check=True,
     )
     assert ".gitignore" in result.stdout and ".ink/" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".envrc", "prod.env", "env.local", "uvicorn.log", "nohup.out", "leadsense.db.bak",
+        "leads.sqlite-wal", "backup.sql", "id_rsa", "cert.p12", "certificate.pfx", ".DS_Store",
+        ".vscode/settings.json", ".ink/worktrees.noindex",
+    ],
+)
+def test_common_secret_log_backup_and_local_files_are_ignored(path):
+    result = subprocess.run(
+        ["git", "check-ignore", "-q", path],
+        cwd=ROOT,
+        check=False,
+    )
+    assert result.returncode == 0
+
+
+def test_env_example_is_not_ignored():
+    result = subprocess.run(["git", "check-ignore", "-q", ".env.example"], cwd=ROOT, check=False)
+    assert result.returncode == 1
 
 
 # S19b: the address of a real database carries its password, so the printed settings leave the address out whole
@@ -1032,34 +1054,30 @@ def test_answer_lists_the_first_32_errors_and_says_when_there_were_more(client, 
     assert len(response.content) < 6_000
 
 
-# S37, case 1: deep nesting is refused like any other wrong value.
-# It was a 500 while the 422 answer repeated the input: writing 1,000 nested lists into it raised `RecursionError`.
-# 2,000 levels: twice that, and still shallow enough for the JSON parser on a 1 MB thread stack.
+# S37, case 1: shallow invalid nesting is a normal validation error; the new S16c limit refuses deeper JSON first.
 def nested(depth, key="title"):
     return json.dumps({**LEAD, key: None}).replace("null", "[" * depth + "]" * depth)
 
 
-@pytest.mark.parametrize("depth, key, error", [
-    (50, "title", ("string_type", ["body", "title"], "Input should be a valid string")),
-    (2_000, "title", ("string_type", ["body", "title"], "Input should be a valid string")),
-    (2_000, "tech_stack", ("string_type", ["body", "tech_stack", 0], "Input should be a valid string")),
-    (2_000, "unknown", ("extra_forbidden", ["body", "unknown"], "Extra inputs are not permitted")),
+@pytest.mark.parametrize("depth, key, expected", [
+    (50, "title", (422, {"detail": [{"type": "string_type", "loc": ["body", "title"], "msg": "Input should be a valid string"}]})),
+    (63, "title", (422, {"detail": [{"type": "string_type", "loc": ["body", "title"], "msg": "Input should be a valid string"}]})),
+    (2_000, "title", (400, {"detail": "JSON nesting depth exceeded"})),
+    (2_000, "tech_stack", (400, {"detail": "JSON nesting depth exceeded"})),
+    (2_000, "unknown", (400, {"detail": "JSON nesting depth exceeded"})),
 ])
-def test_deeply_nested_body_is_refused_not_a_crash(client, depth, key, error):
+def test_deeply_nested_body_is_refused_not_a_crash(client, depth, key, expected):
     response = client.post("/leads/", content=nested(depth, key), headers=AS_JSON)
-    assert response.status_code == 422
-    assert response.json() == {"detail": [dict(zip(("type", "loc", "msg"), error))]}
+    assert (response.status_code, response.json()) == expected
     listed = client.get("/leads/")
     assert (listed.status_code, listed.json()) == (200, [])
 
 
 def test_body_too_deep_for_the_json_parser_gets_a_fixed_400(client, monkeypatch):
-    # The parser stops when the stack is full (about 131,000 levels on 16 MB); FastAPI answers for it.
-    # Out of reach since S16a: this 2 MB body gets 413, and the 32,000 levels that fit in 64 KB are parsed.
-    # The limit is raised for this test alone, to keep the proof for a server that is set to accept more.
+    # This body is larger than the normal limit, so raise it to prove the depth guard runs before the JSON parser.
     monkeypatch.setattr(settings, "MAX_BODY_BYTES", 4_000_000)
     response = client.post("/leads/", content=nested(1_000_000), headers=AS_JSON)
-    assert (response.status_code, response.json()) == (400, {"detail": "There was an error parsing the body"})
+    assert (response.status_code, response.json()) == (400, {"detail": "JSON nesting depth exceeded"})
     listed = client.get("/leads/")
     assert (listed.status_code, listed.json()) == (200, [])
 
@@ -1298,6 +1316,31 @@ def test_body_limit_is_exact(client):
     assert client.post("/leads/", content=padded(LIMIT), headers=AS_JSON).status_code == 200
     assert client.post("/leads/", content=padded(LIMIT + 1), headers=AS_JSON).status_code == 413
     assert len(client.get("/leads/").json()) == 1
+
+
+def test_json_nesting_above_the_fixed_limit_is_refused(client):
+    nested = "[" * 65 + "0" + "]" * 65
+    response = client.post("/leads/", content=nested, headers=AS_JSON)
+    assert (response.status_code, response.json()) == (400, {"detail": "JSON nesting depth exceeded"})
+
+
+def test_json_depth_guard_carries_string_escape_state_across_chunks():
+    guard = JSONDepthGuard(maximum=1)
+    assert guard.feed(b'{"x":"' + bytes([0x5C]))
+    assert guard.feed(b'"[[{')
+    assert guard.feed(b'"}')
+
+    guard = JSONDepthGuard(maximum=2)
+    assert guard.feed(b'[[')
+    assert not guard.feed(b'[')
+
+
+def test_brackets_inside_a_json_string_do_not_count_toward_nesting(client):
+    response = client.post(
+        "/leads/",
+        json={"title": 'a' + '[{}]' * 40, "url": "https://example.com/gig/1", "source": "manual"},
+    )
+    assert response.status_code == 200
 
 
 @pytest.mark.parametrize("declared, status, body_asked_for", [(LIMIT + 1, 413, False), (LIMIT, 422, True)])

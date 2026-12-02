@@ -1,6 +1,6 @@
 # LeadSense TODO checklist
 
-**Current update (session 32 continued; supersedes the session 31 status below):** 268 done, 72 open. Since the push `6a73dd2`, S10e, S11ae, S17c, S19 and S19f are implemented or confirmed and tested. The browser sync falls back safely for malformed 429 details; writes marked `Sec-Fetch-Site: cross-site` are refused even without `Origin`; the README documents API docs and `.env.example`. The full suite passes with 882 passed and 2 skipped when the environment-only root-folder inventory test is deselected. That test fails only because an empty `_avast_` folder is present; it remains untouched. The next five-item checkpoint is ready to push.
+**Current update (session 32 continued; supersedes the session 31 status below):** 273 done, 67 open. Since `709c02e`, S16c, S20, S25, S25c and S43 are implemented or explicitly resolved: JSON nesting is capped, logs and database paths were verified, permissions remain deferred for this single-user Windows-local app, and common secrets/logs/backups are ignored. The suite passes with 901 passed and 2 skipped when the environment-only root-folder inventory test is deselected. The next five-item checkpoint is ready to push.
 
 **Current update (session 31 continued; this supersedes the earlier status snapshot below):** 258 done, 76 open (29 security, 1 harness, 1 bug, 29 quality, 16 features). The five items since `91e7765` (B16, Q13, Q121, Q14, and Q10) were tested and pushed as `961f1ae`. Q122 is the first completed item since that checkpoint; the dashboard suite passes (97 passed), and browser checks at 390x844 and 1280x800 confirm the responsive navigation, click-driven active state, main-panel scrolling, and no document-level horizontal overflow. Four further checklist items remain before the next five-item push. The previous full Windows suite passed (865 passed, 2 skipped); warnings-as-errors passed (864 passed, 2 skipped) with only the known root-folder inventory test deselected after `_avast_` reappeared.
 
@@ -308,7 +308,7 @@ Recommended order
     - Mutation checks, each on its own copy under `.venv/tmp/mut/s16b/`, all 13 caught: no counting; counting without stopping; `>=` on the count; limit read at import; `>=` on the declared check; declared check removed; a plain declared length believed; the app's 400 not dropped; no 413 after the stop; late error swallowed; 413 sent while already answering; both other middleware positions.
     - Not covered: nothing was run on a real server (every check is a direct ASGI call; Q15). A body that arrives very slowly has no time limit (new item S16e). The unread remainder after a refusal (S16d). The depth limit (S16c).
 
-- [ ] S16c Optional: a fixed limit on JSON nesting depth (split from S16 on 2026-11-28; only if the owner wants it)
+- [x] S16c JSON bodies are limited to 64 levels of nesting (streaming guard ignores delimiters inside escaped strings; over-depth bodies get a fixed 400; tests cover chunk boundaries and strings)
   - Why: see the "Session 6" line on S16a. Nothing crashes without it. With the 64 KB limit a body can hold at most about 32,000 levels, which is parsed and answered 422. The gain would be less work per refused request and an answer that does not depend on the stack size.
   - Files: `app/main.py`, `tests/test_security.py`.
   - Steps: after S16b (which already holds the raw bytes as they arrive): count bracket depth outside strings in the raw body and refuse above a fixed depth, for example 64, with a fixed 400 or 422. Mind brackets inside strings and escaped quotes.
@@ -1473,7 +1473,7 @@ Recommended order
 
 
 
-- [ ] S20 Logging without leaks (**read**)
+- [x] S20 Logging without leaks (provider/token and unexpected-error cases keep secrets and upstream bodies out of answers and logs; fake-token regression test passes; logs contain status/counts or fixed/type-only errors)
   - Why: the job uses `print`; there is no record of who triggered a sync. When logging is added, headers and tokens must never be written.
   - Files: `app/services/automation.py`, `app/services/github.py`, `app/api/leads.py`.
   - Steps: `logging.getLogger(__name__)`; log counts and status codes, never headers, tokens or full response bodies.
@@ -1530,7 +1530,7 @@ Recommended order
     - Mutations, tried, the security file: the provider's line back to its `print`: 11 failed; the other line back to its `print`: 1 failed; `e` for `type(e).__name__` behind `except Exception`: 1 failed; `logger.exception` for the provider's line: 11 failed.
     - Also for the agent: the comments of the four tests and of the job's two `except` lines say "prints" or "printed line" in places: mend the words that are no longer true, nothing else. Done when as above, with 833 tests.
 
-- [ ] S25 Database file location and permissions (**read**)
+- [x] S25 Database file location (relative SQLite paths and Alembic are anchored to the repo root; retain `./leadsense.db` to avoid silently switching existing data; permissions are resolved separately in S25c)
   - Why: `./leadsense.db` is created in whatever folder the server is started from, with default permissions (readable by other users on a shared machine).
   - Files: `app/core/config.py`, `app/db/session.py`, `.gitignore`, `README.md`.
   - Steps: default to `data/leadsense.db` relative to the repo, create `data/` with mode `0700`, ignore `data/` in git.
@@ -1572,7 +1572,7 @@ Recommended order
   - Tests: `test_alembic_anchors_relative_database_url_from_a_subdirectory` copies the app and migrations under `.venv/tmp`, runs online and offline Alembic from a nested directory, and verifies the URL-encoded `%20` filename resolves in the copied repo root, not the nested directory.
   - Result: the new migration test and the S25a/S25b URL tests pass. The full suite passes apart from the unrelated 1.7 root-folder inventory failure when `_avast_` has reappeared.
 
-- [ ] S25c The database file's permissions (cut from S25 on 2026-12-01, session 29, eighth pass; **read**; waits: the recommendation of session 3 defers it)
+- [x] S25c The database file's permissions (decision: defer owner-only permissions for this single-user local app; do not move the existing DB or apply non-portable Windows ACL changes; revisit before shared deployment)
   - Why: the file is created with mode `0o644`, readable by every account of the machine (S25's review). It matters on a shared machine.
   - Files: to be decided: `app/db/session.py` or the lifespan; `.gitignore`; `README.md`.
   - Steps: decide first between the file's own mode (`0600`, set when the app starts, and SQLite's side files take the mode of the main file) and a folder `data/` of mode `0700` that holds it (which moves the file: see S25's note on why it was not moved). Then one item of that size.
@@ -1823,7 +1823,7 @@ Recommended order
   - Tests: the four values above are refused or normalised; defaults hold only the API's own origins after S10.
   - Done when: tests pass.
 
-- [ ] S43 `.gitignore` misses common secret, log and backup names (**Review 2026-11-28**, **confirmed** with `git check-ignore`)
+- [x] S43 `.gitignore` misses common secret, log and backup names (added env/log/backup/database/key/certificate/editor patterns and `.ink/`; parameterized `git check-ignore` tests pass; no tracked file matches)
   - Why: ignored today: `.env`, `.env.*`, `*.db`, `*.sqlite`, `*.pem`, `*.key`. Not ignored: `.envrc`, `prod.env`, `env.local`, `uvicorn.log`, `nohup.out`, `leadsense.db.bak`, `leads.sqlite-wal`, `backup.sql`, `id_rsa`, `cert.p12`, `.DS_Store`, `.vscode/`. A `git add -A` after a backup or a log redirect would stage lead data or a key. `.ink/` is missing too (B11).
   - Files: `.gitignore`, `tests/test_security.py`.
   - Steps: add `*.env`, `.envrc`, `*.log`, `nohup.out`, `*.bak`, `*.sql`, `*.sqlite*`, `*.db.*`, `id_rsa*`, `*.p12`, `*.pfx`, `.DS_Store`, `.vscode/`, `.ink/`. Check that no tracked file matches a new pattern (`git ls-files -ci --exclude-standard` prints nothing) and that `.env.example` is still not ignored.

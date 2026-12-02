@@ -19,8 +19,41 @@ class BodyTooSlow(BodyRefused):
     pass
 
 
+class BodyTooDeep(BodyRefused):
+    pass
+
+
 TOO_LARGE = (413, "Request body too large")
 TOO_SLOW = (408, "Request body took too long")
+TOO_DEEP = (400, "JSON nesting depth exceeded")
+MAX_JSON_DEPTH = 64
+
+
+class JSONDepthGuard:
+    def __init__(self, maximum: int = MAX_JSON_DEPTH) -> None:
+        self.maximum = maximum
+        self.depth = 0
+        self.in_string = False
+        self.escaped = False
+
+    def feed(self, chunk: bytes) -> bool:
+        for byte in chunk:
+            if self.in_string:
+                if self.escaped:
+                    self.escaped = False
+                elif byte == 0x5C:
+                    self.escaped = True
+                elif byte == 0x22:
+                    self.in_string = False
+            elif byte == 0x22:
+                self.in_string = True
+            elif byte in (0x5B, 0x7B):
+                self.depth += 1
+                if self.depth > self.maximum:
+                    return False
+            elif byte in (0x5D, 0x7D):
+                self.depth = max(0, self.depth - 1)
+        return True
 
 
 class BodyLimitMiddleware:
@@ -43,6 +76,8 @@ class BodyLimitMiddleware:
         refusal = TOO_LARGE if too_large else None
         # A request has no body when it has neither header, or a length of zero and no `Transfer-Encoding`.
         # Anything else counts as a body, also a length that is not a number: when unsure, the connection is closed.
+        content_type = headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        json_guard = JSONDepthGuard() if content_type == "application/json" or content_type.endswith("+json") else None
         has_body = "transfer-encoding" in headers or length == "" or declared != ""
         seen = 0
         read_by = None  # the loop's time by which the last piece must have come; set at the first read
@@ -63,10 +98,14 @@ class BodyLimitMiddleware:
                 refusal = TOO_SLOW
                 raise BodyTooSlow from None
             if message["type"] == "http.request":
-                seen += len(message.get("body", b""))
+                chunk = message.get("body", b"")
+                seen += len(chunk)
                 if seen > limit:
                     refusal = TOO_LARGE
                     raise BodyTooLarge
+                if json_guard is not None and not json_guard.feed(chunk):
+                    refusal = TOO_DEEP
+                    raise BodyTooDeep
             body_ended = not message.get("more_body", False)
             return message
 
