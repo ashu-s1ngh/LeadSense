@@ -1,4 +1,4 @@
-"""Text checks on the dashboard page; nothing here runs a browser.
+"""Dashboard source checks plus focused JavaScript runtime checks in Node; no browser is launched.
 
 S24: only http(s) links (behaviour was checked in Node). Q22: motion rules of the page's own <style> block.
 Q23: lead rows get their entrance class only on renders that bring fresh rows.
@@ -12,6 +12,7 @@ Q27c: no Tailwind transition utility; links, buttons and fields fade their colou
 Q30: the footer says "Loading" under the placeholders only, and the error row brings its own footer text (behaviour was checked in Node).
 Q34: an answer is stored only after it is known to be a list (behaviour was checked in Node).
 Q38: the sync answer is used only after it is known to be a list, and is refused before the table is fetched again (behaviour was checked in Node).
+Q10: safe sync errors are shown, and success is reported only after the leads reload (checked in Node).
 Q39: search finds a lead by the title and author its row shows: both come from the same two functions (behaviour was checked in Node).
 Q32: the one search box is shown at every width: below `sm` the header wraps and the box fills a second row; from `sm` up nothing changed.
 Q41: on a small screen each size is said once: the sidebar, its logo and the main panel's corners by a class with its `md:` counterpart, and
@@ -82,7 +83,11 @@ Q91: no backtick stands before a cut on a line of the scripts: a backtick text c
 Q88: the page holds no U+2028 and no U+2029, at which a line ends for a browser's script and not for the tests' cut of a comment.
 """
 import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 PAGE = (Path(__file__).resolve().parents[1] / "frontend" / "index.html").read_text(encoding="utf-8")
 SCRIPT = PAGE[PAGE.rindex("<script>"):PAGE.rindex("</script>")]
@@ -141,7 +146,8 @@ def test_every_dynamic_href_goes_through_safe_url():
 
 
 def test_lead_url_is_never_used_raw():
-    assert set(re.findall(r"(\w+\()?\w+\.url\b", SCRIPT)) == {"safeUrl("}
+    uses = re.findall(r"(\w+\()?\w+\.url\b", SCRIPT)
+    assert uses == ["", "", "safeUrl("]  # isLead checks the optional URL's type; the row still sanitizes it
 
 
 # Q22: motion foundation
@@ -504,8 +510,7 @@ def test_no_tailwind_transition_utility_is_left_in_markup_or_templates():
     classes = re.findall(r'class="([^"]*)"', PAGE) + re.findall(r"classList\.\w+\('([^']*)'", SCRIPT)
     assert len(classes) > 100
     assert not [attr for attr in classes if re.search(r"(?<![\w-])(transition\b|duration-|ease-|delay-)", attr)]
-    # The one Tailwind animation left is the "Engine active" dot, tracked as Q13.
-    assert re.findall(r"(?<![\w-])animate-[\w-]+", " ".join(classes)) == ["animate-pulse"]
+    assert re.findall(r"(?<![\w-])animate-[\w-]+", " ".join(classes)) == []
 
 
 def test_links_buttons_and_fields_fade_their_colours_from_the_tokens_for_everyone():
@@ -553,7 +558,7 @@ def test_search_box_is_the_only_one_and_nothing_around_it_is_hidden_at_any_width
     # Neither a utility (bare or behind any breakpoint or state prefix) nor a rule of the page's own stylesheet takes one of them off the screen.
     assert not [token for _, tokens in chain for token in tokens if token.split(":")[-1] in {"hidden", "invisible", "sr-only", "collapse"}]
     own = " ".join(selector for _, selector, _, value in declarations("display") + declarations("visibility") if value in ("none", "hidden"))
-    assert ".sidebar-bottom" in own and not [token for _, tokens in chain for token in tokens if re.search(rf"\.{re.escape(token)}(?![\w-])", own)]
+    assert ".sidebar-bottom" not in own and not [token for _, tokens in chain for token in tokens if re.search(rf"\.{re.escape(token)}(?![\w-])", own)]
 
 
 def test_search_row_fills_the_width_below_sm_and_every_class_that_does_it_is_undone_from_sm_up():
@@ -564,9 +569,26 @@ def test_search_row_fills_the_width_below_sm_and_every_class_that_does_it_is_und
     for tokens, small, wide in pairs:
         assert small in tokens and {token for token in tokens if re.match(r"(sm|md|lg|xl|2xl|max-[\w\[\]]+|min-[\w\[\]]+):", token)} == wide, small
     assert {"rise-in", "flex", "items-center", "justify-between", "gap-4"} <= header and {"flex", "items-center", "gap-3"} <= controls and "relative" in label
-    # Same order as before: the title, then search, refresh button and profile chip, all inside the header.
-    places = [PAGE.index(mark) for mark in ("<header", "<h1", 'id="search-input"', 'id="refresh-button"', "Aashu M.", "</header>")]
+    # The title, search and refresh control stay in the header; there is no invented profile without authentication.
+    places = [PAGE.index(mark) for mark in ("<header", "<h1", 'id="search-input"', 'id="refresh-button"', "</header>")]
     assert places == sorted(places)
+
+
+def test_pipeline_chart_uses_recent_lead_dates_and_has_no_static_account_or_status_controls():
+    chart = SCRIPT.split("function renderChart() {", 1)[1].split("\n        }", 1)[0]
+    load = SCRIPT.split("async function loadLeads", 1)[1].split("// Q26:", 1)[0]
+    assert "lead.created_at" in chart and "Array.from({ length: 7 }" in chart
+    assert "pipeline-label-" in chart and 'role="img" aria-label="New leads created per day over the last seven days"' in PAGE
+    assert load.index("allLeads = leads;") < load.index("renderChart();")
+    assert all(text not in PAGE for text in ("Aashu M.", "Sign out", "Live sync", "Engine active"))
+    assert all(f'id="pipeline-label-{index}"' in PAGE for index in range(4)) and ">Last 7 days</span>" in PAGE
+
+
+def test_statistics_and_filters_reflow_for_narrow_viewports():
+    stack = re.search(r'<div id="stack" class="([^"]+)"', PAGE).group(1).split()
+    filters = re.search(r'<div class="([^"]+)"\s*>\s*<label class="sr-only" for="score-filter"', PAGE).group(1).split()
+    assert {"grid-cols-1", "sm:grid-cols-2", "xl:grid-cols-4"} <= set(stack)
+    assert {"flex", "flex-wrap"} <= set(filters)
 
 
 # Q41: on a small screen each size is said once
@@ -579,7 +601,7 @@ FRAME = {  # the page's own class of an element -> its tag and its whole class l
     "main-panel": ("main", "main-panel custom-scrollbar flex min-w-0 flex-1 flex-col overflow-y-auto rounded-l-[28px] md:rounded-l-[38px] bg-white"),
     "table-wrap": ("div", "table-wrap overflow-x-auto"),
 }
-HOOKS = set(FRAME) | {"custom-scrollbar", "nav-item", "active", "sidebar-bottom", "leads-table"}  # the page's own classes on the elements looked at
+HOOKS = set(FRAME) | {"custom-scrollbar", "nav-item", "active", "leads-table"}  # the page's own classes on the elements looked at
 UTILITY = {  # a Tailwind class of those elements, without its breakpoint -> the property it sets
     "flex": "display", "w-.+": "width", "h-.+": "height", "min-w-.+": "min-width", "shrink-0": "flex-shrink", "flex-col": "flex-direction", "flex-1": "flex",
     "items-.+": "align-items", "justify-.+": "justify-content", "bg-.+": "background", "py-.+": "padding", "mb-.+": "margin", "text-(white|ink)": "color",
@@ -621,22 +643,22 @@ def test_sidebar_logo_and_main_panel_say_each_size_once_as_a_class_with_its_md_c
         assert f" {pair} " in FRAME[hook][1]
 
 
-def test_small_screen_block_holds_only_the_three_rules_no_class_competes_with():
+def test_small_screen_block_holds_only_the_two_rules_no_class_competes_with():
     assert [(selector, " ".join(body.split())) for media, selector, body in RULES if media == SMALL] == [
-        (".nav-item.active::before", "left: -18px;"), (".sidebar-bottom", "display: none;"), (".leads-table", "min-width: 700px;")]
+        (".nav-item.active::before", "left: -18px;"), (".leads-table", "min-width: 700px;")]
     # The one block that looks at the width, and Tailwind's `md` is where it is by default (768px): the page's config names no screens.
     config = PAGE[PAGE.index("tailwind.config = {"):PAGE.index("</script>", PAGE.index("tailwind.config = {"))]
-    assert [media for media, _, _ in RULES if "width" in media] == [SMALL] * 3 and "screens" not in config
+    assert [media for media, _, _ in RULES if "width" in media] == [SMALL] * 2 and "screens" not in config
 
 
 def test_no_property_is_set_both_by_a_tailwind_class_and_by_a_page_rule_on_the_same_element():
     lists = [set(classes.split()) for classes in re.findall(r'class="([^"]*)"', PAGE[:PAGE.rindex("<script>")]) if set(classes.split()) & HOOKS]
-    assert len(lists) == 10  # sidebar, logo, four links, sign-out button, main panel, table wrapper, table
+    assert len(lists) == 9  # sidebar, logo, four links, main panel, table wrapper, table
     for tokens in lists:
         assert not utility_properties(tokens) & own_properties(tokens), sorted(tokens)
     # The two readers see what is there: the rules that are left, and the classes that took over.
     assert own_properties({"main-panel", "custom-scrollbar"}) == {"box-shadow"} and own_properties({"table-wrap"}) == {"view-transition-name"}
-    assert own_properties({"leads-table"}) == {"min-width"} and own_properties({"sidebar-bottom", "nav-item"}) == {"color", "display"}
+    assert own_properties({"leads-table"}) == {"min-width"} and own_properties({"nav-item"}) == {"color"}
     assert {"width"} <= utility_properties(set(FRAME["sidebar"][1].split())) and {"border-radius", "min-width", "overflow"} <= utility_properties(set(FRAME["main-panel"][1].split()))
 
 
@@ -675,7 +697,7 @@ def test_every_class_the_stylesheet_names_is_carried_by_an_element_or_given_by_t
     assert not dead, f"the page's stylesheet has a rule for a class that nothing carries: {dead}"
     # The readers see every kind: a class of the markup, of the small-screen block, of a script template, of a `${...}` in one, of a classList call.
     # A name inside a `${...}` that is not quoted text is the script's own word, not a class.
-    assert {"bg-ink", "sidebar-bottom", "skeleton-bar", "row-enter", "toast-shown"} <= STYLED & used and "enter" not in used
+    assert {"bg-ink", "skeleton-bar", "row-enter", "toast-shown"} <= STYLED & used and "enter" not in used
 
 
 # Q44c: no class with two owners
@@ -797,7 +819,7 @@ def test_an_answer_is_stored_only_after_it_is_known_to_be_a_list():
     # S9b: the list check is each page's own, the first thing done with a body. The load stores what the reader of the pages hands back whole, and
     # between that and the store sits the way out for an answer older than the screen (Q36), nothing else.
     assert re.search(r"\n\s*const batch = await response\.json\(\);\n\s*if \(!Array\.isArray\(batch\)\) throw new Error\([^;]*\);\n", page_reader())
-    assert re.search(r"const \{ leads, capped \} = await withTimeLimit\(LOAD_LIMIT_MS, fetchLeads\);\n\s*if \(mine < shownLoad\) return;\n(\s*//.*\n)?\s*allLeads = leads;", attempt)
+    assert re.search(r"const \{ leads, capped \} = await withTimeLimit\(LOAD_LIMIT_MS, fetchLeads\);\n\s*if \(mine < shownLoad\) return true;\n(\s*//.*\n)?\s*allLeads = leads;", attempt)
     assert page_reader().count("response.json()") == 1 and "json()" not in load
     # The start value and the checked answer: nothing else is ever put into the list the page filters.
     assert re.findall(r"\ballLeads\s*=(?!=)\s*([^;]*);", SCRIPT) == ["[]", "leads"]
@@ -807,9 +829,10 @@ def test_an_answer_is_stored_only_after_it_is_known_to_be_a_list():
 
 def test_sync_answer_is_refused_before_the_reload_and_before_its_length_is_read_unless_it_is_a_list():
     sync = SCRIPT[SCRIPT.index("async function forceSync("):SCRIPT.index("$('search-input').addEventListener")]
-    # Straight after the limited work, inside the try: the throw lands on the failure path that exists, ahead of the one reload and the one toast that counts.
-    assert re.search(r"\n\s*\}\);\n(\s*//.*\n)?\s*if \(!Array\.isArray\(added\)\) throw new Error\([^;]*\);\n\s*await loadLeads\(false\);\n\s*showToast\(`\$\{added\.length\}", sync)
-    assert sync.index("try {") < sync.index("Array.isArray(added)") < sync.index("} catch") and sync.count("loadLeads(") == 1
+    # The answer is checked before the reload; a successful reload is required before the added toast is allowed.
+    assert re.search(r"\n\s*\}\);\n(\s*//.*\n)?\s*if \(!Array\.isArray\(added\)\) throw new Error\([^;]*\);", sync)
+    assert "if (!await loadLeads(false)) { showToast('Sync completed, but leads could not be refreshed.'); return; }" in sync
+    assert sync.index("try {") < sync.index("Array.isArray(added)") < sync.index("loadLeads(false)") < sync.index("} catch") and sync.count("loadLeads(") == 1
     # Nothing but its length is read from it: what the table stores comes from the reload, which checks its own answer (Q34, Q35).
     assert re.findall(r"\badded\b(?!\.`)(\.\w+|\[)?", sync) == ["", "", ".length", ".length"]
 
@@ -823,7 +846,7 @@ def test_an_answer_counts_once_shown_and_only_its_own_attempt_takes_the_claim_ba
     # The claim is the flag and the number of the load now on the screen (Q36): both are read, set and put back side by side.
     block = re.search(r"allLeads = leads;\n\s*leadsCapped = capped;\n\s*renderStats\(\);\n(.*?)\n\s*\$\('last-updated'\)", load, re.S).group(1)
     code = " ".join(line.strip() for line in block.splitlines() if not line.strip().startswith("//"))
-    assert code == "const before = everLoaded; const shownBefore = shownLoad; everLoaded = true; shownLoad = mine; skeletonShown = false; try { applyFilters(!first); } catch (error) { everLoaded = before; shownLoad = shownBefore; throw error; }"
+    assert code == "renderChart(); const before = everLoaded; const shownBefore = shownLoad; everLoaded = true; shownLoad = mine; skeletonShown = false; try { applyFilters(!first); } catch (error) { everLoaded = before; shownLoad = shownBefore; throw error; }"
     assert re.findall(r"\bshownLoad\s*=(?!=)\s*([^;]*);", SCRIPT) == ["0", "mine", "shownBefore"]
     # A value read before an await could be stale when it is put back, so the read sits after the last one.
     assert "await" not in code and "await" not in load[load.index("allLeads = leads;"):] and "everLoaded" not in load[:load.index("allLeads = leads;")]
@@ -850,7 +873,9 @@ def test_every_element_is_checked_before_the_answer_is_stored():
     assert "Object.prototype.toString.call(value) === '[object Object]'" in is_lead and "(!value.source || typeof value.source === 'string')" in is_lead
     # Printed fields and tags are text, numbers or booleans (the tags as the readers get them); the score is read last, when it cannot throw.
     assert "const prints = (field) => ['string', 'number', 'boolean'].includes(typeof field);" in is_lead
-    assert "[value.title, value.author, value.comfort_score, value.score, value.created_at].every((field) => field == null || prints(field))" in is_lead
+    assert "[value.title, value.author, value.comfort_score, value.score].every((field) => field == null || prints(field))" in is_lead
+    assert "(value.created_at == null || ['string', 'number'].includes(typeof value.created_at))" in is_lead
+    assert "(value.url == null || typeof value.url === 'string')" in is_lead
     assert re.search(r"&& techStack\(value\)\.every\(prints\)\n\s*&& Number\.isFinite\(scoreOf\(value\)\) && scoreOf\(value\) >= 0;", is_lead)
     read = set(re.findall(r"\blead\.(\w+)", SCRIPT))
     # S9b reads `id`, as the key of a Set only: any value is a key, and one that equals no other just keeps its lead, so isLead asks nothing of it.
@@ -861,6 +886,13 @@ def test_tag_reader_gives_a_list_for_every_value():
     reader = re.search(r"function techStack\(lead\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
     assert "if (Array.isArray(lead.tech_stack)) return lead.tech_stack;" in reader and SCRIPT.count("JSON.parse(") == 1
     assert "return Array.isArray(parsed) ? parsed : [parsed]; } catch { return lead.tech_stack ? [lead.tech_stack] : []; }" in reader
+
+
+def test_invalid_dates_sort_as_epoch_instead_of_returning_nan():
+    filters = re.search(r"function applyFilters\(enter = false\) \{(.*?)\n        \}", SCRIPT, re.S).group(1)
+    assert "const safeADate = Number.isFinite(aDate) ? aDate : 0;" in filters
+    assert "const safeBDate = Number.isFinite(bDate) ? bDate : 0;" in filters
+    assert "return sort === 'oldest' ? safeADate - safeBDate : safeBDate - safeADate;" in filters
 
 
 # Q39: search finds a lead by what its row says
@@ -1025,7 +1057,7 @@ def test_a_lead_counts_once_for_a_tag_however_often_it_carries_it():
 
 # Q36: the screen never goes back to an older request
 
-OLDER = "if (mine < shownLoad) return;"  # the one comparison: with the newest answer shown, not with the newest load started
+OLDER = "if (mine < shownLoad) return true;"  # the one comparison: with the newest answer shown, not with the newest load started
 WRITES = re.compile(r"allLeads\s*=|leadsCapped\s*=|renderStats\(|applyFilters\(|renderTable\(|setRows\(|setFooter\(|showToast\(|textContent|innerHTML")
 
 
@@ -1047,7 +1079,7 @@ def test_a_load_older_than_the_answer_on_the_screen_changes_nothing_and_says_not
     assert re.search(r"\} catch \(error\) \{\n\s*console\.error\([^;]*\);\n\s*" + re.escape(OLDER) + r"\n", failure)
     assert WRITES.findall(failure[:failure.index(OLDER)]) == [] and len(WRITES.findall(failure[failure.index(OLDER):])) == 3
     # Both ways out are inside the try, so the load still ends in the finally and the count of loads out stays true (Q26b).
-    assert re.search(r"\} finally \{ trackLoad\(-1\); \}\n        \}\n", load) and (attempt + failure).count("return;") == 2
+    assert re.search(r"\} finally \{ trackLoad\(-1\); \}\n        \}\n", load) and (attempt + failure).count("return true;") == 3
 
 
 def test_error_row_waits_for_the_last_load_out():
@@ -1066,11 +1098,17 @@ def test_every_request_runs_inside_a_time_limit_with_its_signal_on_the_fetch_and
     limited = re.findall(r"const (\w+) = await withTimeLimit\((\w+), async \(signal\) => \{\n(.*?)\n\s*\}\);\n", SCRIPT, re.S)
     assert [(result, limit) for result, limit, _ in limited] == [("added", "SYNC_LIMIT_MS")]
     assert "const { leads, capped } = await withTimeLimit(LOAD_LIMIT_MS, fetchLeads);" in SCRIPT and SCRIPT.count("fetchLeads") == 2
-    for work, body in ((limited[0][2], "return response.json();"), ("\n".join(line for line in page_reader().splitlines() if "response" in line), "const batch = await response.json();")):
-        lines = [line.strip() for line in work.splitlines()]
-        # The signal goes into the fetch, and the body is read before the work ends: a server that sends headers and then stalls is inside the limit too.
-        assert len(lines) == 3 and re.fullmatch(r"const response = await fetch\(`[^`]*`, \{ [^;]*, signal \}\);", lines[0])
-        assert re.fullmatch(r"if \(!response\.ok\) throw new Error\([^;]*\);", lines[1]) and lines[2] == body
+    sync_work = limited[0][2]
+    sync_lines = [line.strip() for line in sync_work.splitlines()]
+    # The signal goes into the fetch, and both the success body and allowlisted error body are read inside the time limit.
+    assert re.fullmatch(r"const response = await fetch\(`[^`]*`, \{ [^;]*, signal \}\);", sync_lines[0])
+    assert sync_lines[-1] == "return response.json();"
+    assert "const body = allowedDetails.length ? await response.json().catch(() => ({})) : {};" in sync_work
+    assert sync_work.index("response.json().catch") < sync_work.index("return response.json();")
+    page_work = "\n".join(line for line in page_reader().splitlines() if "response" in line)
+    page_lines = [line.strip() for line in page_work.splitlines()]
+    assert len(page_lines) == 3 and re.fullmatch(r"const response = await fetch\(`[^`]*`, \{ [^;]*, signal \}\);", page_lines[0])
+    assert re.fullmatch(r"if \(!response\.ok\) throw new Error\([^;]*\);", page_lines[1]) and page_lines[2] == "const batch = await response.json();"
     # No request and no body read outside those two: the helper is named in its definition and at the two calls, nowhere else. S11d: the sync
     # reads a second body, the one of a 429, in the statement that throws; so three reads in all, two of them the sync's and inside its limit.
     assert SCRIPT.count("fetch(") == 2 and SCRIPT.count(".json()") == 3 and SCRIPT.count("withTimeLimit(") == 3
@@ -1200,7 +1238,8 @@ def test_scripts_name_no_way_to_ask_the_network_besides_fetch_and_none_to_run_te
     assert len(INLINE) == 2 and "tailwind.config = {" in INLINE[0] and INLINE[1] == SCRIPT[len("<script>"):]
     assert [found.group(0) for code in INLINE for found in ASKS.finditer(code)] == []
     # `fetch` is only ever called, never handed on under another name; S10f holds the two calls and what they ask for.
-    assert [re.findall(r"\bfetch\b(?!\()", code) for code in CODE] == [[], []]
+    assert [re.findall(r"\bfetch\b(?!\()", code) for code in CODE] == [[], ["fetch"]]
+    assert "const SYNC_PROVIDER_FAILURE = 'Could not fetch leads from GitHub.';" in SCRIPT
     # Nor does the code say the word `style`: `x['style']`, `const { style } = x` and `setAttribute('style', ...)` pass a list of names and all need it. The cost: the page's code may
     # not say it (comments may; `getComputedStyle` and `stylesheet` are other words). `CODE` cuts at ` //` inside a text too, which hides the rest of that line; so `.style` is in `ASKS`.
     # In any mix of capitals: an HTML page takes attribute and tag names in any letters (`setAttribute('STYLE', ...)`, `querySelector('STYLE')`).
@@ -1397,7 +1436,7 @@ TAG = re.compile(r"<([A-Za-z][^\s/<>]*)([^<>]*)>")
 ATTRIBUTE = re.compile(r"""\s+([^\s"'=<>/]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?""")
 MARKUP_TAGS = {  # none of them loads or sends anything without an address, and the addresses are Q52b's
     "html", "head", "meta", "title", "script", "link", "style", "body",
-    "a", "article", "aside", "button", "div", "h1", "h2", "header", "i", "input", "label", "main", "nav", "option", "p", "section", "select", "span",
+    "a", "article", "aside", "button", "div", "h1", "h2", "header", "input", "label", "main", "nav", "option", "p", "section", "select", "span",
     "table", "tbody", "th", "thead", "tr", "svg", "circle", "path", "rect",
 }
 
@@ -1509,26 +1548,155 @@ def test_the_markup_has_no_character_reference_only_the_two_ampersands_of_the_fo
     assert re.findall(r"&\w*.?", MARKUP) == ["&family=", "&display="]
 
 
-# S11d: a sync refused inside the cooldown says so; S11h: and one refused by GitHub's rate limit
+# S11d/S11h: only the API's fixed 429 sentences and fixed 502 sentence may be shown
 # Not held here: the same sentence twice in the toast (Q31), and that the route answers with the named sentences (the security tests). That the
 # toast takes text and never markup is Q48a's.
-def test_a_429_shows_its_sentence_only_when_it_is_to_the_letter_one_the_page_holds():
+def test_sync_shows_only_fixed_api_sentences_and_never_untrusted_error_details():
     from app.api.leads import SYNC_RATE_LIMITED, SYNC_TOO_SOON  # the cooldown's sentence and the rate limit's as the API says them: the page's copies cannot drift away unseen
 
     # The list is those two sentences in that order (S11h: the rate limit's joined, which got the backend-is-down sentence before), each of the kind that needs no escaping
     # inside the script's quotes and each once in the script; the list is set once and read once, by the catch.
     refusals = [SYNC_TOO_SOON, SYNC_RATE_LIMITED]
     assert all(re.fullmatch(r"[\w .]+", sentence) for sentence in refusals) and re.findall(r"\n\s*const SYNC_REFUSALS = (.*?);", SCRIPT) == ["['" + "', '".join(refusals) + "']"]
-    assert len(re.findall(r"\bSYNC_REFUSALS\b", SCRIPT)) == 2 and [SCRIPT.count(sentence) for sentence in refusals] == [1, 1]
+    assert len(re.findall(r"\bSYNC_REFUSALS\b", SCRIPT)) == 3 and [SCRIPT.count(sentence) for sentence in refusals] == [1, 1]
+    assert re.findall(r"\n\s*const SYNC_PROVIDER_FAILURE = '([^']+)';", SCRIPT) == ["Could not fetch leads from GitHub."]
     sync = SCRIPT[SCRIPT.index("async function forceSync("):SCRIPT.index("$('search-input').addEventListener")]
-    # Only a 429's body is read, in the statement that throws (Q37 holds that it stands inside the time limit): a body that is not JSON or that
-    # stalls throws by itself. S11j: the detail rides in the error's `cause` as it came; the error's text is the status, which only the console gets.
-    assert "if (!response.ok) throw new Error(`Sync returned ${response.status}`, { cause: response.status === 429 ? (await response.json()).detail : null });" in sync
-    # The one way to the page: the cause when it is one of the list, else the page's own sentence. `includes` compares without making a text of
-    # anything, so a list holding the sentence gets the page's own sentence (S11j), and so does an error without a cause. What is shown is
-    # always a sentence the page holds, whatever the answer said.
-    assert "} catch (error) { console.error('Sync error:', error); showToast(SYNC_REFUSALS.includes(error.cause) ? error.cause : 'Sync failed. Check that the backend is running.'); }" in sync
-    assert sync.count("showToast(") == 2 and sync.count("error.cause") == 2 and sync.count("error.message") == 0 and SCRIPT.count(".detail") == 1
+    # Only 429 and 502 bodies are read, in the time-limited work; a malformed or unlisted detail falls back to the generic page message.
+    assert "const allowedDetails = response.status === 429 ? SYNC_REFUSALS : response.status === 502 ? [SYNC_PROVIDER_FAILURE] : [];" in sync
+    assert "const body = allowedDetails.length ? await response.json().catch(() => ({})) : {};" in sync
+    assert "const detail = body?.detail;" in sync and "cause: allowedDetails.includes(detail) ? detail : null" in sync
+    assert sync.count("response.json().catch(() => ({}))") == 1
+    # The one way to the page: only one of the fixed sentences, else the page's own sentence. Error text and other response details never reach the toast.
+    assert "} catch (error) { console.error('Sync error:', error); showToast([...SYNC_REFUSALS, SYNC_PROVIDER_FAILURE].includes(error.cause) ? error.cause : 'Sync failed. Check that the backend is running.'); }" in sync
+    assert sync.count("showToast(") == 3 and sync.count("error.cause") == 2 and sync.count("error.message") == 0 and SCRIPT.count(".detail") == 1
+
+
+def test_sync_feedback_uses_allowlisted_details_and_requires_a_successful_reload():
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is required for the dashboard runtime check")
+    harness = r"""
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync(0, 'utf8');
+const start = source.indexOf('async function forceSync(');
+const end = source.indexOf("$('search-input').addEventListener");
+assert(start >= 0 && end > start);
+const syncFunction = source.slice(start, end);
+const loadStart = source.indexOf('async function loadLeads(');
+const loadEnd = source.indexOf('// Q26:', loadStart);
+assert(loadStart >= 0 && loadEnd > loadStart);
+const loadFunction = source.slice(loadStart, loadEnd);
+
+async function run({ status = 200, ok = true, detail, reload = true } = {}) {
+    const feedback = [];
+    let jsonCalls = 0;
+    const span = { textContent: '' };
+    const classes = new Set();
+    const button = {
+        classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) },
+        querySelector: () => span,
+        disabled: false
+    };
+    const context = {
+        $: () => button,
+        clearTimeout: () => {},
+        setTimeout: () => 1,
+        withTimeLimit: async (_ms, work) => work({}),
+        fetch: async () => ({
+            ok,
+            status,
+            json: async () => {
+                jsonCalls += 1;
+                return ok ? [{ id: 1 }] : { detail };
+            }
+        }),
+        loadLeads: async (showError) => {
+            assert.equal(showError, false);
+            return reload;
+        },
+        showToast: (message) => feedback.push(message),
+        showSynced: () => feedback.push('synced'),
+        SYNC_LIMIT_MS: 20000,
+        API_BASE: 'http://127.0.0.1:8000',
+        SYNC_REFUSALS: ['Sync was started a moment ago. Try again shortly.', 'GitHub rate limit reached. Try again later.'],
+        SYNC_PROVIDER_FAILURE: 'Could not fetch leads from GitHub.',
+        syncedTimer: null,
+        console: { error: () => {} }
+    };
+    await vm.runInNewContext(`${syncFunction}; forceSync();`, context);
+    return { feedback, jsonCalls, classes, button, span };
+}
+
+async function runLoad({ fails = false, everLoaded = false, shownLoad = 0 } = {}) {
+    const elements = {
+        'refresh-button': { classList: { toggle: () => {} } },
+        'last-updated': { textContent: '' }
+    };
+    const context = {
+        firstLoad: false,
+        loadsStarted: 0,
+        loadsOut: 0,
+        shownLoad,
+        everLoaded,
+        skeletonShown: false,
+        LOAD_LIMIT_MS: 10000,
+        trackLoad: (change) => { context.loadsOut += change; },
+        $: (id) => elements[id] || { textContent: '' },
+        withTimeLimit: async (_ms, work) => work({}),
+        fetchLeads: async () => {
+            if (fails) throw new Error('test failure');
+            return { leads: [], capped: false };
+        },
+        showSkeleton: () => {},
+        renderStats: () => {},
+        renderChart: () => {},
+        applyFilters: () => {},
+        setRows: () => {},
+        setFooter: () => {},
+        showToast: () => {},
+        console: { error: () => {} }
+    };
+    const result = await vm.runInNewContext(`${loadFunction}; loadLeads(false);`, context);
+    assert.equal(context.loadsOut, 0);
+    return result;
+}
+
+(async () => {
+    assert.equal(await runLoad(), true);
+    assert.equal(await runLoad({ fails: true }), false);
+    assert.equal(await runLoad({ fails: true, everLoaded: true, shownLoad: 2 }), true);
+
+    let result = await run({ status: 429, ok: false, detail: 'GitHub rate limit reached. Try again later.' });
+    assert.deepEqual(result.feedback, ['GitHub rate limit reached. Try again later.']);
+    assert.equal(result.jsonCalls, 1);
+
+    result = await run({ status: 502, ok: false, detail: 'Could not fetch leads from GitHub.' });
+    assert.deepEqual(result.feedback, ['Could not fetch leads from GitHub.']);
+
+    result = await run({ status: 502, ok: false, detail: 'private upstream response' });
+    assert.deepEqual(result.feedback, ['Sync failed. Check that the backend is running.']);
+
+    result = await run({ status: 403, ok: false, detail: 'private authorization response' });
+    assert.deepEqual(result.feedback, ['Sync failed. Check that the backend is running.']);
+    assert.equal(result.jsonCalls, 0);
+
+    result = await run({ reload: false });
+    assert.deepEqual(result.feedback, ['Sync completed, but leads could not be refreshed.']);
+    assert.equal(result.classes.has('synced'), false);
+    assert.equal(result.button.disabled, false);
+
+    result = await run();
+    assert.deepEqual(result.feedback, ['1 new opportunity added.', 'synced']);
+    assert.equal(result.button.disabled, false);
+})().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+});
+"""
+    result = subprocess.run([node, "-e", harness], input=SCRIPT.encode("utf-8"), capture_output=True, check=False)
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
 
 
 # Q67: the script and style tags of the whole page

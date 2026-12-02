@@ -42,6 +42,18 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 **Q92b:** Added one assertion to the existing script-comment test: no `//` comment in either inline script may contain a backtick. The focused dashboard test passes, and injecting a backtick into a script comment makes the new assertion fail. No page code changed. This completes the five-item batch after `9b048ed`; the full Windows suite passes (860 passed, 2 skipped, 1 known root-folder check deselected) in normal and warnings-as-errors modes. The batch is due for push.
 
+**Checkpoint:** The five-item batch was pushed as `91e7765` (`Complete next five checklist fixes`).
+
+**B16:** `isLead` now rejects boolean timestamps and non-string URLs while continuing to allow `null`/missing optional values. Invalid dates sort as epoch zero, and a 429 body parse failure now falls back to an empty object before reading `detail`. The complete dashboard suite passes (93 passed), including the `isLead`, invalid-date and non-JSON 429 regressions.
+
+**Q13:** The pipeline chart now plots the number of leads created on each of the last seven local calendar days and updates after successful loads. Removed the static "Live sync" and "Engine active" claims, the fabricated profile, and the unimplemented sign-out control; renamed the source-count descriptor to "types". The dashboard suite passes (94 passed), and a Node stub verified that different `created_at` distributions produce different chart paths and date labels. A browser file-page smoke check showed the updated UI; the API request failed as expected because no backend was running.
+
+**Q121:** Narrow-screen layout was checked at 320, 360, 390, 640, 768, 1024, 1280, and 1440px. The stats grid now has one column by default, two from `sm`, and four from `xl`; the opportunity filters wrap. No document-level horizontal overflow appeared at those widths. The dashboard suite passes (95 passed). Q10's independent search visibility, toast, keyboard, and screen-reader work remains open.
+
+**Q14:** Updated the README to match the GitHub-only implementation, fixed scoring and duplicate behavior, dashboard/API architecture, migration and health checks, actual clone URL, and dashboard route. Clarified that `DB_ECHO` can log SQL parameter values and corrected setup, roadmap, and development-server instructions. The focused README run-advice test passes; together with the dashboard suite, the command reports 96 passed.
+
+**Q10:** Sync errors now display only the API's fixed, allowlisted 429 and 502 details; arbitrary details and other statuses keep the generic message. `loadLeads` reports whether a fresh or newer result is visible, and the sync flow no longer claims additions or shows its success tick after a failed reload. Added a Node runtime test for these success and failure paths. A browser accessibility snapshot exposed the search, refresh, filter, sync, navigation, and status names; Tab traversal reached the search, refresh, filters, and sync controls. The local-file browser check could not reach the API because no backend was running. Dashboard and README tests pass together (97 passed). The full Windows suite passes (865 passed, 2 skipped); with `-X dev -W error` and `PYTHONMALLOC=malloc`, 864 passed and 2 skipped after deselecting only the root-folder check, which fails when the empty `_avast_` directory reappears. The standard run passed after removing that verified-empty directory.
+
 ---
 
 ## 2026-12-02, session 30: codebase audit, Windows test-harness blocker, new bug/security findings, and Agency Lead Gen Engine roadmap

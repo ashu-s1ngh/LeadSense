@@ -133,7 +133,6 @@
            The marker's place is the wide one's (-34px) plus half of the 32px the sidebar loses, since the link is centred in it at both widths. */
         @media (max-width: 767.98px) {
             .nav-item.active::before { left: -18px; }
-            .sidebar-bottom { display: none; }
             .leads-table { min-width: 700px; }
         }
     </style>
@@ -160,9 +159,6 @@
                 </a>
             </nav>
 
-            <button class="sidebar-bottom nav-item mb-2" aria-label="Sign out" title="Sign out">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
-            </button>
         </aside>
 
         <main class="main-panel custom-scrollbar flex min-w-0 flex-1 flex-col overflow-y-auto rounded-l-[28px] md:rounded-l-[38px] bg-white" id="overview">
@@ -182,11 +178,6 @@
                         <button id="refresh-button" class="rounded-full p-2 text-slate-400 hover:bg-slate-50 hover:text-ink" aria-label="Refresh leads" title="Refresh leads">
                             <svg class="sync-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-14.9-3M4 5v4h4M4 13a8.1 8.1 0 0 0 14.9 3M20 19v-4h-4"/></svg>
                         </button>
-                        <div class="hidden items-center gap-2 rounded-full bg-slate-50 py-1.5 pl-1.5 pr-3 sm:flex">
-                            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">AM</div>
-                            <span class="text-sm font-semibold text-slate-700">Aashu M.</span>
-                            <svg class="text-slate-400" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
-                        </div>
                     </div>
                 </header>
 
@@ -202,15 +193,15 @@
                                     <p class="mb-2 text-sm font-medium text-slate-500">Total opportunities</p>
                                     <p id="total-leads" class="font-display text-4xl font-bold tabular-nums tracking-tight">—</p>
                                 </div>
-                                <span id="sync-status" class="inline-flex items-center gap-2 rounded-full bg-ink px-3 py-1.5 text-[11px] font-semibold text-white"><i class="h-1.5 w-1.5 rounded-full bg-emerald-400"></i>Live sync</span>
+                                <span class="rounded-full bg-ink px-3 py-1.5 text-[11px] font-semibold text-white">Last 7 days</span>
                             </div>
-                            <div class="pointer-events-none absolute bottom-10 left-0 right-0 h-[100px] opacity-80" aria-hidden="true">
-                                <svg id="pipeline-chart" class="h-full w-full" viewBox="0 0 600 135" preserveAspectRatio="none"></svg>
+                            <div class="pointer-events-none absolute bottom-10 left-0 right-0 h-[100px] opacity-80">
+                                <svg id="pipeline-chart" class="h-full w-full" viewBox="0 0 600 135" preserveAspectRatio="none" role="img" aria-label="New leads created per day over the last seven days"></svg>
                             </div>
-                            <div class="absolute bottom-5 left-6 right-6 z-10 flex justify-between text-[10px] font-bold tracking-wider text-slate-500"><span>MON</span><span>WED</span><span>FRI</span><span>SUN</span></div>
+                            <div class="absolute bottom-5 left-6 right-6 z-10 flex justify-between text-[10px] font-bold tracking-wider text-slate-500" aria-hidden="true"><span id="pipeline-label-0"></span><span id="pipeline-label-1"></span><span id="pipeline-label-2"></span><span id="pipeline-label-3"></span></div>
                         </article>
 
-                        <div id="stack" class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:col-span-6">
+                        <div id="stack" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 lg:col-span-6">
                             <article class="rise-in rise-2 soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-lavender p-5">
                                 <div><p class="mb-2 text-xs font-semibold text-slate-500">High matches</p><p id="high-score" class="font-display text-2xl font-bold tabular-nums">—</p></div>
                                 <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-violet-700 shadow-sm">4+</span><span class="text-xs font-bold text-violet-700">score</span></div>
@@ -221,7 +212,7 @@
                             </article>
                             <article class="rise-in rise-4 soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-butter p-5">
                                 <div><p class="mb-2 text-xs font-semibold text-slate-500">Sources</p><p id="source-count" class="font-display text-2xl font-bold tabular-nums">—</p></div>
-                                <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-amber-700 shadow-sm">↗</span><span class="text-xs font-bold text-amber-700">active</span></div>
+                                <div class="flex items-end justify-between"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-amber-700 shadow-sm">↗</span><span class="text-xs font-bold text-amber-700">types</span></div>
                             </article>
                             <article class="rise-in rise-5 soft-card flex min-h-[220px] flex-col justify-between rounded-[25px] bg-slate-100 p-5">
                                 <div><p class="mb-2 text-xs font-semibold text-slate-500">Top stack</p><p id="top-stack" class="one-line font-display text-2xl font-bold">—</p></div>
@@ -237,7 +228,7 @@
                             <h2 class="font-display text-xl font-bold tracking-tight">Latest opportunities</h2>
                             <p class="mt-1 text-sm text-slate-400">Fresh GitHub issues matched to your skill matrix.</p>
                         </div>
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-2">
                             <label class="sr-only" for="score-filter">Filter by score</label>
                             <select id="score-filter" class="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 focus:border-slate-300">
                                 <option value="all">All scores</option>
@@ -272,9 +263,8 @@
                 <section class="rise-in rise-6 relative overflow-hidden rounded-[25px] bg-ink p-6 text-white shadow-xl shadow-slate-300/30 sm:p-8">
                     <div class="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
                         <div>
-                            <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-300"><i class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400"></i> Engine active</div>
                             <h2 class="font-display text-xl font-bold sm:text-2xl">Keep your opportunity radar on.</h2>
-                            <p class="mt-2 max-w-xl text-sm leading-6 text-slate-400">LeadSense checks GitHub in the background, scores every new issue, and brings the best matches into one focused pipeline.</p>
+                            <p class="mt-2 max-w-xl text-sm leading-6 text-slate-400">Find GitHub opportunities, score their fit, and keep potential matches in one focused pipeline.</p>
                         </div>
                         <button id="sync-button" class="group inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-mist px-5 py-3 text-sm font-bold text-slate-900 hover:bg-white disabled:cursor-wait disabled:opacity-70"><svg class="sync-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8.1 8.1 0 0 0-14.9-3M4 5v4h4M4 13a8.1 8.1 0 0 0 14.9 3M20 19v-4h-4"/></svg><svg class="sync-tick text-emerald-700" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Force sync now</span></button>
                     </div>
@@ -295,8 +285,9 @@
         // Q37: how long a request may take as a whole, in ms.
         const LOAD_LIMIT_MS = 10000; // the leads come from a local database read
         const SYNC_LIMIT_MS = 20000; // the server allows GitHub 10 s, and the page should hear the server's own answer rather than give up first
-        // S11d: what a sync answered with 429 may say on the page, each sentence to the letter as the API says it. Nothing else an answer says is ever shown.
+        // A sync may show only fixed, allowlisted API details; all other responses use the page's generic failure message.
         const SYNC_REFUSALS = ['Sync was started a moment ago. Try again shortly.', 'GitHub rate limit reached. Try again later.'];
+        const SYNC_PROVIDER_FAILURE = 'Could not fetch leads from GitHub.';
         // S9b: one load reads the leads in pages.
         const PAGE_SIZE = 500; // the most the API gives in one answer
         const MAX_PAGES = 20; // then the load stops with what it has, and the line under the table says so in these words
@@ -342,7 +333,9 @@
             const prints = (field) => ['string', 'number', 'boolean'].includes(typeof field);
             return Object.prototype.toString.call(value) === '[object Object]'
                 && (!value.source || typeof value.source === 'string')
-                && [value.title, value.author, value.comfort_score, value.score, value.created_at].every((field) => field == null || prints(field))
+                && [value.title, value.author, value.comfort_score, value.score].every((field) => field == null || prints(field))
+                && (value.created_at == null || ['string', 'number'].includes(typeof value.created_at))
+                && (value.url == null || typeof value.url === 'string')
                 && techStack(value).every(prints)
                 && Number.isFinite(scoreOf(value)) && scoreOf(value) >= 0;
         }
@@ -378,10 +371,30 @@
 
         function renderChart() {
             const chart = $('pipeline-chart');
-            const points = [38, 57, 46, 78, 62, 82, 70, 112, 86, 98, 78, 121, 96, 116, 108, 130];
-            const max = Math.max(...points);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const days = Array.from({ length: 7 }, (_, index) => {
+                const day = new Date(today);
+                day.setDate(today.getDate() - 6 + index);
+                return day;
+            });
+            const dayKey = (date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+            const counts = new Map(days.map((date) => [dayKey(date), 0]));
+            allLeads.forEach((lead) => {
+                if (lead.created_at == null) return;
+                const date = new Date(lead.created_at);
+                if (!Number.isFinite(date.getTime())) return;
+                const key = dayKey(date);
+                if (counts.has(key)) counts.set(key, counts.get(key) + 1);
+            });
+            const points = days.map((date) => counts.get(dayKey(date)));
+            const max = Math.max(1, ...points);
             const coordinates = points.map((point, index) => `${(index / (points.length - 1)) * 600},${135 - (point / max) * 95}`).join(' ');
             chart.innerHTML = `<defs><linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#74b2dc" stop-opacity=".32"/><stop offset="1" stop-color="#74b2dc" stop-opacity="0"/></linearGradient></defs><polyline points="0,135 ${coordinates} 600,135" fill="url(#chart-fill)" stroke="none"/><polyline points="${coordinates}" fill="none" stroke="#4d98c8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+            const dateFormat = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' });
+            [0, 2, 4, 6].forEach((dayIndex, labelIndex) => {
+                $(`pipeline-label-${labelIndex}`).textContent = dateFormat.format(days[dayIndex]);
+            });
         }
 
         // Q25: the stat numbers count up to their value. Motion made in script has to opt in by itself, so this answers "may it move, and how"
@@ -515,7 +528,9 @@
                 if (sort === 'score') return scoreOf(b) - scoreOf(a);
                 const aDate = new Date(a.created_at || 0).getTime();
                 const bDate = new Date(b.created_at || 0).getTime();
-                return sort === 'oldest' ? aDate - bDate : bDate - aDate;
+                const safeADate = Number.isFinite(aDate) ? aDate : 0;
+                const safeBDate = Number.isFinite(bDate) ? bDate : 0;
+                return sort === 'oldest' ? safeADate - safeBDate : safeBDate - safeADate;
             });
             currentPage = 1;
             renderTable(enter);
@@ -595,11 +610,12 @@
                 if (first) showSkeleton();
                 // The limit covers the whole load, every page and every body: a server can send its headers and then stall.
                 const { leads, capped } = await withTimeLimit(LOAD_LIMIT_MS, fetchLeads);
-                if (mine < shownLoad) return;
+                if (mine < shownLoad) return true;
                 // S9b: the one place that stores the leads, reached with every page or not at all; the flag is set with them, so it always tells of the list that is stored.
                 allLeads = leads;
                 leadsCapped = capped;
                 renderStats();
+                renderChart();
                 // An answer counts once it is shown: if its render throws, the claim (the flag and this load's number) is taken back here. Nothing waits between these reads and the end of the render, so the values put back cannot be stale.
                 const before = everLoaded;
                 const shownBefore = shownLoad;
@@ -609,12 +625,14 @@
                 // The first rows take the placeholders' place as they are: the section's own entrance (Q22) may still be running, and a second fade inside it would overlap. Later loads bring rows in with the row entrance (Q23).
                 try { applyFilters(!first); } catch (error) { everLoaded = before; shownLoad = shownBefore; throw error; }
                 $('last-updated').textContent = `Updated ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date())}`;
+                return true;
             } catch (error) {
                 console.error('LeadSense API error:', error);
-                if (mine < shownLoad) return;
+                if (mine < shownLoad) return true;
                 // The table always shows the last good answer, so a failed refresh changes nothing in it and the toast is the only sign. The error row is for a table that never had an answer.
                 if (!everLoaded && loadsOut === 1) { setRows('<tr><td colspan="5" class="px-5 py-14 text-center text-sm font-semibold text-rose-500">Backend unavailable. Start FastAPI and refresh.</td></tr>'); setFooter('Could not load opportunities'); }
                 if (showError || first) showToast('Could not connect to the LeadSense API.');
+                return false;
             } finally { trackLoad(-1); }
         }
 
@@ -641,15 +659,20 @@
             try {
                 const added = await withTimeLimit(SYNC_LIMIT_MS, async (signal) => {
                     const response = await fetch(`${API_BASE}/leads/sync?keyword=fastapi`, { method: 'POST', headers: { Accept: 'application/json' }, signal });
-                    if (!response.ok) throw new Error(`Sync returned ${response.status}`, { cause: response.status === 429 ? (await response.json()).detail : null });
+                    if (!response.ok) {
+                        const allowedDetails = response.status === 429 ? SYNC_REFUSALS : response.status === 502 ? [SYNC_PROVIDER_FAILURE] : [];
+                        const body = allowedDetails.length ? await response.json().catch(() => ({})) : {};
+                        const detail = body?.detail;
+                        throw new Error(`Sync returned ${response.status}`, { cause: allowedDetails.includes(detail) ? detail : null });
+                    }
                     return response.json();
                 });
                 // Q38: used only once it is known to be a list, the same rule as for the leads (Q34). Anything else did not come from this API, so the sync counts as failed: nothing is fetched again and nothing is claimed.
                 if (!Array.isArray(added)) throw new Error('Sync answer is not a list');
-                await loadLeads(false);
+                if (!await loadLeads(false)) { showToast('Sync completed, but leads could not be refreshed.'); return; }
                 showToast(`${added.length} new opportunit${added.length === 1 ? 'y' : 'ies'} added.`);
                 worked = true;
-            } catch (error) { console.error('Sync error:', error); showToast(SYNC_REFUSALS.includes(error.cause) ? error.cause : 'Sync failed. Check that the backend is running.'); }
+            } catch (error) { console.error('Sync error:', error); showToast([...SYNC_REFUSALS, SYNC_PROVIDER_FAILURE].includes(error.cause) ? error.cause : 'Sync failed. Check that the backend is running.'); }
             finally {
                 button.classList.remove('loading'); button.disabled = false; button.querySelector('span').textContent = 'Force sync now';
                 if (worked) showSynced(button);
@@ -663,7 +686,6 @@
         $('next-page').addEventListener('click', () => { if (currentPage < Math.ceil(filteredLeads.length / ROWS_PER_PAGE)) { currentPage++; renderTable(true); } });
         $('refresh-button').addEventListener('click', () => loadLeads());
         $('sync-button').addEventListener('click', forceSync);
-        renderChart();
         loadLeads();
     </script>
 </body>
