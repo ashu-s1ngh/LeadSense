@@ -54,6 +54,8 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 **Q10:** Sync errors now display only the API's fixed, allowlisted 429 and 502 details; arbitrary details and other statuses keep the generic message. `loadLeads` reports whether a fresh or newer result is visible, and the sync flow no longer claims additions or shows its success tick after a failed reload. Added a Node runtime test for these success and failure paths. A browser accessibility snapshot exposed the search, refresh, filter, sync, navigation, and status names; Tab traversal reached the search, refresh, filters, and sync controls. The local-file browser check could not reach the API because no backend was running. Dashboard and README tests pass together (97 passed). The full Windows suite passes (865 passed, 2 skipped); with `-X dev -W error` and `PYTHONMALLOC=malloc`, 864 passed and 2 skipped after deselecting only the root-folder check, which fails when the empty `_avast_` directory reappears. The standard run passed after removing that verified-empty directory.
 
+**Checkpoint:** The five-item batch after `91e7765` (B16, Q13, Q121, Q14, and Q10) was tested and pushed as `961f1ae`.
+
 ---
 
 ## 2026-12-02, session 30: codebase audit, Windows test-harness blocker, new bug/security findings, and Agency Lead Gen Engine roadmap
