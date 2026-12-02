@@ -4,13 +4,15 @@ import math
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
 from app.db.session import get_db
 from app.db.models import Lead
 from app.schemas.lead import LeadCreate, LeadResponse
 from app.services.github import KEYWORD_PATTERN, GitHubProvider, RateLimitError, TokenRefusedError
-from app.services.leads import save_new_leads
+from app.services.leads import build_lead, save_new_leads
 from app.services.limits import Cooldown
+from app.services.scorer import ProgressionEngine
 
 logger = logging.getLogger(__name__)
 
@@ -33,10 +35,14 @@ MAX_OFFSET = 1_000_000
 
 @router.post("/", response_model=LeadResponse)
 async def create_lead(lead_in: LeadCreate, db: AsyncSession = Depends(get_db)):
-    db_lead = Lead(**lead_in.model_dump(exclude = {"url"}), url= str(lead_in.url))
+    db_lead = build_lead(lead_in, ProgressionEngine())
 
     db.add(db_lead)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="A lead with this URL already exists.") from None
     await db.refresh(db_lead)
 
     return db_lead

@@ -88,9 +88,9 @@ def test_scheduled_job_logs_its_start_and_what_it_saved_and_prints_nothing(clien
 
 
 def test_network_is_blocked():
-    # One socket for all four calls, closed first: without the guard nothing can leave it. The real `connect`, `sendto`
-    # and `sendmsg` then raise `OSError`, and `connect_ex` raises nothing and hands back 9. UDP, as `sendto` and
-    # `sendmsg` take an address there; the guard reads the address before the socket, of either kind, open or closed.
+    # One socket, closed first: without the guard nothing can leave it. The real `connect` and `sendto` then raise
+    # `OSError`, and `connect_ex` raises nothing and hands back 9. UDP, as `sendto` and (where available) `sendmsg`
+    # take an address there; the guard reads the address before the socket, of either kind, open or closed.
     sock = socket.socket(type=socket.SOCK_DGRAM)
     sock.close()
     for call in (sock.connect, sock.connect_ex):
@@ -99,8 +99,9 @@ def test_network_is_blocked():
     for args in ((b"", ("192.0.2.1", 80)), (b"", 0, ("192.0.2.1", 80))):
         with pytest.raises(RuntimeError, match="blocked"):
             sock.sendto(*args)
-    with pytest.raises(RuntimeError, match="blocked"):
-        sock.sendmsg([b""], [], 0, ("192.0.2.1", 80))
+    if hasattr(socket.socket, "sendmsg"):
+        with pytest.raises(RuntimeError, match="blocked"):
+            sock.sendmsg([b""], [], 0, ("192.0.2.1", 80))
     # A host in numbers, never a name, `getaddrinfo` always with its numbers-only flag and `getnameinfo` with both of
     # its own: without the guard the real call hands the numbers back and asks no name server. Not so for
     # `gethostbyaddr`: its real call would ask one, so it is only ever called here behind the guard.

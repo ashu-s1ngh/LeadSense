@@ -2,6 +2,7 @@
 import asyncio
 import inspect
 import json
+from datetime import datetime, timezone
 
 import pytest
 from sqlalchemy import select
@@ -45,6 +46,59 @@ def test_route_saves_a_new_issue_and_returns_it(client, fake_github, issue):
         url(1), "alice", "GitHub", ["fastapi"], 4,
     )
     assert lead["id"] == client.get("/leads/").json()[0]["id"]
+
+
+def test_created_at_is_fresh_utc_and_matches_create_and_list(client, monkeypatch):
+    moments = iter((
+        datetime(2026, 1, 1, tzinfo=timezone.utc),
+        datetime(2026, 1, 1, 0, 0, 1, tzinfo=timezone.utc),
+    ))
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            assert tz is timezone.utc
+            return next(moments)
+
+    monkeypatch.setattr("app.db.models.datetime", Clock)
+    created = {}
+    for number in (1, 2):
+        response = client.post(
+            "/leads/",
+            json={"title": f"Lead {number}", "url": url(number), "source": "manual"},
+        )
+        assert response.status_code == 200
+        created[url(number)] = response.json()["created_at"]
+        assert created[url(number)].endswith(("Z", "+00:00"))
+
+    listed = {lead["url"]: lead["created_at"] for lead in client.get("/leads/").json()}
+    assert listed == created
+    assert len(set(created.values())) == 2
+
+
+def test_manual_duplicate_url_returns_conflict_and_keeps_one_lead(client):
+    payload = {"title": "Manual lead", "url": url(1), "source": "manual"}
+
+    first = client.post("/leads/", json=payload)
+    duplicate = client.post("/leads/", json=payload)
+
+    assert first.status_code == 200
+    assert (duplicate.status_code, duplicate.json()) == (
+        409,
+        {"detail": "A lead with this URL already exists."},
+    )
+    assert [lead["url"] for lead in client.get("/leads/").json()] == [url(1)]
+
+
+def test_manual_lead_uses_the_shared_scorer(client):
+    response = client.post(
+        "/leads/",
+        json={"title": "Manual lead", "url": url(1), "source": "manual", "tech_stack": ["python"]},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["comfort_score"] == 5
+    assert client.get("/leads/").json()[0]["comfort_score"] == 5
 
 
 @CALLERS

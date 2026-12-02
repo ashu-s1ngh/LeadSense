@@ -79,7 +79,7 @@ Settings are read from the environment or from a `.env` file in the folder the s
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `Database_URL` | `sqlite+aiosqlite:///./leadsense.db` | Database location. The server reads a relative SQLite path from the repo's folder, wherever it is started; `alembic` still reads it from the folder it is run in, so run `alembic` in the repo's folder |
+| `Database_URL` | `sqlite+aiosqlite:///./leadsense.db` | Database location. The server and Alembic resolve relative SQLite paths from the repo's folder. Run `alembic` from the repo root, or pass its `alembic.ini` with `-c` when starting elsewhere |
 | `CORS_ORIGINS` | ports 5500 and 8000 on `127.0.0.1` and `localhost` | Comma-separated pages allowed to call the API |
 | `ALLOWED_HOSTS` | `127.0.0.1,localhost` | Comma-separated host names the API answers to; a request under any other name gets 400. Plain names only, no `*` and no port; an IPv6 address in brackets, `[::1]` |
 | `SYNC_INTERVAL_MINUTES` | `60` | Minutes between background fetches (minimum 5) |

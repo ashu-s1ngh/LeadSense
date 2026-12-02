@@ -34,7 +34,6 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import PlainTextResponse
 from starlette.routing import Mount
-from starlette.staticfiles import StaticFiles
 from starlette.testclient import WebSocketDenialResponse
 
 from app.core.body_limit import BodyLimitMiddleware, BodyTooLarge, BodyTooSlow
@@ -45,7 +44,7 @@ from app.api.leads import SYNC_RATE_LIMITED, SYNC_TOO_SOON, sync_cooldown
 from app.core.uncaught_errors import UncaughtErrorMiddleware
 from app.db.models import Lead
 from app.db.session import anchored_url, engine, engine_options, get_db
-from app.main import DASHBOARD_DIR, app, build_scheduler, dashboard_files, docs_urls, hide_input_in_validation_errors, reject_foreign_origin_writes
+from app.main import DASHBOARD_DIR, DashboardStaticFiles, app, build_scheduler, dashboard_files, docs_urls, hide_input_in_validation_errors, reject_foreign_origin_writes
 from app.schemas.lead import TEXT_MAX_LENGTH, LeadCreate, LeadResponse
 from app.services.automation import auto_sync_github_gigs
 from app.services.github import HEADERS, GitHubProvider, ProviderError, RateLimitError, TokenRefusedError
@@ -635,14 +634,14 @@ def test_sql_echo_is_off(defaults):
 def test_database_error_holds_no_lead_values(client, session_factory):
     lead = {**LEAD, "title": MARKER, "url": "https://example.com/hidden-twin"}
     assert client.post("/leads/", json=lead).status_code == 200
-    with pytest.raises(IntegrityError) as by_route:  # the test client hands the server's error on
-        client.post("/leads/", json=lead)
+    duplicate = client.post("/leads/", json=lead)
+    assert (duplicate.status_code, duplicate.json()) == (409, {"detail": "A lead with this URL already exists."})
+    assert MARKER not in duplicate.text and "hidden-twin" not in duplicate.text
     with pytest.raises(IntegrityError) as by_session:
         # A line break inside the value: the route refuses that since S40a, a session of our own does not.
         store(session_factory, title=f"{MARKER}\nline2", url=lead["url"])
-    for raised in (by_route, by_session):
-        written = f"{raised.value} {raised.value!r} {''.join(traceback.format_exception(raised.value))}"
-        assert "INSERT INTO leads" in written and MARKER not in written and "hidden-twin" not in written
+    written = f"{by_session.value} {by_session.value!r} {''.join(traceback.format_exception(by_session.value))}"
+    assert "INSERT INTO leads" in written and MARKER not in written and "hidden-twin" not in written
     assert [row["title"] for row in client.get("/leads/").json()] == [lead["title"]]
 
 
@@ -2014,8 +2013,8 @@ def test_error_in_a_layer_outside_the_uncaught_error_layer_still_gets_starlettes
 
 
 # S10d: the API serves the dashboard page itself, below `/dashboard/`: opened there, the page needs no second server.
-# Starlette's `StaticFiles` keeps a request inside the one folder; no path is judged by code of ours. The page is the
-# frontend's: it is read here to compare bytes, and nothing in it is pinned.
+# `DashboardStaticFiles` keeps Starlette's containment checks and normalizes Windows `EINVAL` for invalid paths. The
+# page is the frontend's: it is read here to compare bytes, and nothing in it is pinned.
 PAGE = ROOT / "frontend" / "index.html"
 NOT_FOUND = {"detail": "Not Found"}
 NOT_ALLOWED = {"detail": "Method Not Allowed"}
@@ -2116,7 +2115,7 @@ def test_layers_stand_in_front_of_the_dashboard_and_it_answers_reads_only(method
 # front of no other, and no other is below `/dashboard`.
 def test_dashboard_mount_is_the_last_route_and_serves_the_one_folder(client, monkeypatch, tmp_path):
     *others, mount = app.routes
-    assert (type(mount), mount.path, mount.name, type(mount.app)) == (Mount, "/dashboard", "dashboard", StaticFiles)
+    assert (type(mount), mount.path, mount.name, type(mount.app)) == (Mount, "/dashboard", "dashboard", DashboardStaticFiles)
     assert not any(isinstance(route, Mount) or getattr(route, "path", "").startswith("/dashboard") for route in others)
     served = mount.app
     assert DASHBOARD_DIR == ROOT / "frontend" and DASHBOARD_DIR.is_absolute()
@@ -2143,9 +2142,9 @@ def test_dashboard_files_need_their_folder_and_follow_no_link_out_of_it(tmp_path
     served.mkdir()
     (served / "page.txt").write_text("page")
     secret.write_text("secret")
-    (served / "link.txt").symlink_to(secret)
-    (served / "folder").symlink_to(tmp_path, target_is_directory=True)
-    (served / "inside.txt").symlink_to(served / "page.txt")
+    symlink_or_skip(served / "link.txt", secret)
+    symlink_or_skip(served / "folder", tmp_path, target_is_directory=True)
+    symlink_or_skip(served / "inside.txt", served / "page.txt")
     inside = TestClient(Starlette(routes=[Mount("/dashboard", app=dashboard_files(served))]))
     assert [inside.get(f"/dashboard/{name}").text for name in ("page.txt", "inside.txt")] == ["page", "page"]
     assert [inside.get(f"/dashboard/{name}").status_code for name in ("link.txt", "folder/secret.txt", "folder/")] == [404, 404, 404]
@@ -2171,12 +2170,21 @@ def test_dashboard_folder_holds_the_published_files_and_nothing_else():
 
 
 # The real folder holds one file, so it cannot show what the walk sees: a made-up one does.
+def symlink_or_skip(link, target, *, target_is_directory=False):
+    try:
+        link.symlink_to(target, target_is_directory=target_is_directory)
+    except OSError as error:
+        if os.name == "nt" and getattr(error, "winerror", None) == 1314:
+            pytest.skip("Windows symlink creation requires a privilege unavailable to this user")
+        raise
+
+
 def test_entries_are_dot_files_subfolders_empty_folders_and_links_too(tmp_path):
     (tmp_path / "sub" / "deeper").mkdir(parents=True)
     (tmp_path / "empty").mkdir()
     for name in ("index.html", ".env", "sub/note.txt", "sub/deeper/.hidden"):
         (tmp_path / name).write_text("")
-    (tmp_path / "link").symlink_to(tmp_path / "sub", target_is_directory=True)
+    symlink_or_skip(tmp_path / "link", tmp_path / "sub", target_is_directory=True)
     assert entries(tmp_path) == [".env", "empty", "index.html", "link", "sub", "sub/deeper", "sub/deeper/.hidden", "sub/note.txt"]
     assert entries(tmp_path / "missing") == []  # a folder that is not there is not the list either
 
@@ -2414,12 +2422,12 @@ def test_app_names_cooldown_on_these_three_lines_and_nowhere_else():
 # S11o: the test above reads the `.py` files under `app/`. A `Cooldown` built in a package outside `app/` and imported
 # by the app passes it, wherever Python finds that package, and so does code loaded by name or by path (`importlib`,
 # `runpy`); what each of these needs is an import of a module the app does not import today. So the list is held:
-# the imports of every `.py` file under `app/`, wherever they stand, name these 23 top-level modules and no other,
+# the imports of every `.py` file under `app/`, wherever they stand, name these 25 top-level modules and no other,
 # and none is relative. What it costs: every new module the app imports, from the standard library too, fails this
 # test until the list is changed, openly. What it cannot see: a module that no import names by its own first name:
 # `__import__(...)`, a module that is an attribute of an imported one (`logging.sys`, also written
 # `from logging import sys`), `exec` of a text.
-def test_app_imports_these_23_top_level_modules_and_none_relatively():
+def test_app_imports_these_25_top_level_modules_and_none_relatively():
     imports = [
         node for path in sorted((ROOT / "app").rglob("*.py"))
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
@@ -2428,8 +2436,8 @@ def test_app_imports_these_23_top_level_modules_and_none_relatively():
     assert [ast.unparse(node) for node in imports if getattr(node, "level", 0)] == []
     named = [[node.module] if isinstance(node, ast.ImportFrom) else [alias.name for alias in node.names] for node in imports]
     assert sorted({name.split(".")[0] for names in named for name in names}) == [
-        "aiohttp", "app", "apscheduler", "asyncio", "collections", "contextlib", "datetime", "fastapi", "itertools",
-        "json", "logging", "math", "pathlib", "pydantic", "pydantic_core", "pydantic_settings", "re", "sqlalchemy",
+        "aiohttp", "app", "apscheduler", "asyncio", "collections", "contextlib", "datetime", "errno", "fastapi", "itertools",
+        "json", "logging", "math", "os", "pathlib", "pydantic", "pydantic_core", "pydantic_settings", "re", "sqlalchemy",
         "starlette", "time", "typing", "unicodedata", "urllib",
     ]
 

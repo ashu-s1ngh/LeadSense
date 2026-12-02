@@ -10,7 +10,7 @@ def block_network(set_attribute=setattr):
     real_connect = socket.socket.connect
     real_connect_ex = socket.socket.connect_ex
     real_sendto = socket.socket.sendto
-    real_sendmsg = socket.socket.sendmsg
+    real_sendmsg = getattr(socket.socket, "sendmsg", None)
     real_getaddrinfo = socket.getaddrinfo
     real_gethostbyname = socket.gethostbyname
     real_gethostbyname_ex = socket.gethostbyname_ex
@@ -33,11 +33,12 @@ def block_network(set_attribute=setattr):
             raise RuntimeError(f"network access is blocked in tests: {address!r}")
         return real_sendto(self, data, *args)
 
-    def sendmsg(self, buffers, *args):  # `sendmsg(buffers[, ancdata[, flags[, address]]])`: no address on a connected socket
-        address = args[2] if len(args) == 3 else None
-        if isinstance(address, tuple) and address[0] not in LOOPBACK:
-            raise RuntimeError(f"network access is blocked in tests: {address!r}")
-        return real_sendmsg(self, buffers, *args)
+    if real_sendmsg is not None:
+        def sendmsg(self, buffers, *args):  # `sendmsg(buffers[, ancdata[, flags[, address]]])`: no address on a connected socket
+            address = args[2] if len(args) == 3 else None
+            if isinstance(address, tuple) and address[0] not in LOOPBACK:
+                raise RuntimeError(f"network access is blocked in tests: {address!r}")
+            return real_sendmsg(self, buffers, *args)
 
     def getaddrinfo(host, *args, **kwargs):
         if host not in LOOPBACK and host is not None:
@@ -68,7 +69,8 @@ def block_network(set_attribute=setattr):
     set_attribute(socket.socket, "connect", connect)
     set_attribute(socket.socket, "connect_ex", connect_ex)
     set_attribute(socket.socket, "sendto", sendto)
-    set_attribute(socket.socket, "sendmsg", sendmsg)
+    if real_sendmsg is not None:
+        set_attribute(socket.socket, "sendmsg", sendmsg)
     set_attribute(socket, "getaddrinfo", getaddrinfo)
     set_attribute(socket, "gethostbyname", gethostbyname)
     set_attribute(socket, "gethostbyname_ex", gethostbyname_ex)

@@ -4,6 +4,68 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-12-03, session 31: Windows portability and Alembic URL anchoring
+
+**Asked:** Continue completing the checklist one item at a time, testing after each five completed items and pushing then. The owner authorized removal of the exact empty `_avast_` directory and chose to continue with the next item while 1.7 remains open. The five-item checkpoint is due; its push is pending.
+
+**Changes for 1.7:** `tests/network_guard.py` now installs its `sendmsg` guard only where the socket supports it, and the smoke assertion is conditional. The full Windows run then exposed two additional portability cases: `StaticFiles` returned 500 for an overlong path that Windows reports as `EINVAL`, and symlink creation failed without Windows symlink privilege. `DashboardStaticFiles` now maps only Windows `EINVAL` to not-found and re-raises other errors; symlink tests skip only for `WinError 1314`. The strict app-import test now explicitly pins `errno` and `os`.
+
+**Verification:** After the authorized removal of `_avast_`, the standard full Windows suite passed once: 835 passed, 2 skipped. The directory reappeared during the following development-mode run and again tripped `test_repo_root_holds_these_four_folders_and_no_other`. With that one check excluded, both the standard suite and `-X dev -W error` with `PYTHONMALLOC=malloc` pass (835 passed, 2 skipped). Without the allocator override, this Python installation reports debug-allocator corruption at shutdown even for bare `python -c "print(...)"`. POSIX verification remains outstanding, so 1.7 stays open.
+
+**S25d and B13:** Alembic now receives the SQLAlchemy URL object directly in offline mode and builds the online engine from `anchored_url(settings.Database_URL)`, removing ConfigParser interpolation and the password-redacting URL string path. Added `tests/test_migrations.py`, which copies the app and migrations under `.venv/tmp`, runs online and offline upgrades from a nested directory with `%20` in the URL, and verifies the database is in the copied repo root. Its `alembic check` also verifies no schema change is needed. Updated the README's `Database_URL` guidance. The migration integration test and existing S25a/S25b tests pass (3 passed); S25d and B13 are complete.
+
+**B3:** `Lead.created_at` now uses a callable UTC default and `UTCDateTime`, which normalizes to UTC, stores naive UTC only for SQLite, and returns aware UTC datetimes after reads. A regression test creates two leads with a patched clock and checks distinct timestamps and identical POST/GET JSON. The migration-copy test's `alembic check` finds no schema change. With only the 1.7 root-folder inventory test excluded, Windows passes 836 tests with 2 skips, both normally and with warnings-as-errors plus `PYTHONMALLOC=malloc`. B3 is complete; B4 is next.
+
+**B4:** Manual lead creation now catches commit-time `IntegrityError`, rolls back the session, and returns a fixed 409 response. The focused regression test confirms a duplicate URL leaves exactly one stored lead and does not expose the database error. B4 is complete.
+
+**B6:** Manual creation now uses `build_lead(lead_in, ProgressionEngine())`, the same scoring path used for fetched leads. The focused regression test confirms a Python lead returns and stores score 5. B6 is complete; B5 is next.
+
+**Five-item checkpoint:** With only `test_repo_root_holds_these_four_folders_and_no_other` deselected because `_avast_` reappears in the workspace, the Windows suite passes (838 passed, 2 skipped), both normally and under `-X dev -W error` with `PYTHONMALLOC=malloc`. The standard full run had passed once immediately after the authorized removal; the root folder later returned. POSIX validation is still required for 1.7. This completes five checklist items since the prior push.
+
+---
+
+## 2026-12-02, session 30: codebase audit, Windows test-harness blocker, new bug/security findings, and Agency Lead Gen Engine roadmap
+
+**Asked:** Analyse the codebase, verify the todo and agent docs are complete, look for bugs and vulnerabilities ("try to break things and add them to todo, dont actually ruin the code tho"), and plan turning LeadSense into a multi-source agency lead generation engine with a team progress & agency stats dashboard for a 3-person creative and AI dev agency.
+
+**Environment & test run:** Created `.venv` inside the repo root (`Python 3.13.5`) with `.venv/tmp` and installed `requirements-dev.txt`. Ran `.venv\Scripts\python.exe -m pytest`: all 837 collected tests errored at `no_network` fixture setup with `AttributeError: type object 'socket' has no attribute 'sendmsg'` in `tests/network_guard.py:13` (and `tests/test_smoke.py:103` also calls `sock.sendmsg`), because `sendmsg` is POSIX-only and does not exist on Windows.
+
+**New bugs & security items found (no source code modified):**
+- **`1.7` (Harness, Windows blocker):** `tests/network_guard.py` and `tests/test_smoke.py` assume `socket.socket.sendmsg` exists, breaking all 837 tests on Windows.
+- **`B15` (Bug):** `Settings` in `app/core/config.py` has no `le` upper bounds on `BODY_TIMEOUT_SECONDS` (verified `Settings(BODY_TIMEOUT_SECONDS=10**12)` is accepted, disabling slow-body protection / risking timer overflow), `MAX_BODY_BYTES` (risks single-request OOM), or `SYNC_COOLDOWN_SECONDS` (risks permanent sync lockout).
+- **`B16` (Bug):** `frontend/index.html` `isLead()` accepts `boolean` for `created_at` and does not check `value.url`; `NaN` dates from `new Date(true)` corrupt `Array.prototype.sort` in `applyFilters()`. Also `forceSync()` calls `(await response.json()).detail` on any 429, which throws `SyntaxError` on non-JSON 429 responses.
+- **`S46` (Security):** `SecurityHeadersMiddleware` sets `Content-Security-Policy: frame-ancestors 'none'` only (missing `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`), and `POST /leads/` has no rate limit or cooldown against row-flooding.
+- **Confirmed existing open bugs still present in code:** `B3` (`created_at` evaluated once at import in `app/db/models.py`), `B4` (duplicate URL on `POST /leads/` raises unhandled `IntegrityError` -> 500), `B5` (score sums unboundedly instead of 0–5), `B6` (manual `POST /leads/` leaves `comfort_score=0`), `B9` (`/health` hardcoded `"database": "not_connected"`), `B11` (`extra="forbid"` + mixed-case `Database_URL`), `Q13` (hardcoded dummy chart points in `renderChart()`).
+
+**Agency Lead Gen Engine & Team Dashboard plan added (`TODO_CHECKLIST.md` Phase 5 & Owner Decisions `D9`–`D12`):**
+- Added 10 atomic items (`A1`–`A7`): `A1` `LeadProvider` interface & registry; `A2` Creative + AI Dev skill & intent scorer; `A3a` Reddit provider; `A3b` Hacker News Algolia provider; `A3c` Generic RSS/Atom provider; `A3d` Multi-source/multi-keyword scheduler; `A4` `TeamMember` + pipeline status/assignment/value/notes DB schema & Alembic migration; `A5` `GET /team/`, `PATCH /leads/{id}`, `GET /stats/` endpoints; `A6` 3-person Team Progress & Agency Stats dashboard; `A7` Discord/Slack high-value lead alerts.
+- Added open owner decisions `D9` (3 team members & auth model), `D10` (priority lead sources), `D11` (Creative + AI Dev skill weights), `D12` (pipeline stages).
+
+**Docs updated:** `TODO_CHECKLIST.md` (counts now 237 done, 95 open: 32 security, 1 harness, 13 bugs, 33 quality, 16 features; total 332), `PROJECT_JOURNAL.md` (this entry), `PROJECT_WALKTHROUGH_AND_LESSONS.md`. No source or test files were modified.
+
+---
+
+## 2026-12-02, session 30: codebase audit, Windows test-harness blocker, new bug/security findings, and Agency Lead Gen Engine roadmap
+
+**Asked:** Analyse the codebase, verify the todo and agent docs are complete, look for bugs and vulnerabilities ("try to break things and add them to todo, dont actually ruin the code tho"), and plan turning LeadSense into a multi-source agency lead generation engine with a team progress & agency stats dashboard for a 3-person creative and AI dev agency.
+
+**Environment & test run:** Created `.venv` inside the repo root (`Python 3.13.5`) with `.venv/tmp` and installed `requirements-dev.txt`. Ran `.venv\Scripts\python.exe -m pytest`: all 837 collected tests errored at `no_network` fixture setup with `AttributeError: type object 'socket' has no attribute 'sendmsg'` in `tests/network_guard.py:13` (and `tests/test_smoke.py:103` also calls `sock.sendmsg`), because `sendmsg` is POSIX-only and does not exist on Windows.
+
+**New bugs & security items found (no source code modified):**
+- **`1.7` (Harness, Windows blocker):** `tests/network_guard.py` and `tests/test_smoke.py` assume `socket.socket.sendmsg` exists, breaking all 837 tests on Windows.
+- **`B15` (Bug):** `Settings` in `app/core/config.py` has no `le` upper bounds on `BODY_TIMEOUT_SECONDS` (verified `Settings(BODY_TIMEOUT_SECONDS=10**12)` is accepted, disabling slow-body protection / risking timer overflow), `MAX_BODY_BYTES` (risks single-request OOM), or `SYNC_COOLDOWN_SECONDS` (risks permanent sync lockout).
+- **`B16` (Bug):** `frontend/index.html` `isLead()` accepts `boolean` for `created_at` and does not check `value.url`; `NaN` dates from `new Date(true)` corrupt `Array.prototype.sort` in `applyFilters()`. Also `forceSync()` calls `(await response.json()).detail` on any 429, which throws `SyntaxError` on non-JSON 429 responses.
+- **`S46` (Security):** `SecurityHeadersMiddleware` sets `Content-Security-Policy: frame-ancestors 'none'` only (missing `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`), and `POST /leads/` has no rate limit or cooldown against row-flooding.
+- **Confirmed existing open bugs still present in code:** `B3` (`created_at` evaluated once at import in `app/db/models.py`), `B4` (duplicate URL on `POST /leads/` raises unhandled `IntegrityError` -> 500), `B5` (score sums unboundedly instead of 0–5), `B6` (manual `POST /leads/` leaves `comfort_score=0`), `B9` (`/health` hardcoded `"database": "not_connected"`), `B11` (`extra="forbid"` + mixed-case `Database_URL`), `Q13` (hardcoded dummy chart points in `renderChart()`).
+
+**Agency Lead Gen Engine & Team Dashboard plan added (`TODO_CHECKLIST.md` Phase 5 & Owner Decisions `D9`–`D12`):**
+- Added 10 atomic items (`A1`–`A7`): `A1` `LeadProvider` interface & registry; `A2` Creative + AI Dev skill & intent scorer; `A3a` Reddit provider; `A3b` Hacker News Algolia provider; `A3c` Generic RSS/Atom provider; `A3d` Multi-source/multi-keyword scheduler; `A4` `TeamMember` + pipeline status/assignment/value/notes DB schema & Alembic migration; `A5` `GET /team/`, `PATCH /leads/{id}`, `GET /stats/` endpoints; `A6` 3-person Team Progress & Agency Stats dashboard; `A7` Discord/Slack high-value lead alerts.
+- Added open owner decisions `D9` (3 team members & auth model), `D10` (priority lead sources), `D11` (Creative + AI Dev skill weights), `D12` (pipeline stages).
+
+**Docs updated:** `TODO_CHECKLIST.md` (counts now 237 done, 95 open: 32 security, 1 harness, 13 bugs, 33 quality, 16 features; total 332), `PROJECT_JOURNAL.md` (this entry), `PROJECT_WALKTHROUGH_AND_LESSONS.md`. No source or test files were modified.
+
+---
+
 ## 2026-12-01, session 29, tenth pass: wrap-up of the session
 
 **Asked:** "Okay start on the other chat now. No promises left unfulfilled." Read as the usual wrap-up of this conversation before the owner goes on in the next one, with no promise to be left open; said so in the turn's first line. No other conversation was opened, read or written to (the folder rule).

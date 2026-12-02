@@ -1,4 +1,6 @@
 import logging
+import os
+from errno import EINVAL
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -20,9 +22,20 @@ DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
 def dashboard_files(directory: Path = DASHBOARD_DIR) -> StaticFiles:
     """Serves the files of one folder, `index.html` for the folder itself, to `GET` and `HEAD` only.
-    Starlette keeps a request inside the folder, and no path is judged here. Left at its defaults on purpose:
-    a link that leads out of the folder is not followed, and a folder that is not there stops the start."""
-    return StaticFiles(directory=directory, html=True)
+    Starlette keeps a request inside the folder. Invalid Windows paths are treated as not found; a link that leads
+    out of the folder is not followed, and a folder that is not there stops the start."""
+    return DashboardStaticFiles(directory=directory, html=True)
+
+
+class DashboardStaticFiles(StaticFiles):
+    def lookup_path(self, path: str) -> tuple[str, os.stat_result | None]:
+        try:
+            return super().lookup_path(path)
+        except OSError as error:
+            # Windows reports an overlong or otherwise invalid path as EINVAL instead of ENAMETOOLONG.
+            if os.name == "nt" and error.errno == EINVAL:
+                return "", None
+            raise
 
 def build_scheduler() -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler()
