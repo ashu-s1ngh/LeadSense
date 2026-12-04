@@ -4,6 +4,22 @@ Newest entry first. Each entry says what was asked, what was done, what was foun
 
 ---
 
+## 2026-12-03, session 33: hosted Signal Portal planning and AI-agent handoff
+
+**Asked:** Plan the full product from the supplied Signal Portal design, make security the top priority, add the work to TODO, update the docs before implementation, and bring the uploaded files into the project.
+
+**Planning documents:** Preserved the supplied Markdown design at `docs/superpowers/specs/2026-11-20-signal-portal-design.md`. Wrote `docs/superpowers/plans/2026-12-03-signal-portal-implementation-plan.md` as the detailed target plan: current-state baseline; incremental architecture; identity and RLS decision gate; tenant data model and API contracts; SSRF-safe source/research design; scoring and ethical, user-mediated outreach; frontend routes/accessibility; security/privacy controls; operations, testing, migration, deployment, release gates, decisions, risks, definition of done, and agent pickup protocol.
+
+**TODO:** Added Phase 6, with 52 open hosted-portal tasks across decisions, foundations, auth/RLS, tenant schema/migration, source ingestion, on-demand research, Next.js workflows, outreach, analytics, lifecycle, operations, pilot, and commercialization. The previous Phase 5 remains historical/local-tool work. The exact JWT-to-RLS path is a hard security gate; no implementation or external deployment was started.
+
+**Handoff pointers:** Added a README section that distinguishes the implemented FastAPI/SQLite app from the proposed hosted product, and updated the walkthrough's pickup guide and current handoff note. No source code changed. Markdown editor diagnostics report no errors in the new plan and TODO.
+
+**Uploaded MP4s:** Not copied. The project preference strictly prohibits access outside the repository; the chat exposed only 128-byte previews and named source files under the Windows Recycle Bin. Those bytes cannot reconstruct the recordings. All 12 attachment labels and reported byte sizes are recorded in Phase 6 task `SP0.3` and the plan appendix. The docs record the in-repository handoff path `docs/assets/reference/` for a later task after the owner places the actual media inside the project and confirms redistribution is allowed.
+
+**Verification:** Confirmed the source brief and plan exist in the repository. No application tests were run because this was documentation-only work.
+
+---
+
 ## 2026-12-03, session 32 continued: dashboard source regression checks
 
 **Q57:** Added a dashboard-source check rejecting `cloneNode`, `.src`/`.href` assignment, `.click()` and `image-set(` in either script. The focused test passes; all five injected mutation probes fail it.

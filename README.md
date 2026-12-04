@@ -163,6 +163,10 @@ LeadSense_v3/
 
 The repository includes a project journal and roadmap alongside the application code. Current development focuses on the FastAPI service, scheduled GitHub fetching, SQLite persistence, and the browser dashboard.
 
+## Planned Product Direction
+
+The proposed hosted, multi-tenant Signal Portal is **not implemented in the current app**. The preserved product brief and security-first delivery plan are available in [the original design spec](docs/superpowers/specs/2026-11-20-signal-portal-design.md) and [the implementation plan](docs/superpowers/plans/2026-12-03-signal-portal-implementation-plan.md). The detailed, owner-gated task breakdown is in Phase 6 of `TODO_CHECKLIST.md`. Until its authentication, tenant-isolation, and operational gates pass, this repository remains the local FastAPI/SQLite application described above.
+
 ## 🗺️ Roadmap
 
 - [x] Wire the "Force Sync Now" UI button to trigger immediate backend fetches.
